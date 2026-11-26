@@ -2837,7 +2837,8 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
         common_files+=['invarients.f','transpole.f']
         common_files+=['dsample.f','myamp.f','ranmar.f','idenparts.f']
         common_files+=['fastjetfortran_core.cc','fastjetfortran_full.cc','fjcore.cc','fjcore.hh']
-        common_files+=['gen_phase_space.f','gen_double_real_phase_space.f','gen_real_phase_space.f','imap.f','vegas.f']
+        common_files+=['gen_phase_space.f','gen_real_phase_space.f','imap.f','vegas.f']
+        common_files+=['gen_double_real_phase_space.f','gen_realvirt_phase_space.f']
         common_files+=['analysis_new.f', 'HwU.f']
         common_files+=['sectors.f', 'sectors2_module.f90', 'sectors4_module.f90']
         common_files+=['mapped_labels_common.inc', 'mapped_labels_accessors.f']
@@ -8843,6 +8844,3 @@ class ProcessExporterFortranMWGroup(ProcessExporterFortranMW):
         writer.writelines(all_lines)
 
         return True
-
-
-

@@ -1065,7 +1065,7 @@ c     and (isec,1,2) (see M2_S_g)
             file = IR_limits_str % replace_dict_limits
             from madgraph.iolibs.pyamplicol import selected_provider
             writer(filename).writelines(file, context={
-                'pyamplicol': selected_provider(options=self.export_options) == 'pyamplicol'})
+                'pyamplicol': selected_provider(options=export_options) == 'pyamplicol'})
 
             ###
 

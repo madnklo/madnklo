@@ -2843,14 +2843,13 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
         common_files+=['sectors.f', 'sectors2_module.f90', 'sectors4_module.f90']
         common_files+=['mapped_labels_common.inc', 'mapped_labels_accessors.f']
         from madgraph.iolibs.pyamplicol import selected_provider
-        if selected_provider(options=self.opt) == 'pyamplicol':
+        pyamplicol = selected_provider(options=self.opt) == 'pyamplicol'
+        if pyamplicol:
             common_files+=['pyamplicol_loader.cc', 'pyamplicol.mk']
         # renormalisation-scale setting (muR_current, alphas_current in math.inc)
         common_files += ['ren_scale.f']
         # PDF luminosities with hadron beams (initial_states.inc)
         common_files += ['pdf_lumi.f']
-        # integration channels of the Born and of the virtual
-        common_files += ['born_channels.f']
 
         #user_linkfiles = ['cuts.f','analysis.f','alphaS.f','hbook.f','kinematics.f','hbook.inc','jets.inc']
         if strdirpath[-1][0] == 'L' or strdirpath[-1][0:5] == 'NLO_R':
@@ -2931,6 +2930,11 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
         for file in common_files:
             cp(pjoin(dirpath,'../../../../Template/Fortran_tmp/src_to_common/%s' % file),pjoin(path_to_create,'Common_Files'))
 
+        # The Born and virtual channel weights depend on the tree provider.
+        with open(pjoin(dirpath, '../../../../Template/Fortran_tmp/src_to_common/born_channels.f')) as source:
+            with writers.FortranWriter(pjoin(path_to_create, 'Common_Files', 'born_channels.f')) as writer:
+                lines = writer.preprocess_template(source.read(), context={'pyamplicol': pyamplicol})
+                writer.write('\n'.join(lines))
 
 
         for file in user_linkfiles:

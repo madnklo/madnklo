@@ -34,6 +34,10 @@ c     has its own configuration in the same order, this is AMP2(ich).
       integer ich,k
       integer mapconfig(0:lmaxconfigs),this_config
       common/to_mconfigs/mapconfig,this_config
+## if (pyamplicol) {
+c     pyAmpliCol supplies the full Born, not per-diagram amplitudes.
+      born_chan_weight=1d0/dble(mapconfig(0))
+## } else {
       integer NGRAPHS2
       double precision amp2(N_MAX_CG)
       COMMON/TO_AMP2/AMP2,NGRAPHS2
@@ -54,5 +58,6 @@ c
          born_chan_weight=0d0
          if(sum.gt.0d0)born_chan_weight=amp2(mapconfig(ich))/sum
       endif
+## }
       return
       end

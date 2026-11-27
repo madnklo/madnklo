@@ -1071,8 +1071,10 @@ c     and (isec,1,2) (see M2_S_g)
 
             replace_dict_int_real['isec'] = isec
             replace_dict_int_real['jsec'] = jsec
-            replace_dict_int_real['iref'] = iref
             replace_dict_int_real['UBgraphs'] = overall_sector_info[i]['Born_str']
+            born_recoilers = recoiler_function.get_virtual_recoiler(overall_sector_info[i]['Born_PDGs'])
+            replace_dict_int_real['len_iref'] = len(born_recoilers)
+            replace_dict_int_real['born_recoilers'] = ','.join(str(leg) for pair in born_recoilers for leg in pair)
             filename_int_real = pjoin(secpath, 'NLO_Rsub_%d_%d.f' % (isec, jsec))
             file_int_real = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NLO_Rsub_template.f")).read()
             replace_dict_int_real['me_metadata_calls'] = self.me_metadata_calls([
@@ -1185,10 +1187,6 @@ c     and (isec,1,2) (see M2_S_g)
                 """ % (len(v_rec), data_v_rec)
                 filename = pjoin(dirpath_virtual, 'virtual_recoilers.inc')
                 writer(filename).writelines(file)
-
-            if not glob.glob('%s/virtual_recoilers.inc' % dirpath):
-                os.symlink( '%s/virtual_recoilers.inc' % dirpath_virtual, '%s/virtual_recoilers.inc' % dirpath)
-
 
         return all_sectors
 

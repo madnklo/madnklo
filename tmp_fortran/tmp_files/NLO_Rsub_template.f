@@ -338,6 +338,9 @@ c
       common/c_U_PDGs/UNDERLYING_LEG_PDGS
       integer mapped_labels(nexternal)
       common/c_mapped_labels/mapped_labels
+      integer, parameter :: len_iref = %(len_iref)d
+      integer born_recoilers(2,len_iref)
+      data born_recoilers/%(born_recoilers)s/
       integer ldip,mdip
       common/c_chan_dipole/ldip,mdip
       integer kedip
@@ -368,7 +371,7 @@ c
 c     fill underlying pdgs, labels and flavours
       call get_underlying_pdgs(isec,jsec,ksec,lsec,nexternal-1,underlying_leg_pdgs)
       call get_mapped_labels(nexternal,isec,jsec,leg_pdgs,underlying_leg_pdgs,mapped_labels)
-      call get_iref(nexternal,isec,jsec,mapped_labels,iref)
+      call get_iref(nexternal,isec,jsec,mapped_labels,len_iref,born_recoilers,iref)
 c
 c     phase-space mapping (iU,iS,iB) of the sector, and reference
 c     momentum iA for the azimuth of the radiation (sectors.py)

@@ -50,13 +50,15 @@ c     DOUBLE_POLE = I12NNLO(-2)
       include 'pmass.inc'
 c
 c     initialise
-c     p and the real-process PDGs describe the same (n+1)-body point.
-c     TODO(check): establish whether I12 should use this real-point
-c     scale or a scale for each mapped Born. Check pole cancellation
-c     with KRV before changing it. For a mapped scale, pass the
-c     mapped momenta and their matching ordered Born PDGs together.
+c     renormalisation scale: taken from the input (n+1)-body momenta p.
+c     TODO: once the mapping to xpb is implemented here, set the scale
+c     from xpb right before the matrix-element calls instead.
       call set_mur_from_momenta(p,nexternal,leg_pdgs_%(NNLO_RV_proc_str)s)
       alphas=alphas_current
+c     TODO(check): Eqs. (2.17), (4.47)-(4.49) use the outer N1 =
+c     8*pi*alphas at epsilon=0. Js and Jhc already include alphas/(2*pi)
+c     for the integrated emission. Check the single and double poles
+c     of KRV + I12 pointwise before changing this prefactor.
       pref=alphas/(2d0*pi)
 
       iref1 = 0

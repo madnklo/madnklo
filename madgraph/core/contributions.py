@@ -2560,7 +2560,7 @@ class Contribution_RV(Contribution_R, Contribution_V):
                 process_map,
                 counterterms=relevant_counterterms,
                 integrated_counterterms=relevant_integrated_counterterms,
-                export_options=self.exporter.opt,
+                export_options=self.exporter.opt if self.exporter is not None else None,
             )
 
         return [ ME7_integrands.ME7Integrand(model, run_card,

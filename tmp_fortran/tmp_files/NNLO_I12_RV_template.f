@@ -470,6 +470,11 @@ c     Since in the limit the recoiler dependence vanishes
 c     the following is the expression of the term containing
 c     the rprime dependence, evaluated with r rather than rprime.
 c     Only to test poles cancellation
+c     TODO(check): replace both pole inserts by the spectator sum in
+c     Eqs. (4.48)-(4.49), including finite Jhc(k,s_krprime), the
+c     mapped Born contraction and the corresponding sector weight.
+c     Match the recoil prescription to Delta C and Delta SC; for two
+c     jets establish an admissible map rather than identifying r'=r.
       Ic(-1) = Ic(-1)  +  pref*Pgq/sij*alphas/2d0/pi*gamma_hc_q*blo*Wc_nlo
       Isc(-1) = Isc(-1) + pref*Pgq_sc/sij*alphas/2d0/pi*gamma_hc_q*blo
 c      

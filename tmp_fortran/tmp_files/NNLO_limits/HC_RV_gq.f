@@ -160,6 +160,9 @@ c     account for different damping factors according to recoiler position (ir)
          damp=xinit**beta_FI
       endif
       ret = M2_C_gq/sab-M2_SC_gq
+c     TODO(check): trace the generated sector driver. If it does not
+c     add DELTA_HC_RV_gq, include its corrected, already weighted
+c     Delta C - Delta SC exactly once, outside the prefactor below.
 c     include prefactors
       ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
 c
@@ -409,6 +412,8 @@ c     Soft-Collinear
                M2tmp_SC(0) = M2tmp_SC(0)+CCBLO_lm*1d0/2d0*dlog(slm/sb_lm)**2
             endif
             ret(-2:0)=ret(-2:0)+alphas/2d0/pi/sab*M2tmp(-2:0)*wc_NLO-alphas/2d0/pi*2d0*CF*eik0*M2tmp_SC(-2:0)     
+c     TODO(check): weight a fresh increment for this map and add it
+c     to ret; multiplying ret again rescales earlier contributions.
             ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
 c
 c     plot
@@ -483,6 +488,8 @@ c     difference and uses sbl, not sal, in the second logarithm.
             endif
 
             ret(-2:0)=ret(-2:0)+alphas/2d0/pi/sab*M2tmp(-2:0)*wc_NLO-alphas/2d0/pi*2d0*CF*eik0*M2tmp_SC(-2:0)     
+c     TODO(check): accumulate weighted increments for these maps too;
+c     do not apply this map's weight to the running total.
             ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
 c     plot
             wgtpl=-ret(0)*wgt/nit*wgt_chan
@@ -496,11 +503,18 @@ c
 
 
 c     Term with rprime missing
+c     TODO(check): implement the mapped spectator differences in
+c     Eqs. (5.20),(5.22) with the same r' prescription as I12.
+c     Compare collinear and overlap poles separately at a fixed point.
       if(ia.eq.isec) then
          if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 998
 c     renormalisation scale for the kinematics of BLO
          call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
          alphas=alphas_current
+c     TODO(check): both Born increments below include alpha_s/(2*pi)
+c     and the final update multiplies by it again. Build separate
+c     increments with each map's coupling and weight exactly once;
+c     add them to ret without rescaling previously accumulated terms.
          M2tmp_SC(-1) = M2tmp_SC(-1) + alphas/2d0/pi*gamma_q*BLO
          M2tmp_SC(0) = M2tmp_SC(0) + alphas/2d0/pi*(phi_q-gamma_q*dlog(sCM/muR_current**2))*BLO
  998     if(docut(xpb_arb,nexternal-1,underlying_leg_pdgs,0)) return

@@ -47,7 +47,9 @@ c     renormalisation scale for the kinematics of this integrated counterterm
       RNLO = 0d0
       res = 0d0
 
-c     TODO: only eps poles (indep. of kinematics)
+c     TODO(check): both flavour sums below assume massless q qbar g.
+c     Sum Casimirs and anomalous dimensions over the actual QCD legs
+c     for other massless channels; massive pairs need massive kernels.
       sigma_c = 2d0*cf+ca
       call %(NLO_proc_str)sME_ACCESSOR_HOOK(p,hel,alphas,ans)
       rnlo = ans(0)
@@ -74,6 +76,9 @@ c     TODO: only eps poles (indep. of kinematics)
         enddo
       enddo
 
+c     TODO(check): slot 0 is still zero. Include the finite integrated
+c     soft and hard-collinear kernels in the virtual's convention;
+c     test the finite coefficient independently of RV pole cancellation.
       I1NNLO=pref*I1NNLO
 
 c

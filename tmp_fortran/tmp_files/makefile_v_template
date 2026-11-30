@@ -56,7 +56,12 @@ OBJ=obj-$(DEFAULT_F_COMPILER)
 
 FFLAGS+= -g -fno-automatic $(DEBUG)  -$(OPT)
 
-FDEBUG=-fcheck=all -fbacktrace -Wall -ffpe-trap=zero,overflow,underflow
+FPE_TRAPS=zero,overflow,underflow
+ifneq ($(wildcard ../../VirtualProvider/*.json),)
+# NinjaRS rescue can underflow during multiprecision conversion.
+FPE_TRAPS=zero,overflow
+endif
+FDEBUG=-fcheck=all -fbacktrace -Wall -ffpe-trap=$(FPE_TRAPS)
 
 PATH_TO_USR_FILES=../../../Common_Files
 

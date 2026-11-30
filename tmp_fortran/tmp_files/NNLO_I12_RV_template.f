@@ -61,7 +61,7 @@ c     from xpb right before the matrix-element calls instead.
       enddo
 c     TODO: generalise r,rp,rpp
       r = jsec
-      rp = iref1(isec)
+      rp = iref0
       rpp = 0
 c
       i = isec
@@ -247,7 +247,7 @@ c
 c
 c     COLLINEAR + SOFT-COLLINEAR PART OF I^(12), eq. (4.48-49), with i=g, j=q
 c
-      r = iref1(isec)
+      r = iref0
       C_l = 0d0
       do c=1,nexternal
         if(abs(leg_PDGs_%(NNLO_RV_proc_str)s(c)).le.6)then

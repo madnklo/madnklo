@@ -719,9 +719,8 @@ c     i.e. dPhi_{n+2} = dPhi_{n+1}(pbar) xjac dy dz dphi/(2 pi) (up to the
 c     symmetry factors); for v -> 0 it is the massless CS one of
 c     phase_space_CS_inv, s (1-y)/(16 pi^2).
 c
-c     jbar and xi-1 are computed in forms free of cancellations for
-c     s_ij -> 0 (where the map is the identity):
-c       (1 - (s+s_ij-s_kl)/sqrt(lam))/2 = -2 s s_ij/(sqrt(lam) (sqrt(lam)+s+s_ij-s_kl)),
+c     Use the ij direction in the Q rest frame to construct jbar.
+c     Rationalise xi-1 near the ij collinear limit:
 c       xi - 1 = s_ij ((s_ij-2s-2s_kl)/(sqrt(lam)+s-s_kl) - 1)/(2 s).
 c
       implicit none
@@ -733,7 +732,9 @@ c
       integer leg_PDGs(npart)
       integer mapped_labels(npart)
       double precision Q(0:3),Pij(0:3),jb(0:3),kb(0:3)
-      double precision s,sij,skl,lam,sqlam,v,cP,cQ,xim1,xiinvm1
+      double precision s,sij,skl,sqlam,v,xim1,xiinvm1
+      double precision pij_cm(0:3),jb_cm(0:3),mass,pmag
+      integer ierr
       double precision ska,sja
       double precision dot
       double precision pmass(nexternal)
@@ -767,18 +768,21 @@ c     auxiliary quantities
       s   = dot(Q(:),Q(:))
       sij = 2d0*dot(p(:,iU),p(:,iS))
       skl = 2d0*dot(p(:,iK),p(:,iL))
-      lam = (s-sij-skl)**2-4d0*sij*skl
-      if(s.le.0d0.or.lam.le.0d0)then
-         write(77,*)'Inaccuracy 0 in phase_space_K1_inv',s,lam
-         goto 999
-      endif
-      sqlam = dsqrt(lam)
+      if(s.le.0d0.or.Q(0).le.0d0)goto 998
+      call boostinv(Pij,Q,pij_cm,ierr)
+      if(ierr.ne.0)goto 998
+      pmag = sqrt(sum(pij_cm(1:3)**2))
+c     At threshold the pair direction is undefined to roundoff.
+      if(pmag.le.8d0*epsilon(pmag)*abs(Pij(0)))goto 998
+      mass = sqrt(s)
+      sqlam = 2d0*mass*pmag
       v = skl/s
 c
 c     K^(2) momenta jbar, kbar (Eq. (5))
-      cP = s/sqlam
-      cQ = -2d0*s*sij/(sqlam*(sqlam+s+sij-skl))
-      jb(:) = cP*Pij(:) + cQ*Q(:)
+      jb_cm(0) = mass/2d0
+      jb_cm(1:3) = jb_cm(0)*(pij_cm(1:3)/pmag)
+      call boost(jb_cm,Q,jb,ierr)
+      if(ierr.ne.0)goto 998
       kb(:) = Q(:) - jb(:)
 c
 c     construct pbar from p (Eq. (18))
@@ -811,5 +815,6 @@ c     consistency check
       enddo
 c
       return
+ 998  write(77,*)'Inaccuracy 0 in phase_space_K1_inv',s,Pij
  999  xjac=0d0
       end

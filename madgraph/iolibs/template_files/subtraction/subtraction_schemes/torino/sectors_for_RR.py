@@ -2326,17 +2326,17 @@ c       %s
 
         # GIOVANNI
         for i in range(0,len(overall_sector_info)):
-            
+
             vv_rec = recoiler_function.get_virtual_recoiler(getattr(PDGs_from_Born, "leg_PDGs_%s" % sector_info['Born_str']))
             data_vv_rec = str(vv_rec).replace('[','').replace(']','').replace(' ','').replace('(','').replace(')','')
             pattern = pjoin(dirmadnklo, sectors.get_user_dir(), "NNLO_VV*")
             paths = [path for path in glob.glob(pattern) if os.path.isdir(path)]
             UBpath = overall_sector_info[i]['path_to_Born']
-            
+
 
             if not paths:
                 continue
-            
+
             subprocess_pattern = pjoin(paths[0], "SubProcesses", "*%s" % sector_info['Born_str'])
             subprocess_paths = [path for path in glob.glob(subprocess_pattern) if os.path.isdir(path)]
             if not subprocess_paths:
@@ -2347,8 +2347,8 @@ c       %s
                             os.symlink( "%s/matrix.f" % UBpath, "%s/matrix.f" % dirpath_double_virtual )
                             if len(glob.glob(dirpath_double_virtual + '/spin_correlations.inc')) == 0 :
                                 os.symlink(UBpath + '/spin_correlations.inc', dirpath_double_virtual + '/spin_correlations.inc' )
-            
-                
+
+
             file = """ \
                 integer, parameter :: len_iref = %d
                 integer iref(2,len_iref)
@@ -2357,7 +2357,7 @@ c       %s
             filename = pjoin(dirpath_double_virtual, 'double_virtual_recoilers.inc')
             writer(filename).writelines(file)
             if not glob.glob('%s/double_virtual_recoilers.inc' % dirpath):
-                os.symlink( '%s/double_virtual_recoilers.inc' % dirpath_double_virtual, '%s/double_virtual_recoilers.inc' % dirpath)      
+                os.symlink( '%s/double_virtual_recoilers.inc' % dirpath_double_virtual, '%s/double_virtual_recoilers.inc' % dirpath)
 
         return #all_sectors
 
@@ -2803,6 +2803,12 @@ c       %s
         if 'SS_SC_CC' not in K2_sector_lists:
             file += """ \
             integer ss_sc_cc_sector_list(1:1,1:1,1:1,1:1,4)
+            """
+
+        # without 4p (ijkl) sectors in quark channels
+        if 'CCCC' not in K2_sector_lists:
+            file += """ \
+            integer cccc_sector_list(1:1,1:1,1:1,1:1,1:1,4)
             """
 
         file += """ \

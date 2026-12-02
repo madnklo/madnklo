@@ -1,6 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=2.3cm]{geometry}
-\usepackage{amsmath,amssymb,booktabs,xcolor,hyperref}
+\usepackage{amsmath,amssymb,booktabs,array,xcolor,hyperref}
 \hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black}
 
 \newcommand{\bbC}[1]{\bar{\mathbf C}_{#1}}
@@ -23,7 +23,7 @@
 \title{The $\bbC{ijkl}$ limit with four final-state partons:\\
 mutual-recoil mappings for $e^+e^-\to jj$ at NNLO}
 \author{Notes for P.~Torrielli --- MadNkLO project}
-\date{19 November 2026 (v3)}
+\date{2 December 2026 (v4.2)}
 
 \begin{document}
 \maketitle
@@ -44,6 +44,8 @@ phase space exactly. The $K^{(1)}$ map composed with the $K^{(12)}$ map reproduc
 exactly, so that, as with the common recoiler of the paper, $K^{(2)}-K^{(12)}$ for the
 $\bbC{ijkl}$ family differs only in the sector functions. Section~\ref{sec:ps} gives the radiative phase spaces, the
 radiative variables and the kernels expressed in them, and the integration carried out step by step.
+Section~\ref{sec:generic} shows that the construction applies unchanged to any number of final-state partons,
+with $Q\to k_i+k_j+k_k+k_l$ and $s\to s_{\jb\kb}$.
 The integrated counterterms are given in closed form. Appendix~\ref{app:l} keeps track of the simpler alternative,
 with recoiler $l$ in $K^{(1)}$.
 \end{abstract}
@@ -57,7 +59,7 @@ with recoiler $l$ in $K^{(1)}$.
 \paragraph{Notation.}
 All partons are massless and in the final state. $Q=k_i+k_j+k_k+k_l$ and $s=Q^2$.
 For $e^+e^-\to jj$, $Q$ is the $e^+e^-$ momentum; more generally it is the total
-momentum of the four partons. We use
+momentum of the four partons, and $s$ is then a Born invariant (Section~\ref{sec:generic}). We use
 \begin{equation}
 s_{ab}=2\,k_a\!\cdot k_b,\qquad
 s_{[ab]c}=s_{ac}+s_{bc}=2\,(k_a+k_b)\!\cdot k_c,
@@ -692,7 +694,7 @@ $d\Phi_2(Q;k_i\!+\!k_j,k_k\!+\!k_l)=\big[\lambda(s,s_{ij},s_{kl})/(s-s_{kl})^2\b
 \item Steps 2--3 rebuild $d\Phi_3(Q;\jh,\kh,\lh)$. The decay of $k_i+k_j$ is parametrised as in (B2), with axis along $\kb$, so that $z=x_i$ as before.
 \end{enumerate}
 
-\paragraph{Result.} With $y=s_{ij}/s$ and $v\equiv s_{\hat k\hat l}/s$ fixed by the three-parton configuration:
+\paragraph{Result.} With the radiative variables $y,z,\phi$ and the parameter $v$ defined below (Table~\ref{tab:K1vars}):
 \begin{equation}
 \boxed{\;
 \int d\Phi_{n+2}=\frac{\varsigma_{n+2}}{\varsigma_{n+1}}\int d\Phi_{n+1}(\jh,\kh,\lh)\int d\Phi_{\rm rad}^{(ij|kl)},\;}
@@ -704,10 +706,63 @@ $d\Phi_2(Q;k_i\!+\!k_j,k_k\!+\!k_l)=\big[\lambda(s,s_{ij},s_{kl})/(s-s_{kl})^2\b
 \end{equation}
 For $v\to0$ this becomes the paper's CS measure, with $[y(1-y)^2]^{-\eps}(1-y)$ and $\bar s_{cd}\to s$.
 
+\paragraph{Radiative variables in terms of the map.}
+Recall the ingredients of Eq.~\eqref{eq:M1}:
+\begin{itemize}
+\item $s=Q^2=(\jh+\kh+\lh)^2$, and $s\to s'=(k_i+k_j+k_k+k_l)^2$ in general, Section~\ref{sec:generic};
+\item the Born-type momenta $\jb,\kb$ of Eq.~\eqref{eq:map};
+\item the boost parameter $\xi$.
+\end{itemize}
+The variables of Eq.~\eqref{eq:dPhiradK1} are defined in Table~\ref{tab:K1vars}. The second column gives each variable from the
+real momenta, as computed when the map is applied. The third gives it from the three-parton configuration and the other variables,
+as needed for the inverse map and the integration.
+\begin{table}[h]\centering
+\renewcommand{\arraystretch}{2.2}
+\begin{tabular}{l>{\raggedright\arraybackslash}m{5.0cm}>{\raggedright\arraybackslash}m{7.4cm}}\toprule
+& from $\{k_i,k_j,k_k,k_l\}$ (forward, Eq.~\eqref{eq:M1}) & from $\{\jh,\kh,\lh\}$ and $(y,z,\phi)$ (inverse)\\[-2mm]\midrule
+$v$ & $\dfrac{s_{kl}}{s}$ & $\dfrac{s_{\hat k\hat l}}{s}=1-\dfrac{2\,\jh\cdot Q}{s}$, the $y$ of CS $(\hat k\,\hat l\,\hat j)$\\
+$y$ & $\dfrac{s_{ij}}{s}$ & $\dfrac{(1-\xi)(\xi-v)}{\xi}$\\
+$\xi$ & $\dfrac{1-y+v+\sqrt{\lambda(1,y,v)}}{2}$ & ---\\
+$z$ & $x_i=\dfrac{s_{i\kb}}{s_{[ij]\kb}}$ & polar variable of $k_i$ in the rest frame of $k_i+k_j$, with axis along $\kb$: $z=\frac12(1-\cos\theta^*)$\\
+$\phi$ & azimuth of $k_\perp$ (see below) & azimuth of $k_\perp$ in the plane $\perp\jb,\kb$\\\bottomrule
+\end{tabular}
+\caption{Radiative variables of the $K^{(1)}$ map. $v$ is a parameter fixed by the three-parton configuration; $y$, $z$, $\phi$ are integrated.}
+\label{tab:K1vars}
+\end{table}
+
+The relations needed to go between the columns are:
+\begin{equation}
+\jb=\frac{\jh}{1-v},\qquad \kb=Q-\frac{\jh}{1-v},
+\label{eq:K1born}
+\end{equation}
+\begin{equation}
+k_i+k_j=a\,\jb+b\,\kb,\qquad a=1-\frac{v}{\xi},\qquad b=1-\xi,
+\end{equation}
+i.e.\ $a=s_{[ij]\kb}/s$ and $b=s_{[ij]\jb}/s$ are the components of $k_i+k_j$ along $\jb$ and $\kb$ (as in Sections~\ref{sec:CSform} and \ref{sec:psK2}).
+In particular $s_{[ij]\kb}=a\,s$, so that $z=s_{i\kb}/(a\,s)$. Moreover
+\begin{equation}
+ab=y,\qquad(1-a)(1-b)=v,\qquad a-b=\sqrt{\lambda(1,y,v)}=\frac{\xi^2-v}{\xi},
+\end{equation}
+\begin{equation}
+k_\perp=k_i-z\,a\,\jb-(1-z)\,b\,\kb,\qquad k_\perp\cdot\jb=k_\perp\cdot\kb=0,\qquad k_\perp^2=-z(1-z)\,y\,s .
+\end{equation}
+Three remarks.
+\begin{itemize}
+\item By Eq.~\eqref{eq:K1born}, $\jb$ and $\kb$, and hence the axis that defines $z$ and the transverse plane that defines $\phi$, are
+functions of the three-parton configuration only. They stay fixed while $(y,z,\phi)$ are integrated, which is what makes
+$(y,z,\phi)$ radiative variables of $\{\jh,\kh,\lh\}$. The azimuth $\phi$ can be measured from any fixed direction in that plane built
+from $\{\jh,\kh,\lh\}$, e.g.\ the component of $\kh$ orthogonal to $\jb,\kb$.
+\item $y$ and $\xi$ are equivalent variables. As $y$ runs over $[0,(1-\sqrt v)^2]$, $\xi$ runs monotonically over $[1,\sqrt v]$.
+At $y=0$: $\xi=1$, $a=1-v$, $b=0$, so $k_i+k_j=\jh$ and the boost is the identity.
+\item In the CS language of Section~\ref{sec:CSform}, $b=y_{ij}$ is the CS variable of the $(ij)$ step with spectator $\kb$. The
+boost parameter is its complement, $\xi=1-y_{ij}$.
+\end{itemize}
+The relations in Table~\ref{tab:K1vars} and above hold numerically to $10^{-15}$ at random points.
+
 \paragraph{Inverse map.} Given $\{\jh,\kh,\lh\}$ and $(y,z,\phi)$:
 \begin{enumerate}
 \item $\jb=\jh/(1-v)$ and $\kb=Q-\jb$;
-\item $a,b$ as in Section~\ref{sec:psK2} with $y'\to v$; $k_i,k_j$ from Eq.~\eqref{eq:inverse};
+\item $\xi$ from $y$ (Table~\ref{tab:K1vars}), $a=1-v/\xi$, $b=1-\xi$ (equivalently, $a,b$ as in Section~\ref{sec:psK2} with $y'\to v$); $k_i,k_j$ from Eq.~\eqref{eq:inverse};
 \item $k_a=\hat k_a+(\xi^{-1}-1)\frac{s_{\hat a\kb}}{s}\jb+(\xi-1)\frac{s_{\hat a\jb}}{s}\kb$ ($a=k,l$), the inverse boost, with $\xi=1-b$.
 \end{enumerate}
 The identity $\xi=1-b$ follows from the boost: it must take $k_k+k_l=(1-a)\jb+(1-b)\kb$ into $\kh+\lh=v\,\jb+\kb$, and indeed $(1-a)(1-b)=v$.
@@ -819,6 +874,253 @@ $K^{(12)}$, $\bbC{ij}\bbC{ijkl}$ etc. & $\{\jh,\kh,\lh\}\to\{\jb,\kb\}$ & $y,z,\
 with $y=s_{ij}/s$, $y'=s_{kl}/s$, $z=x_i=s_{i\kb}/s_{[ij]\kb}$, $z'=x_k=s_{k\jb}/s_{[kl]\jb}$, and $\phi,\phi'$ the azimuths of $\tilde k_{ij},\tilde k_{kl}$ in the plane orthogonal to $\jb,\kb$.
 
 %======================================================================
+\section{Generalisation to any number of final-state partons}
+\label{sec:generic}
+
+Nothing in Sections~\ref{sec:map}--\ref{sec:ps} uses the fact that $i,j,k,l$ are the \emph{only} partons.
+Two quantities were fixed by the $e^+e^-\to jj$ kinematics. For a generic process they become:
+\begin{equation}
+Q\ \to\ Q'\equiv k_i+k_j+k_k+k_l,\qquad
+s\ \to\ s'\equiv Q'^2=s_{ijkl}.
+\end{equation}
+All the other momenta of the event, coloured or not, are left unchanged by every map. Since every map conserves $Q'$, we have
+\begin{equation}
+s'=s_{\jb\kb}\ \ \text{(for the $K^{(2)}$ map)},\qquad s'=s_{\hat j\hat k\hat l}\ \ \text{(for the $K^{(1)}$ map)}.
+\end{equation}
+So $s'$ is a Born-level (resp.\ $(n{+}1)$-level) invariant, which varies from point to point, rather than a constant.
+The scope is still: $i,j,k,l$ in the final state, massless, with massless Born parents.
+
+\subsection{Maps}
+Eqs.~\eqref{eq:map}, \eqref{eq:CSparents}--\eqref{eq:CSsol}, \eqref{eq:M1} and \eqref{eq:inverse} hold verbatim with $Q\to Q'$ and $s\to s'$.
+In particular:
+\begin{itemize}
+\item $\jb,\kb$ are massless, with $\jb+\kb=Q'$, and are back-to-back in the rest frame of $Q'$, with $\jb$ along $\vec k_i+\vec k_j$;
+\item in the $\bbC{ij}$ limit the map reduces to the CS map $(k\,l\,[ij])$, with $y=s_{kl}/s'=s_{kl}/(s_{kl}+s_{[kl][ij]})$;
+\item the $K^{(1)}$ map is $\jh=(1-s_{kl}/s')\,\jb$, together with the boost of $(k,l)$ along the $\vec{\bar k}_j$ axis in the rest frame of $Q'$;
+\item the composition ``$K^{(1)}$ map followed by CS $(\hat k\,\hat l\,\hat j)$ $=$ $K^{(2)}$ map'' still holds,
+because the CS step acts inside $Q'$: $y'=s_{kl}/(s_{kl}+s_{[\hat k\hat l]\hat j})=s_{kl}/s'$.
+\end{itemize}
+The only non-smooth points of the maps are:
+\begin{itemize}
+\item $\lambda(s',s_{ij},s_{kl})=0$: a hard configuration, as before;
+\item $s'\to0$: this requires $\jb\parallel\kb$, i.e.\ a collinear configuration of two Born partons, excluded by IR-safe Born cuts.
+\end{itemize}
+
+\subsection{Phase-space factorisation}
+\label{sec:genps}
+The basic identity is the clustering of a subset of momenta into its total momentum $Q'$:
+\begin{equation}
+d\Phi_{m}(P;\{p\},\{q\})=\int\frac{ds'}{2\pi}\;d\Phi_{m-|q|+1}(P;\{p\},Q')\;d\Phi_{|q|}(Q';\{q\}),\qquad s'=Q'^2,
+\label{eq:cluster}
+\end{equation}
+where $\{q\}$ is the set being clustered. Here $P$ is the total final-state momentum; for initial-state partons, include
+the usual flux and convolution factors, which do not involve $\{q\}$.
+
+\paragraph{$K^{(2)}$.} Apply Eq.~\eqref{eq:cluster} to the real configuration, with $\{q\}=\{k_i,k_j,k_k,k_l\}$, and to the Born configuration,
+with $\{q\}=\{\jb,\kb\}$. In both cases the remaining $n-2$ momenta, $\{k\}_{\rm rest}\equiv\{k\}\setminus\{k_i,k_j,k_k,k_l\}$, and $Q'$ are the same:
+\begin{align}
+d\Phi_{n+2}&=\frac{ds'}{2\pi}\,d\Phi_{n-1}\big(P;\{k\}_{\rm rest},Q'\big)\,d\Phi_4(Q';k_i,k_j,k_k,k_l),\\
+d\Phi_{n}(\{\bar k\})&=\frac{ds'}{2\pi}\,d\Phi_{n-1}\big(P;\{k\}_{\rm rest},Q'\big)\,d\Phi_2(Q';\jb,\kb).
+\end{align}
+Therefore
+\begin{equation}
+\boxed{\;
+d\Phi_{n+2}=\frac{\varsigma_{n+2}}{\varsigma_n}\,d\Phi_n(\{\bar k\})\;
+\frac{d\Phi_4(Q';k_i,k_j,k_k,k_l)}{d\Phi_2(Q';\jb,\kb)}
+=\frac{\varsigma_{n+2}}{\varsigma_n}\,d\Phi_n(\{\bar k\})\;d\Phi^{(ij|kl)}_{{\rm rad},2}\Big|_{s\to s_{\jb\kb}},\;}
+\label{eq:genK2}
+\end{equation}
+where the ratio is exactly the radiative measure of Eq.~\eqref{eq:dPhirad2}, computed in the rest frame of $Q'$, with $s$ replaced by $s'=s_{\jb\kb}$.
+The radiative variables are as in Section~\ref{sec:psK2}: $y=s_{ij}/s_{\jb\kb}$, $y'=s_{kl}/s_{\jb\kb}$, $z=x_i$, $z'=x_k$, and the azimuths in the plane orthogonal to $\jb,\kb$.
+The inverse map Eq.~\eqref{eq:inverse} holds with $s\to s_{\jb\kb}$. The transverse vectors $k_\perp$, $q_\perp$ are orthogonal to $\jb$ and $\kb$; in practice they are
+constructed in the rest frame of $\jb+\kb$.
+
+\paragraph{$K^{(1)}$.} In the same way, clustering $\{k_i,k_j,k_k,k_l\}$ and $\{\jh,\kh,\lh\}$:
+\begin{equation}
+d\Phi_{n+2}=\frac{\varsigma_{n+2}}{\varsigma_{n+1}}\,d\Phi_{n+1}(\{\hat k\})\;d\Phi^{(ij|kl)}_{\rm rad}\Big|_{s\to s_{\hat j\hat k\hat l},\ v=s_{kl}/s_{\hat j\hat k\hat l}},
+\end{equation}
+with the measure of Eq.~\eqref{eq:dPhiradK1}. For $K^{(12)}$, the CS measure of $(\hat k\,\hat l\,\hat j)$ has $\bar s_{cd}=s_{\jb\kb}=s'$.
+The product of the two measures is again Eq.~\eqref{eq:dPhirad2} at $s=s'$.
+
+\subsection{Integrated counterterms}
+All integrations of Sections~\ref{sec:intK2}--\ref{sec:intK12} are carried out at fixed $Q'$, so they go through unchanged:
+\begin{align}
+\int d\Phi^{(ij|kl)}_{{\rm rad},2}\sum_\pi\bbHC{\pi}\RR\,\W{\pi}
+&=J^{(f_{ij})}_{\rm hc}(s_{\jb\kb})\;J^{(f_{kl})}_{\rm hc}(s_{\jb\kb})\;\Phi(\eps)\;\bar B(\{\bar k\}),\\
+\int d\Phi^{(ij|kl)}_{\rm rad}\big(\bbHC{ij}\RR\W{ijkl}+\bbHC{ji}\RR\W{jikl}\big)
+&=J^{(f_{ij})}_{\rm hc}(s_{\hat j\hat k\hat l})\;\rho\Big(\frac{s_{kl}}{s_{\hat j\hat k\hat l}};\eps\Big)\;\hat R\,\hat{\mathcal W}_{kl},
+\end{align}
+with $\Phi(\eps)$ and $\rho(v;\eps)$ as in Eqs.~\eqref{eq:intCijkl} and \eqref{eq:intK1}. The only change is the scale:
+a Born invariant ($s_{\jb\kb}$), or an $(n{+}1)$ invariant ($s_{\hat j\hat k\hat l}$), in place of $Q^2$.
+No dependence on any external recoiler appears.
+
+\subsection{What is unchanged, and what to keep in mind}
+Unchanged:
+\begin{itemize}
+\item the symmetry under the eight permutations and all sector-function sum rules (Section~\ref{sec:sectors});
+the rule ``reference $=$ Born parent of the other pair'' does not depend on the number of partons;
+\item gauge-invariant spin correlations and exact azimuthal averages. They only require $\tilde k_{ij},\tilde k_{kl}\perp\jb,\kb$ and the Ward identities of the Born;
+\item the exact equality of kernels and Born momenta between $K^{(2)}$ and $K^{(12)}$ for the $\bbC{ijkl}$ family;
+\item the other limits of the $(ijkl)$ sector ($\bbS{ik}$, $\bbSC{ikl}$, $\bbSC{kij}$), which keep the paper's maps.
+For $n\ge3$ they can use the paper's recoilers $r_{ikl}$, $r_{kij}$.
+\end{itemize}
+To keep in mind:
+\begin{itemize}
+\item \textbf{A package, not a single replacement.} For $n\ge3$ this is an alternative to the paper's common recoiler $(ijr,klr)$, not a forced choice.
+The exact $K^{(2)}$/$K^{(12)}$ matching requires three choices together:
+the mutual-recoil $K^{(2)}$ map; the boost map for $K^{(1)}$ $\bbC{ij}$ in the $(ijkl)$ sectors; and $\hat k_j$ as inner recoiler of $K^{(12)}$.
+Using the new $K^{(2)}$ with the paper's CS $K^{(1)}$ (common $r$) gives leading-power matching only, as in Appendix~\ref{app:l}.
+\item \textbf{Inner recoiler of $K^{(12)}$.} It is the parent of $(ij)$, which within $\W{ijkl}$ cannot become soft or collinear to $k$ or $l$.
+The recoiler of the RV counterterm for $\bar{\mathbf C}_{kl}$ need not coincide with it; in the paper, too, $r_{ijkl}$ and $r_{kl}$ differ in general.
+\item \textbf{Comparison with the paper.} Advantages:
+\begin{itemize}
+\item no external recoiler, so the integrated $\bbC{ijkl}$ depends only on $s_{\jb\kb}$;
+\item one construction for all processes, from $n=2$ upwards.
+\end{itemize}
+Costs:
+\begin{itemize}
+\item a non-CS $K^{(1)}$ map in the $(ijkl)$ sectors;
+\item the factor $\rho(v;\eps)$ in $I^{(1)}$.
+\end{itemize}
+\item \textbf{Not covered.} Initial-state partons among $i,j,k,l$, and massive partons.
+\end{itemize}
+
+\subsection{Numerical check}
+Five massless partons $\{i,j,k,l,m\}$ with $\sqrt s=1$. The map acts on $Q'=k_i+k_j+k_k+k_l$ and leaves $k_m$ fixed.
+\begin{itemize}
+\item Momentum conservation and $\jb^{\,2},\kb^{\,2}$ hold to $10^{-17}$, and the inverse map closes to $10^{-17}$.
+\item We sampled the right-hand side of Eq.~\eqref{eq:genK2} in $d=4$: a flat three-body Born $\{\jb,\kb,k_m\}$ (RAMBO), and flat
+$(y,y',z,z',\phi,\phi')$ with weight $s_{\jb\kb}^2\sqrt{\lambda(1,y,y')}$. Note that the factor $s_{\jb\kb}^2$ now varies.
+\item We compared with flat five-body RAMBO, for the expectation values of
+$s_{ij}$, $s_{kl}$, $s_{im}$, $s_{jl}s_{km}$, $s_{ij}+s_{kl}+s_{ik}$ and $E_{Q'}$, with $(2.5$--$4)\times10^5$ points.
+\end{itemize}
+All pulls are within $\pm1.6\sigma$ for two independent seeds, with no systematic sign
+(script \texttt{test\_generic.py}).
+Limit tests with a generic $n$-parton $\RR$ have not been done.
+
+%======================================================================
+\section{IR limits in the radiative variables: scalings for limit tests}
+\label{sec:limits}
+
+This section shows how to reach every singular limit of the $(ijkl)$ topology by scaling the radiative variables at fixed Born.
+It is meant as a recipe for a test suite of $\bbC{ijkl}$ and the related $K^{(1)}$, $K^{(2)}$, $K^{(12)}$ counterterms.
+
+\subsection{Generating the configurations}
+Fix a Born $\{\jb,\kb\}$ (and the other momenta, for $n\ge3$). Then build the real configuration in two steps, using the variables of
+Sections~\ref{sec:psK2}--\ref{sec:intK12}:
+\begin{enumerate}
+\item $n\to n+1$: the inverse of the CS map $(\hat k\,\hat l\,\hat j)$ with variables $(y',z',\phi')$,
+\begin{equation}
+\jh=(1-y')\,\jb,\qquad
+\kh=(1-z')\,y'\,\jb+z'\,\kb+q_\perp,\qquad
+\lh=z'\,y'\,\jb+(1-z')\,\kb-q_\perp,
+\end{equation}
+with $q_\perp\perp\jb,\kb$ and $q_\perp^2=-z'(1-z')\,y'\,s$;
+\item $n+1\to n+2$: the inverse of the $K^{(1)}$ map with variables $(y,z,\phi)$ at fixed $v=y'$ (Section~\ref{sec:psK1}, Table~\ref{tab:K1vars}).
+\end{enumerate}
+The result coincides with the one-step inverse of Eq.~\eqref{eq:inverse} (numerically to $10^{-16}$).
+The two steps are useful because they separate the variables seen by each counterterm:
+\begin{itemize}
+\item $K^{(1)}$ tests at fixed $(n{+}1)$ configuration scale only $(y,z)$;
+\item RV-type tests on the $(n{+}1)$ configuration scale only $(y',z')$;
+\item $K^{(2)}$ and $K^{(12)}$ tests scale all four.
+\end{itemize}
+The azimuths $\phi,\phi'$ are kept fixed; varying them tests the azimuthal (spin-correlated) terms.
+
+\subsection{Energies and angles in the radiative variables}
+In the rest frame of $Q$ (of $Q'$ for $n\ge3$), with $e_a=E_a/\sqrt s$ and $w_{ab}=1-\cos\theta_{ab}$, the table of Section~\ref{sec:psK2} gives exactly
+\begin{align}
+e_i&=\tfrac12\big[z\,a+(1-z)\,b\big], & e_j&=\tfrac12\big[(1-z)\,a+z\,b\big], & w_{ij}&=\frac{y}{2\,e_ie_j},\\
+e_k&=\tfrac12\big[z'(1-b)+(1-z')(1-a)\big], & e_l&=\tfrac12\big[(1-z')(1-b)+z'(1-a)\big], & w_{kl}&=\frac{y'}{2\,e_ke_l},
+\end{align}
+with $a,b=\frac12\big[1+y-y'\pm\sqrt{\lambda(1,y,y')}\big]$. For small $y,y'$ one has $a=1-y'+\mathcal O(y)$ and $b=y/a$, so that
+\begin{equation}
+\boxed{\;\begin{aligned}
+e_i&\simeq\tfrac12\,(z+y),&\quad e_j&\simeq\tfrac12\,(1-z),&\quad w_{ij}&\simeq\frac{2y}{(z+y)(1-z)},\\
+e_k&\simeq\tfrac12\,(z'+y'),&\quad e_l&\simeq\tfrac12\,(1-z'),&\quad w_{kl}&\simeq\frac{2y'}{(z'+y')(1-z')}.
+\end{aligned}\;}
+\label{eq:scalrules}
+\end{equation}
+In the singular limits $y\lesssim z$, so the rule of thumb is
+\begin{equation}
+e_i\sim z,\qquad w_{ij}\sim\frac{y}{z}\qquad\Longleftrightarrow\qquad
+z\sim e_i,\qquad y\sim e_i\,w_{ij},
+\end{equation}
+and the same for $(k,l)$ with primes. A limit defined by $e_i\sim t^{\alpha}$ and $w_{ij}\sim t^{\beta}$ (paper's Table of limits:
+$\mathbf S_i$ is $e_i\to0$, $\mathbf C_{ij}$ is $w_{ij}\to0$) is therefore reached with
+\begin{equation}
+\boxed{\;z\propto t^{\alpha},\qquad y\propto t^{\alpha+\beta},\qquad z'\propto t^{\gamma},\qquad y'\propto t^{\gamma+\delta}\;}
+\qquad\text{for}\quad e_i\sim t^\alpha,\ w_{ij}\sim t^\beta,\ e_k\sim t^\gamma,\ w_{kl}\sim t^\delta .
+\label{eq:recipe}
+\end{equation}
+
+\subsection{Table of limits}
+Table~\ref{tab:limits} lists the limits relevant to the sector $\W{ijkl}$:
+\begin{itemize}
+\item the single-unresolved limits $\bbS{i}$, $\bbC{ij}$;
+\item the double-unresolved limits $\bbS{ik}$, $\bbC{ijkl}$, $\bbSC{ikl}$, $\bbSC{kij}$;
+\item the strongly-ordered combinations needed to test $K^{(12)}$ and the overlaps.
+\end{itemize}
+It also lists $\mathbf S_k$, $\mathbf C_{kl}$, which are singular in the relabelled sectors $\W{klij}$ etc.\ and in the RV tests on the $(n{+}1)$ configuration.
+The last four columns are the exponents measured numerically from Eqs.~\eqref{eq:scalrules} with the exact momenta
+(fixed $z_0=0.35$, $y_0=0.04$, $z'_0=0.55$, $y'_0=0.05$, $\phi=1.1$, $\phi'=2.3$; slopes between $t=10^{-3}$ and $10^{-4}$).
+They agree with Eq.~\eqref{eq:recipe} to two decimals.
+In all cases $e_j$, $e_l$ and the inter-pair angles $w_{ik}$, $w_{jl}$ stay of order one (measured exponent $0.00$).
+\begin{table}[h]\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lcccc|cccc}\toprule
+limit & $z$ & $y$ & $z'$ & $y'$ & $e_i$ & $w_{ij}$ & $e_k$ & $w_{kl}$\\\midrule
+\multicolumn{9}{l}{\textit{single unresolved}}\\
+$\mathbf S_i$ & $t$ & $t$ & $1$ & $1$ & 1 & 0 & 0 & 0\\
+$\mathbf C_{ij}$ & $1$ & $t$ & $1$ & $1$ & 0 & 1 & 0 & 0\\
+$\mathbf S_i\mathbf C_{ij}$ & $t$ & $t^2$ & $1$ & $1$ & 1 & 1 & 0 & 0\\
+$\mathbf S_k$ & $1$ & $1$ & $t$ & $t$ & 0 & 0 & 1 & 0\\
+$\mathbf C_{kl}$ & $1$ & $1$ & $1$ & $t$ & 0 & 0 & 0 & 1\\\midrule
+\multicolumn{9}{l}{\textit{double unresolved (uniform)}}\\
+$\mathbf S_{ik}$ & $t$ & $t$ & $t$ & $t$ & 1 & 0 & 1 & 0\\
+$\mathbf C_{ijkl}$ & $1$ & $t$ & $1$ & $t$ & 0 & 1 & 0 & 1\\
+$\mathbf{SC}_{ikl}$ & $t$ & $t$ & $1$ & $t$ & 1 & 0 & 0 & 1\\
+$\mathbf{SC}_{kij}$ & $1$ & $t$ & $t$ & $t$ & 0 & 1 & 1 & 0\\\midrule
+\multicolumn{9}{l}{\textit{strongly ordered (first-named limit faster)}}\\
+$\mathbf C_{ij}\mathbf C_{ijkl}$ & $1$ & $t^2$ & $1$ & $t$ & 0 & 2 & 0 & 1\\
+$\mathbf S_i\mathbf S_{ik}$ & $t^2$ & $t^2$ & $t$ & $t$ & 2 & 0 & 1 & 0\\
+$\mathbf S_i\mathbf{SC}_{ikl}$ & $t^2$ & $t^2$ & $1$ & $t$ & 2 & 0 & 0 & 1\\
+$\mathbf C_{ij}\mathbf{SC}_{kij}$ & $1$ & $t^2$ & $t$ & $t$ & 0 & 2 & 1 & 0\\
+$\mathbf S_i\mathbf C_{ij}\mathbf C_{ijkl}$ & $t$ & $t^3$ & $1$ & $t$ & 1 & 2 & 0 & 1\\
+$\mathbf S_i\mathbf C_{ij}\mathbf{SC}_{kij}$ & $t$ & $t^3$ & $t$ & $t$ & 1 & 2 & 1 & 0\\\bottomrule
+\end{tabular}
+\caption{Scalings of the radiative variables ($z$, $y$, $z'$, $y'$, in units of their fixed values) and measured exponents of $e_i$, $w_{ij}$, $e_k$, $w_{kl}$.
+``1'' in the first four columns means the variable is kept fixed.}
+\label{tab:limits}
+\end{table}
+
+\paragraph{How to read and extend the table.}
+\begin{itemize}
+\item Each row is Eq.~\eqref{eq:recipe} with the exponents $(\alpha,\beta,\gamma,\delta)$ of the limit. A strongly-ordered limit
+$\mathbf L_1\mathbf L_2$ (with $\mathbf L_1$ faster) is obtained by giving the quantities of $\mathbf L_1$ a larger power of $t$.
+For example, $\mathbf C_{ij}\mathbf C_{ijkl}$ has $w_{ij}\sim t^2$ and $w_{kl}\sim t$. Any other ordering, such as $\mathbf C_{kl}\mathbf C_{ijkl}$ ($y\sim t$, $y'\sim t^2$),
+follows in the same way.
+\item The uniform limits need the ratios fixed: $e_i/e_k$ for $\mathbf S_{ik}$, $w_{ij}/w_{kl}$ for $\mathbf C_{ijkl}$, $e_i/w_{kl}$ for $\mathbf{SC}_{ikl}$, $e_k/w_{ij}$ for $\mathbf{SC}_{kij}$.
+These are fixed by the ratios $z_0/z'_0$, $y_0/y'_0$, etc., up to corrections of relative order $t$. A finer control of the ratios can be
+obtained by solving Eqs.~\eqref{eq:scalrules} for $z,y$ given the target $e_i$, $w_{ij}$.
+\item The direction of the soft parton is fixed by $y/z$ (its angle to $j$) and by $\phi$. For $\mathbf S_i$, the ratio $y_0/z_0$ selects the angle $w_{ij}$.
+\end{itemize}
+
+\paragraph{Non-singular directions (sector-function suppression).} Configurations that are singular for $\RR$ but suppressed by $\W{ijkl}$ are also reachable:
+\begin{itemize}
+\item $\mathbf S_j$: $1-z\sim t$, $y\sim t$;
+\item $\mathbf S_l$: $1-z'\sim t$, $y'\sim t$.
+\end{itemize}
+Collinear limits across the pairs ($\mathbf C_{ik}$, $\mathbf C_{jl}$, \dots) need a tuning of $z,z',\phi-\phi'$ through the inter-pair
+invariants of the table in Section~\ref{sec:psK2}; they are easier to build directly. The boundary $\sqrt y+\sqrt{y'}\to1$ ($\lambda\to0$)
+is a hard configuration, useful only to test numerical stability.
+
+\paragraph{Generic processes.} For $n\ge3$ the same scalings hold with $s\to s'$. Eq.~\eqref{eq:scalrules} then gives energies in the rest frame of $Q'$.
+The energies used by the sector functions (global frame) differ by a finite boost, which does not change the exponents.
+
+Script: \texttt{test\_scalings.py} (two-step generation, comparison with the one-step inverse, exponent fits).
+
+%======================================================================
 \section{The literal nested alternative in $K^{(2)}$}
 \label{sec:nested}
 One could also use the nested CS map $(i\,j\,l)$ followed by $(k\,\tilde l\,\tilde j)$ in $K^{(2)}$.
@@ -913,13 +1215,13 @@ in kernels, eikonals and sector functions.
 The integrated $\bbHC{ijkl}$ is $J_{\rm hc}(s)\,J_{\rm hc}(s)\,\Phi(\eps)\,\bar B$, Eq.~\eqref{eq:intCijkl}.
 The integrated $K^{(1)}$ is $J_{\rm hc}(s)\,\rho(s_{kl}/s;\eps)$, Eq.~\eqref{eq:intK1}. The nested integration of $K^{(12)}$ gives back
 Eq.~\eqref{eq:intCijkl}.
-\item Valid for any Born with two coloured final-state partons and a colourless initial state.
-Not applicable to initial-state radiation.
+\item Valid for any process, provided $i,j,k,l$ are massless final-state partons: replace $Q\to k_i+k_j+k_k+k_l$ and $s\to s_{\jb\kb}$
+(Section~\ref{sec:generic}). For $n\ge3$ it is an alternative to the paper's common recoiler. Not applicable when initial-state partons are among $i,j,k,l$.
 \item MadNkLO: one routine for Eq.~\eqref{eq:map} (the $\bbC{ijkl}$ family: \texttt{CC\_gqgq} and its overlaps) and one for
 Eq.~\eqref{eq:M1} (used by $K^{(1)}$ and $K^{(12)}$ in the $ijkl$ sectors, replacing the hard-coded \texttt{iref = 1}).
 \item Still open: comparison with the corresponding entry of $I^{(2)}$ in the paper (the results are now written in the paper's normalisation, through $J_{\rm hc}$);
 $\mathcal O(\eps^2)$ term of $\rho$ if ever needed;
-limit tests with the full $\RR$ of $e^+e^-\to q\bar qgg$, including spin correlations.
+limit tests with the full $\RR$ of $e^+e^-\to q\bar qgg$, including spin correlations, and with a generic $n$-parton $\RR$.
 \end{itemize}
 
 %======================================================================

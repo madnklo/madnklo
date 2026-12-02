@@ -164,7 +164,7 @@ c     apply flavour factor
 c
       if(test_sector_function) M2_SS_qqx = wss_nnlo
 c
-      call ct_log('KSS                    ', M2_SS_qqx)
+      call ct_log('KSS                    ', M2_SS_qqx,i)
 c
 c     sanity check
       if(abs(M2_SS_qqx).ge.huge(1d0).or.isnan(M2_SS_qqx))then

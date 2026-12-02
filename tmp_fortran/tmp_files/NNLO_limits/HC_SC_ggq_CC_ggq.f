@@ -159,8 +159,8 @@ c
         M2_SC_SC_ggq_CC_ggq = 1d0
       endif
 c
-      call ct_log('KC_SC_CC               ',M2_C_SC_ggq_CC_ggq)
-      call ct_log('KSC_SC_CC              ',M2_SC_SC_ggq_CC_ggq)
+      call ct_log('KC_SC_CC               ',M2_C_SC_ggq_CC_ggq,k)
+      call ct_log('KS_C_SC_CC             ',M2_SC_SC_ggq_CC_ggq,k)
 c
 c     plot
       wgtpl=-M2_HC_SC_ggq_CC_ggq*wgt/nit*wgt_chan

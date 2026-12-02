@@ -220,7 +220,7 @@ c     if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
 c
       if(test_sector_function) M2_SC_gqqx = wsc_nnlo
 c
-      call ct_log('KSC                    ',M2_SC_gqqx)
+      call ct_log('KSC                    ',M2_SC_gqqx,itmp)
 c
 c     sanity check
       if(abs(M2_SC_gqqx).ge.huge(1d0).or.isnan(M2_SC_gqqx))then

@@ -142,7 +142,7 @@ c     Including correct multiplicity factor
 c
       if(test_sector_function) M2_HC_SS_qqx_CC_qxqq = wc_nlo
 c
-      call ct_log('KC_SS_CC               ', M2_HC_SS_qqx_CC_qxqq)
+      call ct_log('KC_SS_CC               ', M2_HC_SS_qqx_CC_qxqq,i)
 c
 c     plot
       wgtpl=-M2_HC_SS_qqx_CC_qxqq*wgt/nit*wgt_chan

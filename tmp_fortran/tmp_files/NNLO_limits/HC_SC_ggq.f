@@ -187,8 +187,8 @@ c
         M2_SC_SC_ggq = wsbar_nlo
       endif
 c
-      call ct_log('KC_SC                  ',M2_C_SC_ggq)
-      call ct_log('KS_C_SC                ',M2_SC_SC_ggq)
+      call ct_log('KC_SC                  ',M2_C_SC_ggq,k)
+      call ct_log('KS_C_SC                ',M2_SC_SC_ggq,k)
 c
 c     sanity check
       if(abs(M2_HC_SC_ggq).ge.huge(1d0).or.isnan(M2_HC_SC_ggq))then

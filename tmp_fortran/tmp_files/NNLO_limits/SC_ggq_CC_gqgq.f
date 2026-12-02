@@ -112,6 +112,8 @@ c     Note: Qij is zero for gq
 c
       if(test_sector_function) M2_SC_ggq_CC_gqgq = wss_cc_nnlo
 c
+      call ct_log('KSC_CC                 ',M2_SC_ggq_CC_gqgq,i)
+c
 c     plot
       wgtpl=+M2_SC_ggq_CC_gqgq*wgt/nit*wgt_chan
       wgts=wgtpl

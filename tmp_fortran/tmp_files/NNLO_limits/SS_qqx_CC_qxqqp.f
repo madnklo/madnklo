@@ -114,6 +114,8 @@ c     include correct multiplicity and flavour factors
       M2_SS_qqx_CC_qxqqp=M2tmp*pref*xj*extra ! eq (C.16)
       if(test_sector_function) M2_SS_qqx_CC_qxqqp = wss_cc_nnlo
 c
+      call ct_log('KSS_CC                 ',M2_SS_qqx_CC_qxqqp,i)
+c
 c     plot
       wgtpl=+M2_SS_qqx_CC_qxqqp*wgt/nit*wgt_chan
       wgts=wgtpl

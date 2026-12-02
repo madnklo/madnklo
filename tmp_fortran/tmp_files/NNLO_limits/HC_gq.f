@@ -114,8 +114,8 @@ c
         M2_SC_gq = wbar_nlo
       endif
 c
-      call ct_log('KC                     ',M2_C_gq)
-      call ct_log('KS_C                   ',M2_SC_gq)
+      call ct_log('KC                     ',M2_C_gq,ia)
+      call ct_log('KS_C                   ',M2_SC_gq,ia)
 c
 c     plot
       wgtpl=-M2_HC_gq*wgt/nit*wgt_chan

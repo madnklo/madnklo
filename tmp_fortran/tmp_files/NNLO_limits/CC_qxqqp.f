@@ -113,7 +113,7 @@ c     include correct multiplicity and flavour factors
 c
       if(test_sector_function) M2_CC_qxqqp = wcc_nnlo
 c
-      call ct_log('KCC                    ', M2_CC_qxqqp)
+      call ct_log('KCC                    ', M2_CC_qxqqp,i)
 c
 c     plot
       wgtpl=-M2_CC_qxqqp*wgt/nit*wgt_chan

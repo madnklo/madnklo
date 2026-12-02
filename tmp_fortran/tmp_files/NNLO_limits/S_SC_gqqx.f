@@ -245,7 +245,7 @@ c
 c
       if(test_sector_function) M2_S_SC_gqqx = wcbar_nlo*ws_nlo
 c
-      call ct_log('KS_SC                  ',M2_S_SC_gqqx)
+      call ct_log('KS_SC                  ',M2_S_SC_gqqx,i)
 c
 c     sanity check
       if(abs(M2_S_SC_gqqx).ge.huge(1d0).or.isnan(M2_S_SC_gqqx))then

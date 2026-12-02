@@ -165,7 +165,7 @@ c     soft-collinear double-collinear kernel, (C.18)
 c
       if(test_sector_function) M2_SC_gqqx_CC_gqqx = wsc_cc_nnlo
 c
-      call ct_log('KSC_CC                 ',M2_SC_gqqx_CC_gqqx)
+      call ct_log('KSC_CC                 ',M2_SC_gqqx_CC_gqqx,itmp)
 c
 c     plot
       wgtpl=+M2_SC_gqqx_CC_gqqx*wgt/nit*wgt_chan

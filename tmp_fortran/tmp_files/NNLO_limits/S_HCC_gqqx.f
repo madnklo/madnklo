@@ -350,8 +350,8 @@ c
         M2_S_SC_CC_gqqx = ws12_nlo*wcbar_nlo
       endif
 c
-      call ct_log('KS_CC                  ',M2_S_CC_gqqx)
-      call ct_log('KS_SC_CC               ',M2_S_SC_CC_gqqx)
+      call ct_log('KS_CC                  ',M2_S_CC_gqqx,i)
+      call ct_log('KS_SC_CC               ',M2_S_SC_CC_gqqx,i)
 c
 c     plot
       wgtpl=+M2_S_HCC_gqqx*wgt/nit*wgt_chan

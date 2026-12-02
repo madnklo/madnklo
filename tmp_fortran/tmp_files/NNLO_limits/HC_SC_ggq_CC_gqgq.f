@@ -134,14 +134,23 @@ c     soft-collinear soft-collinear double-collinear kernel, eq. (C.49) of 2212.
 c
 c     soft-collinear soft-collinear double-collinear sector function eq. (C.91) of 2212.11190v2 is 1
 c
+c     Including correct multiplicity factor
+      M2_C_SC_ggq_CC_gqgq = M2_C_SC_ggq_CC_gqgq*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      M2_C_SC_ggq_CC_gqgq = M2_C_SC_ggq_CC_gqgq*%(proc_prefix_rr)s_fl_factor
+      M2_C_SC_ggq_CC_gqgq = M2_C_SC_ggq_CC_gqgq*pref*xj*extra
+      M2_SC_SC_ggq_CC_gqgq = M2_SC_SC_ggq_CC_gqgq*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      M2_SC_SC_ggq_CC_gqgq = M2_SC_SC_ggq_CC_gqgq*%(proc_prefix_rr)s_fl_factor
+      M2_SC_SC_ggq_CC_gqgq = M2_SC_SC_ggq_CC_gqgq*pref*xj*extra
       M2_HC_SC_ggq_CC_gqgq = M2_C_SC_ggq_CC_gqgq - M2_SC_SC_ggq_CC_gqgq
 c
-c     Including correct multiplicity factor
-      M2_HC_SC_ggq_CC_gqgq = M2_HC_SC_ggq_CC_gqgq*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
-      M2_HC_SC_ggq_CC_gqgq = M2_HC_SC_ggq_CC_gqgq*%(proc_prefix_rr)s_fl_factor
-      M2_HC_SC_ggq_CC_gqgq = M2_HC_SC_ggq_CC_gqgq*pref*xj*extra
+      if(test_sector_function) then
+        M2_HC_SC_ggq_CC_gqgq = wc_nlo-1d0
+        M2_C_SC_ggq_CC_gqgq = wc_nlo
+        M2_SC_SC_ggq_CC_gqgq = 1d0
+      endif
 c
-      if(test_sector_function) M2_HC_SC_ggq_CC_gqgq = wc_nlo-1d0
+      call ct_log('KC_SC_CC               ',M2_C_SC_ggq_CC_gqgq,i)
+      call ct_log('KS_C_SC_CC             ',M2_SC_SC_ggq_CC_gqgq,i)
 c
 c     plot
       wgtpl=-M2_HC_SC_ggq_CC_gqgq*wgt/nit*wgt_chan

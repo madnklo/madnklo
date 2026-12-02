@@ -114,7 +114,7 @@ c     include correct multiplicity and flavour factors
 c
       if(test_sector_function) M2_SS_qqx_CC_qxqq = wss_cc_nnlo
 c
-      CALL CT_LOG('KSS_CC                 ',M2_SS_qqx_CC_qxqq)
+      CALL CT_LOG('KSS_CC                 ',M2_SS_qqx_CC_qxqq,i)
 c
 c     plot
       wgtpl=+M2_SS_qqx_CC_qxqq*wgt/nit*wgt_chan

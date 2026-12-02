@@ -16,8 +16,25 @@ def sector_type(tag):
         return "ijkj"
     return "ijkl"
 
+
+def sector_k(tag):
+    """The particle k of the sector: d3p for ijjk, c3p for ijkj and ijkl."""
+    isec, jsec, c3p, d3p = [int(x) for x in tag.split("_")]
+    return d3p if sector_type(tag) == "ijjk" else c3p
+
+
+def piece_name(label, lead, stype, k):
+    """Name of a piece in the relations. ct_log writes the label and the """
+    if lead is None or stype == "ijjk" or lead != k:
+        return label
+    ops = label[1:].split("_")
+    if "SC" not in ops:
+        return label
+    return "K" + "_".join("SCk" if op == "SC" else op for op in ops)
+
+
 def operators(label):
-    """K<op>_<op>_...: the operators of a piece, e.g. KSS_SC -> {SS, SC}."""
+    """ takes the limit """
     return frozenset(label[1:].split("_"))
 
 def by_set(labels):
@@ -26,8 +43,10 @@ def by_set(labels):
         d.setdefault(operators(lab), []).append(lab)
     return d
 
-def set_rule(target_of):
-    def relations(labels):
+def set_rule(target_of, strict=True):
+    """Under the limit, the piece with operators t tends to the piece with
+    operators target_of(t). strict: a missing target piece is a failure"""
+    def relations(labels, flav=None):
         sets = by_set(labels)
         pairs = []
         for lab in labels:
@@ -35,7 +54,27 @@ def set_rule(target_of):
             target = frozenset(target_of(t))
             if target == t:
                 continue
+            if target not in sets and not strict:
+                continue
             for partner in sets.get(target, [None]):
+                pairs.append((lab, partner))
+        return pairs
+    return relations
+
+
+def coincide_rule(added, having):
+    """Spurious limits: the pieces with operators t and t | added coincide,
+    for the t that do not contain `added` and contain one of `having`
+    (only the pairs with both pieces in the log)."""
+    added = frozenset(added)
+    def relations(labels, flav=None):
+        sets = by_set(labels)
+        pairs = []
+        for lab in labels:
+            t = operators(lab)
+            if t & added or not t & set(having):
+                continue
+            for partner in sets.get(t | added, []):
                 pairs.append((lab, partner))
         return pairs
     return relations
@@ -43,13 +82,29 @@ def set_rule(target_of):
 def pair_rule(table):
     """Explicit relations: table = [(A, B), ...], those with both pieces
     in the log."""
-    def relations(labels):
+    def relations(labels, flav=None):
         have = set(labels)
         return [(a, b) for a, b in table if a in have and b in have]
     return relations
 
 
-# ijjk (Sij, Cijk, SCijk), sector 3_4_4_5 of e+e- > g g c cx
+def only_if(cond, rule):
+    def relations(labels, flav=None):
+        return rule(labels, flav) if flav is None or cond(flav) else []
+    return relations
+
+
+def rules(*rs):
+    """All the relations of several rules."""
+    def relations(labels, flav=None):
+        return [p for r in rs for p in r(labels, flav)]
+    return relations
+
+
+def gluon(leg):
+    return lambda flav: flav[leg] == 21
+
+
 IJJK = {
     # K1 soft limit of i
     "Si": set_rule(lambda t: t | {"S"}),
@@ -68,10 +123,13 @@ IJJK = {
         ("KSC", "KS_SC"), ("KSC_CC", "KS_SC_CC"),
         ("KSS_CC", "KS_SS_CC"), ("KSS_SC", "KS_SS_SC"),
         ("KSS_SC_CC", "KS_SS_CC_SC")]),
-    "Cjr": pair_rule([
-        ("KC", "KS_C"), ("KC_CC", "KS_C_CC"), ("KC_SS", "KS_C_SS"),
-        ("KC_SS_CC", "KS_C_SS_CC"), ("KSC", "KSS_SC"),
-        ("KSC_CC", "KSS_SC_CC"), ("KS_CC", "KS_SS_CC")]),
+    "Cjr": rules(
+        # only for a gluon j: e.g. in 3_5_5_4 (j a quark) the C_ij pieces
+        only_if(gluon("j"), pair_rule([
+            ("KC", "KS_C"), ("KC_CC", "KS_C_CC"), ("KC_SS", "KS_C_SS"),
+            ("KC_SS_CC", "KS_C_SS_CC")])),
+        pair_rule([
+            ("KSC", "KSS_SC"), ("KSC_CC", "KSS_SC_CC"), ("KS_CC", "KS_SS_CC")])),
     "Cijr": pair_rule([
         ("KCC", "KSS_CC"), ("KC_CC", "KC_SS_CC"), ("KSC", "KSS_SC"),
         ("KSC_CC", "KSS_SC_CC"), ("KS_CC", "KS_SS_CC"),
@@ -79,14 +137,38 @@ IJJK = {
         ("KS_SC_CC", "KS_SS_CC_SC")]),
 }
 
-RELATIONS = {"ijjk": IJJK}
+IJKJ = {
+    # soft limit of i; with k already soft in SC_kij, i and k are both soft:
+    # SC_kij -> SS_ik SC_kij (but C_ij SC_kij -> S_i C_ij SC_kij)
+    "Si": set_rule(lambda t: t | ({"SS"} if "SCk" in t and "C" not in t else {"S"}),
+                   strict=False),
+    # collinear limit of ij:
+    "Cij": set_rule(lambda t: t | ({"CC"} if "SC" in t else {"C"}), strict=False),
+    # soft limit of the pair ik
+    "Sik": set_rule(lambda t: t | {"SS"}, strict=False),
+    # i soft, jk collinear:
+    "SCijk": set_rule(lambda t: t | ({"S"} if "C" in t else {"SC"}), strict=False),
+    # k soft, ij collinear: SC_kij
+    # soft (S_i or SC_ijk), k soft makes it the double soft SS_ik
+    "SCkij": set_rule(lambda t: t | ({"SCk"} if "C" in t or not t & {"S", "SC"} else {"SS"}),
+                      strict=False),
+    # triple collinear limit
+    "Cijk": set_rule(lambda t: t | {"CC"}, strict=False),
+    # spurious limits
+    "Cir": coincide_rule({"S"}, {"C", "SC", "SCk", "CC"}),
+    "Cikr": coincide_rule({"SS"}, {"SC", "SCk", "CC"}),
+    # from --discover on 3_5_4_5; the first three are the ijjk Cjr ones
+    "Ckr": pair_rule([
+        ("KSC", "KSS_SC"), ("KSC_CC", "KSS_SC_CC"), ("KS_CC", "KS_SS_CC"),
+        ("KC_CC", "KC_SCk_CC"), ("KS_C_CC", "KS_C_SCk_CC")]),
+}
+
+RELATIONS = {"ijjk": IJJK, "ijkj": IJKJ}
 
 
 
-def read_testrr(path):
-    """{event number: {limit: {lambda: {label: value}}}} from
-    testRR_<sector>.log: for each lambda, the pieces logged by ct_log
-    followed by the line 'lambda RR LIM |RR-LIM|/|LIM|'."""
+def read_testrr(path, stype, k, duplicates):
+    """read from testRR_<sector>.log: for each lambda, the pieces logged by ct_log"""
     events = OrderedDict()
     event = limit = None
     cur = OrderedDict()
@@ -106,8 +188,12 @@ def read_testrr(path):
                 continue
             if limit is None or event is None:
                 continue
-            if t[0].startswith("K") and len(t) == 2:
-                cur[t[0]] = float(t[1].replace("D", "E"))
+            if t[0].startswith("K") and len(t) in (2, 3):
+                lead = int(t[1]) if len(t) == 3 else None
+                name = piece_name(t[0], lead, stype, k)
+                if name in cur:
+                    duplicates.setdefault(limit, set()).add(name)
+                cur[name] = float(t[-1].replace("D", "E"))
                 continue
             try:
                 lam = float(t[0])
@@ -175,21 +261,73 @@ def write_summary(f, limit, rels):
     return nbad
 
 
-def check(path):
+def discover(f, events, known):
+    """Pairs (A, B) of pieces with A -> B ok in every event, per limit,
+    that are not among the relations checked: candidates for the tables."""
+    found = OrderedDict()
+    for evno, limits in events.items():
+        for limit, points in limits.items():
+            labels, lams = full_lambdas(points)
+            if not lams:
+                continue
+            res = found.setdefault(limit, OrderedDict())
+            for ia, a in enumerate(labels):
+                for b in labels[ia + 1:]:
+                    if (limit, a, b) in known or (limit, b, a) in known:
+                        continue
+                    diffs = [reldiff(points[lam][a], points[lam][b]) for lam in lams]
+                    ok, best = judge(lams, diffs)
+                    r = res.setdefault((a, b), [0, 0, 0.0])
+                    r[0] += 1
+                    r[1] += bool(ok)
+                    r[2] = max(r[2], best)
+    f.write("\n\n DISCOVERED (--discover): pairs A -> B ok in every event,"
+            " not among the relations checked\n")
+    for limit, res in found.items():
+        pairs = [(a, b, r) for (a, b), r in res.items() if r[1] == r[0]]
+        f.write("\n LIM = %s: %d pairs\n" % (limit, len(pairs)))
+        for a, b, r in pairs:
+            f.write(" %-14s -> %-14s %3d/%-3d  worst %.2e\n" % (a, b, r[1], r[0], r[2]))
+
+
+def read_flavours(path, tag):
+    """{'i': pdg, 'j': pdg, 'k': pdg(, 'l': pdg)} from leg_PDGs.inc next
+    to the log, None if it is not there."""
+    inc = os.path.join(os.path.dirname(os.path.abspath(path)), "leg_PDGs.inc")
+    if not os.path.exists(inc):
+        return None
+    m = re.search(r"DATA\s+LEG_PDGS\s*/([^/]*)/", open(inc).read(), re.I)
+    if not m:
+        return None
+    pdgs = [int(x) for x in m.group(1).replace("\n", " ").split(",")]
+    isec, jsec, c3p, d3p = [int(x) for x in tag.split("_")]
+    flav = {"i": pdgs[isec - 1], "j": pdgs[jsec - 1], "k": pdgs[sector_k(tag) - 1]}
+    if sector_type(tag) == "ijkl":
+        flav["l"] = pdgs[d3p - 1]
+    return flav
+
+
+def check(path, find_pairs=False):
     name = os.path.basename(path)
     m = re.match(r"testRR_(\d+_\d+_\d+_\d+)\.log$", name)
     if not m:
         sys.exit("%s: expected testRR_<isec>_<jsec>_<c3p>_<d3p>.log" % name)
     tag = m.group(1)
     stype = sector_type(tag)
-    events = read_testrr(path)
+    duplicates = OrderedDict()
+    events = read_testrr(path, stype, sector_k(tag), duplicates)
+    flav = read_flavours(path, tag)
+    known = set()
     out = os.path.join(os.path.dirname(path), "consistencyRR_%s.log" % tag)
     summary = OrderedDict()      # limit -> {(A, B): [(event, ok, best)]}
     skipped = OrderedDict()
+    empty = OrderedDict()        # limits with relations defined, none for these pieces
     dash = "-" * 40
     with open(out, "w") as f:
         f.write(" consistency of the counterterms, sector %s (type %s), from %s\n" % (tag, stype, name))
         f.write(" relation REL = A -> B: under the limit, piece A tends to piece B\n")
+        f.write(" flavours: %s\n" % (" ".join("%s=%d" % kv for kv in sorted(flav.items()))
+                                     if flav else "unknown (no leg_PDGs.inc), all relations checked"))
         for evno, limits in events.items():
             f.write("\n %s\n %s\n  EVENT NUMBER %12d\n %s\n %s\n" % (dash, dash, evno, dash, dash))
             for limit, points in limits.items():
@@ -200,7 +338,11 @@ def check(path):
                 if not lams:
                     continue
                 f.write("\n\n LIM = %s\n" % limit)
-                for a, b in RELATIONS[stype][limit](labels):
+                rels = RELATIONS[stype][limit](labels, flav)
+                if not rels and limit not in summary:
+                    empty[limit] = None
+                for a, b in rels:
+                    known.add((limit, a, b))
                     res = summary.setdefault(limit, OrderedDict()).setdefault((a, b), [])
                     if b is None:
                         f.write(" REL = %s -> ?   *** no piece to compare with\n" % a)
@@ -222,6 +364,17 @@ def check(path):
         for limit in skipped:
             f.write("\n\n LIM = %s: no relations defined for sectors of type %s, not checked\n"
                     % (limit, stype))
+        for limit in empty:
+            if limit not in summary:
+                f.write("\n\n LIM = %s: no relation applies to the pieces of this sector"
+                        " (flavours), not checked\n" % limit)
+        for limit, names in duplicates.items():
+            f.write("\n\n *** LIM = %s: pieces logged more than once at the same lambda"
+                    " (only the last value used): %s\n" % (limit, ", ".join(sorted(names))))
+        if find_pairs:
+            discover(f, events, known)
+    if duplicates:
+        nbad += 1
     nrel = sum(len(rels) for rels in summary.values())
     if nbad:
         print("%s -> %s: %d of %d relations FAILED" % (name, os.path.basename(out), nbad, nrel))
@@ -233,5 +386,8 @@ def check(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("logs", nargs="+", help="testRR_<sector>.log")
+    parser.add_argument("--discover", action="store_true",
+                        help="also list the pairs of pieces that tend to each other in every "
+                             "event but are not among the relations checked")
     args = parser.parse_args()
-    sys.exit(1 if sum(check(p) for p in args.logs) else 0)
+    sys.exit(1 if sum(check(p, args.discover) for p in args.logs) else 0)

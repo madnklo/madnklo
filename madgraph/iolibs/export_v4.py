@@ -156,6 +156,9 @@ class ProcessExporterFortran(VirtualExporter):
         self.opt = dict(self.default_opt)
         if opt:
             self.opt.update(opt)
+        if 'me_providers' not in self.opt:
+            from madgraph.iolibs.pyamplicol import resolve_providers
+            self.opt['me_providers'] = resolve_providers(self.opt.get('me_provider'))
 
         #place holder to pass information to the run_interface
         self.proc_characteristic = banner_mod.ProcCharacteristic()
@@ -1168,15 +1171,26 @@ param_card.inc: ../Cards/param_card.dat\n\t../bin/madevent treatcards param\n'''
         return "DATA IDEN/%2r/" % \
                matrix_element.get_denominator_factor()
 
-    #gl
-    def get_flav_factor_line(self, matrix_element,proc_prefix):
-        """Return the flavour factor line for this matrix element"""
-
-        str = proc_prefix
-        return """ \
-        INTEGER %sFL_FACTOR
-        COMMON/%sFLAVOUR_FACTOR/%sFL_FACTOR
-        %sFL_FACTOR = %d""" % (str,str,str,str,len(matrix_element.get('processes')))
+    def get_me_metadata_lines(self, matrix_element, proc_prefix, extra_proc=()):
+        """Initialize process normalization without evaluating a phase-space point."""
+        prefixes = [proc_prefix] + sorted(set(extra_proc or ()) - {proc_prefix})
+        flavour_factor = len(matrix_element.get('processes'))
+        denominator = matrix_element.get_denominator_factor()
+        lines = ['SUBROUTINE %sINITIALISE_ME_METADATA()' % proc_prefix,
+                 'IMPLICIT NONE']
+        for prefix in prefixes:
+            lines.extend(['INTEGER %sFL_FACTOR,%sDEN' % (prefix,prefix),
+                          'COMMON/%sFLAVOUR_FACTOR/%sFL_FACTOR' % (prefix,prefix),
+                          'COMMON/%sIDEN/%sDEN' % (prefix,prefix)])
+        for prefix in prefixes:
+            lines.extend(['%sFL_FACTOR = %d' % (prefix,flavour_factor),
+                          '%sDEN = %d' % (prefix,denominator)])
+        lines.append('END')
+        for prefix in prefixes[1:]:
+            lines.extend(['SUBROUTINE %sINITIALISE_ME_METADATA()' % prefix,
+                          'IMPLICIT NONE',
+                          'CALL %sINITIALISE_ME_METADATA()' % proc_prefix, 'END'])
+        return '\n'.join(lines)
 
     def get_icolamp_lines(self, mapconfigs, matrix_element, num_matrix_element):
         """Return the ICOLAMP matrix, showing which JAMPs contribute to
@@ -2325,8 +2339,19 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
         # create a single makefile to compile all the subprocesses
         text = '''\n# For python linking (require f2py part of numpy)\nifeq ($(origin MENUM),undefined)\n  MENUM=2\nendif\n'''
         deppython = ''
+        from madgraph.iolibs.pyamplicol import selected_provider
+        pyamplicol = selected_provider(options=self.opt) == 'pyamplicol'
         for Pdir in os.listdir(pjoin(self.dir_path,'SubProcesses')):
             if os.path.isdir(pjoin(self.dir_path, 'SubProcesses', Pdir)):
+                if pyamplicol:
+                    makefile = pjoin(self.dir_path,'SubProcesses',Pdir,'makefile')
+                    if os.path.isfile(makefile):
+                        include = '\ninclude ../../../Common_Files/pyamplicol.mk\n'
+                        with open(makefile) as stream:
+                            present = include in stream.read()
+                        if not present:
+                            with open(makefile,'a') as stream:
+                                stream.write(include)
                 text += '%(0)s/matrix$(MENUM)py.so:\n\tcd %(0)s;make matrix$(MENUM)py.so\n'% {'0': Pdir}
                 deppython += ' %(0)s/matrix$(MENUM)py.so ' % {'0': Pdir}
 
@@ -2816,13 +2841,15 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
         common_files+=['gen_double_real_phase_space.f','gen_realvirt_phase_space.f']
         common_files+=['analysis_new.f', 'HwU.f']
         common_files+=['sectors.f', 'sectors2_module.f90', 'sectors4_module.f90']
-	common_files+=['mapped_labels_common.inc', 'mapped_labels_accessors.f']
+        common_files+=['mapped_labels_common.inc', 'mapped_labels_accessors.f']
+        from madgraph.iolibs.pyamplicol import selected_provider
+        pyamplicol = selected_provider(options=self.opt) == 'pyamplicol'
+        if pyamplicol:
+            common_files+=['pyamplicol_loader.cc', 'pyamplicol.mk']
         # renormalisation-scale setting (muR_current, alphas_current in math.inc)
         common_files += ['ren_scale.f']
         # PDF luminosities with hadron beams (initial_states.inc)
         common_files += ['pdf_lumi.f']
-        # integration channels of the Born and of the virtual
-        common_files += ['born_channels.f']
 
         #user_linkfiles = ['cuts.f','analysis.f','alphaS.f','hbook.f','kinematics.f','hbook.inc','jets.inc']
         if strdirpath[-1][0] == 'L' or strdirpath[-1][0:5] == 'NLO_R':
@@ -2903,6 +2930,11 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
         for file in common_files:
             cp(pjoin(dirpath,'../../../../Template/Fortran_tmp/src_to_common/%s' % file),pjoin(path_to_create,'Common_Files'))
 
+        # The Born and virtual channel weights depend on the tree provider.
+        with open(pjoin(dirpath, '../../../../Template/Fortran_tmp/src_to_common/born_channels.f')) as source:
+            with writers.FortranWriter(pjoin(path_to_create, 'Common_Files', 'born_channels.f')) as writer:
+                lines = writer.preprocess_template(source.read(), context={'pyamplicol': pyamplicol})
+                writer.write('\n'.join(lines))
 
 
         for file in user_linkfiles:
@@ -3808,7 +3840,8 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
 
         #gl
         # Flavour multiplicative factor
-        replace_dict['flav_factor_line'] = self.get_flav_factor_line(matrix_element,proc_prefix)
+        replace_dict['me_metadata_initializer'] = self.get_me_metadata_lines(
+            matrix_element, proc_prefix, extra_proc)
 
         # Extract ngraphs
         ngraphs = matrix_element.get_number_of_amplitudes()
@@ -3877,9 +3910,18 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
         # Append an extra subroutine to matrix_*.f file when generating in group_subproc = True;
         # in this case a P* directory collects more that one subprocess and one needs a '%sME_ACCESSOR_HOOK'
         # for each of them
+        from madgraph.iolibs.pyamplicol import provider_code
+        replace_dict.update(provider_code(matrix_element, self.dir_path,
+                            proc_prefix, replace_dict['nSqAmpSplitOrders'],
+                            color_order=(self.opt['color_correlators'] or '').count('N'),
+                            spin_order=(self.opt['spin_correlators'] or '').count('N'),
+                            options=self.opt))
         extra_proc_ME = []
         extra_proc_CCBLO = []
         extra_proc_KKBLO = []
+        native_tree = self.get_tree_context()['pyamplicol_tree']
+        cc_args = 'P,ALPHAS,LEG_A,LEG_B' if native_tree else 'LEG_A,LEG_B'
+        kk_args = 'PB,ALPHAS,PARENT_LEG,KT' if native_tree else 'PARENT_LEG,PB,KT'
         if extra_proc:
             for item in extra_proc:
                 if item != proc_prefix:
@@ -3906,19 +3948,23 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
                     extra_proc_ME.append('END\n')
                     extra_proc_ME.append('\n')
 
-                    extra_proc_CCBLO.append('DOUBLE PRECISION FUNCTION %sGET_CCBLO(LEG_A,LEG_B)\n' % item)
+                    extra_proc_CCBLO.append('DOUBLE PRECISION FUNCTION %sGET_CCBLO(%s)\n' % (item,cc_args))
                     extra_proc_CCBLO.append('IMPLICIT NONE\n')
+                    if native_tree:
+                        extra_proc_CCBLO.append('DOUBLE PRECISION P(0:3,%d),ALPHAS\n' % nexternal)
                     extra_proc_CCBLO.append('INTEGER LEG_A, LEG_B\n')
                     extra_proc_CCBLO.append('DOUBLE PRECISION %sGET_CCBLO\n' % proc_prefix)
                     extra_proc_CCBLO.append('\n')
-                    extra_proc_CCBLO.append('%sGET_CCBLO = %sGET_CCBLO(LEG_A,LEG_B)\n' % (item, proc_prefix))
+                    extra_proc_CCBLO.append('%sGET_CCBLO = %sGET_CCBLO(%s)\n' % (item,proc_prefix,cc_args))
                     extra_proc_CCBLO.append('\n')
                     extra_proc_CCBLO.append('RETURN\n')
                     extra_proc_CCBLO.append('END FUNCTION\n')
                     extra_proc_CCBLO.append('\n')
 
-                    extra_proc_KKBLO.append('DOUBLE PRECISION FUNCTION %sGET_KKBLO(PARENT_LEG,PB,KT)\n' % item)
+                    extra_proc_KKBLO.append('DOUBLE PRECISION FUNCTION %sGET_KKBLO(%s)\n' % (item,kk_args))
                     extra_proc_KKBLO.append('IMPLICIT NONE\n')
+                    if native_tree:
+                        extra_proc_KKBLO.append('DOUBLE PRECISION ALPHAS\n')
                     extra_proc_KKBLO.append('INTEGER    NEXTERNAL\n')
                     extra_proc_KKBLO.append('PARAMETER (NEXTERNAL=%d)\n' % nexternal)
                     extra_proc_KKBLO.append('INTEGER PARENT_LEG\n')
@@ -3926,11 +3972,16 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
                     extra_proc_KKBLO.append('DOUBLE PRECISION KT(0:3)\n')
                     extra_proc_KKBLO.append('DOUBLE PRECISION %sGET_KKBLO\n' % proc_prefix)
                     extra_proc_KKBLO.append('\n')
-                    extra_proc_KKBLO.append('%sGET_KKBLO = %sGET_KKBLO(PARENT_LEG,PB,KT)\n' % (item, proc_prefix))
+                    extra_proc_KKBLO.append('%sGET_KKBLO = %sGET_KKBLO(%s)\n' % (item,proc_prefix,kk_args))
                     extra_proc_KKBLO.append('\n')
                     extra_proc_KKBLO.append('RETURN\n')
                     extra_proc_KKBLO.append('END FUNCTION\n')
                     extra_proc_KKBLO.append('\n')
+                    extra_proc_KKBLO.extend([
+                        'SUBROUTINE %sRESET_SPIN_CORRELATION_VECTORS()\n' % item,
+                        'IMPLICIT NONE\n',
+                        'CALL %sRESET_SPIN_CORRELATION_VECTORS()\n' % proc_prefix,
+                        'END\n\n'])
 
 
         extra_proc_ME_str = " ".join(extra_proc_ME)
@@ -4003,6 +4054,86 @@ COMMON/%sSPIN_CORRELATION_DATA/SPIN_CORR_VECTORS, N_SPIN_CORR_VECTORS, SPIN_CORR
                 matrix_template = "matrix_standalone_splitOrders_v4.inc"
 
         replace_dict['template_file'] = pjoin(_file_path, 'iolibs', 'template_files', matrix_template)
+        if replace_dict['pyamp_evaluate'] and matrix_template not in (
+                'matrix_standalone_v4.inc', 'matrix_standalone_splitOrders_v4.inc'):
+            raise MadGraph5Error('pyAmpliCol Born provider is not supported by %s' % matrix_template)
+        if replace_dict['pyamp_evaluate'] and matrix_template == 'matrix_standalone_v4.inc' and (
+                tree_context['color_correlation'] or tree_context['spin_correlation']):
+            raise MadGraph5Error('pyAmpliCol spin/colour correlations require the split-order standalone template')
+        if matrix_template == 'matrix_standalone_splitOrders_v4.inc':
+            from madgraph.iolibs.pyamplicol import correlation_code
+            replace_dict.update(correlation_code(replace_dict,matrix_element.get_denominator_factor()))
+            if replace_dict['pyamp_evaluate'] and tree_context['spin_correlation']:
+                for item in (extra_proc or []):
+                    if item == proc_prefix:
+                        continue
+                    replace_dict['pyamp_helpers'] += '''
+      DOUBLE PRECISION FUNCTION %sGET_KKKKBLO(P,ALPHAS,LEG_A,KT_A,LEG_B,KT_B)
+      IMPLICIT NONE
+      INTEGER LEG_A,LEG_B
+      REAL*8 P(0:3,%d),ALPHAS,KT_A(0:3),KT_B(0:3)
+      DOUBLE PRECISION %sGET_KKKKBLO
+      %sGET_KKKKBLO=%sGET_KKKKBLO(P,ALPHAS,LEG_A,KT_A,LEG_B,KT_B)
+      END
+''' % (item,nexternal,proc_prefix,item,proc_prefix)
+            if replace_dict['pyamp_evaluate'] and tree_context['pyamp_quadruple_color']:
+                for item in (extra_proc or []):
+                    if item == proc_prefix:
+                        continue
+                    replace_dict['pyamp_helpers'] += '''
+      DOUBLE PRECISION FUNCTION %sGET_TRIBLO(P,ALPHAS,A,B,C)
+      IMPLICIT NONE
+      INTEGER A,B,C
+      REAL*8 P(0:3,%d),ALPHAS
+      DOUBLE PRECISION %sGET_TRIBLO
+      %sGET_TRIBLO=%sGET_TRIBLO(P,ALPHAS,A,B,C)
+      END
+''' % (item,nexternal,proc_prefix,item,proc_prefix)
+                    replace_dict['pyamp_helpers'] += '''
+      DOUBLE PRECISION FUNCTION %sGET_QUADBLO(P,ALPHAS,A,B,C,D)
+      IMPLICIT NONE
+      INTEGER A,B,C,D
+      DOUBLE PRECISION P(0:3,%d),ALPHAS
+      DOUBLE PRECISION %sGET_QUADBLO
+      %sGET_QUADBLO=%sGET_QUADBLO(P,ALPHAS,A,B,C,D)
+      END
+''' % (item,nexternal,proc_prefix,item,proc_prefix)
+            if replace_dict['pyamp_evaluate'] and tree_context['color_correlation']:
+                for item in (extra_proc or []):
+                    if item == proc_prefix:
+                        continue
+                    replace_dict['pyamp_helpers'] += '''
+      DOUBLE PRECISION FUNCTION %sGET_DCCBLO(P,ALPHAS,LEG_A,LEG_B)
+      IMPLICIT NONE
+      INTEGER LEG_A,LEG_B
+      REAL*8 P(0:3,%d),ALPHAS
+      DOUBLE PRECISION %sGET_DCCBLO
+      %sGET_DCCBLO=%sGET_DCCBLO(P,ALPHAS,LEG_A,LEG_B)
+      END
+''' % (item,nexternal,proc_prefix,item,proc_prefix)
+            if (replace_dict['pyamp_evaluate'] and tree_context['color_correlation']
+                    and tree_context['spin_correlation']):
+                for item in (extra_proc or []):
+                    if item == proc_prefix:
+                        continue
+                    replace_dict['pyamp_helpers'] += '''
+      DOUBLE PRECISION FUNCTION %sGET_KKCCBLO(P,ALPHAS,PARENT_LEG,KT,LEG_A,LEG_B)
+      IMPLICIT NONE
+      INTEGER PARENT_LEG,LEG_A,LEG_B
+      REAL*8 P(0:3,%d),ALPHAS,KT(0:3)
+      DOUBLE PRECISION %sGET_KKCCBLO
+      %sGET_KKCCBLO=%sGET_KKCCBLO(P,ALPHAS,PARENT_LEG,KT,LEG_A,LEG_B)
+      END
+''' % (item,nexternal,proc_prefix,item,proc_prefix)
+                    replace_dict['pyamp_helpers'] += '''
+      DOUBLE PRECISION FUNCTION %sGET_KKDCCBLO(P,ALPHAS,PARENT_LEG,KT,LEG_A,LEG_B)
+      IMPLICIT NONE
+      INTEGER PARENT_LEG,LEG_A,LEG_B
+      REAL*8 P(0:3,%d),ALPHAS,KT(0:3)
+      DOUBLE PRECISION %sGET_KKDCCBLO
+      %sGET_KKDCCBLO=%sGET_KKDCCBLO(P,ALPHAS,PARENT_LEG,KT,LEG_A,LEG_B)
+      END
+''' % (item,nexternal,proc_prefix,item,proc_prefix)
         replace_dict['template_file2'] = pjoin(_file_path, \
                                    'iolibs/template_files/split_orders_helping_functions.inc')
         if write and writer:
@@ -4106,7 +4237,10 @@ COMMON/%sSPIN_CORRELATION_DATA/SPIN_CORR_VECTORS, N_SPIN_CORR_VECTORS, SPIN_CORR
         # tree-level MEs are part of a MadLoop output where these global resources are already present.
         # This is why, in this case, this function is overloaded in the MadLoop exporter so as to always
         # set 'spin_correlation_general_resources' to False.
-        return {'color_correlation': (not self.opt['color_correlators'] is None),
+        from madgraph.iolibs.pyamplicol import selected_provider
+        return {'pyamplicol_tree': selected_provider(options=self.opt) == 'pyamplicol',
+                'color_correlation': (not self.opt['color_correlators'] is None),
+                'pyamp_quadruple_color': (self.opt['color_correlators'] or '').count('N') >= 2,
                 'spin_correlation': (not self.opt['spin_correlators'] is None),
                 'spin_correlation_general_resources': (not self.opt['spin_correlators'] is None)
                  }
@@ -8296,7 +8430,10 @@ def ExportV4Factory(cmd, noclean, output_type='default', group_subprocesses=True
       'cluster_local_path': opt['cluster_local_path'],
       'color_correlators' : opt['color_correlators'],
       'spin_correlators' : opt['spin_correlators'],
+      'me_provider': opt.get('me_provider'),
       }
+    if 'me_providers' in opt:
+        MadLoop_SA_options['me_providers'] = opt['me_providers']
 
     if output_type.startswith('madloop'):
         import madgraph.loop.loop_exporters as loop_exporters

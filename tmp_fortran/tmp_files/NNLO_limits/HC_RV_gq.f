@@ -124,7 +124,11 @@ c
 c     call Born
       call %(proc_prefix_HC_RV_gq)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ANS)
       BLO = ANS(0)
+## if (pyamplicol_virtual) {
+      call %(V_long_proc_prefix)sLOOPME_ACCESSOR_HOOK(xpb,hel,alphas,muR_current,v_matelem,-1d0,v_prec_found,v_returncode)
+## } else {
       call %(V_long_proc_prefix)ssloopmatrix_thres(xpb,v_matelem,-1.0d0,v_prec_found,v_returncode)
+## }
       VNLO(-2:0) = [(V_MATELEM(i,0), i=3,1,-1)]
       color_correlated_evals = 0d0
 c
@@ -156,6 +160,9 @@ c     account for different damping factors according to recoiler position (ir)
          damp=xinit**beta_FI
       endif
       ret = M2_C_gq/sab-M2_SC_gq
+c     TODO(check): trace the generated sector driver. If it does not
+c     add DELTA_HC_RV_gq, include its corrected, already weighted
+c     Delta C - Delta SC exactly once, outside the prefactor below.
 c     include prefactors
       ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
 c
@@ -314,6 +321,8 @@ c
          if(.not.isNLOQCDparton(l))cycle
          if(l.eq.ia) cycle
          if(l.eq.ib) cycle
+c     TODO(check): this jump enters the inner m loop and skips sal/sbl.
+c     Set sal/sbl before the cuts and guard abr, bra and arb separately.
          if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 778
 c     NNLO invariants
          sal = xs(ia,l)
@@ -324,7 +333,11 @@ c     NLO invariants (abr)
 
 C     Born matrix elements mapped (abr)
 c     Colour-correlated Born_{[ab]l}
+## if (pyamplicol) {
+         CCBLO_parent_l=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(xpb,alphas,mapped_labels(ib),lb)
+## } else {
          CCBLO_parent_l=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(mapped_labels(ib),lb)
+## }
 
          if(abs(leg_pdgs(l)).le.6) then
             gamma_l = gamma_q
@@ -371,7 +384,11 @@ c    NNLO invariants
 C     Define Born matrix elements for each pair (l,m)
 C     Born matrix elements mapped (abr)
 c     Colour-correlated Born_{lm}
+## if (pyamplicol) {
+            CCBLO_lm=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(xpb,alphas,lb,mb)
+## } else {
             CCBLO_lm=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(lb,mb)
+## }
 c
             M2tmp(-1) = M2tmp(-1) - CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_lm*dlog(slm/sb_lm)
             M2tmp(0) = M2tmp(0) + CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_lm*1d0/2d0*dlog(slm/sb_lm)**2
@@ -395,6 +412,8 @@ c     Soft-Collinear
                M2tmp_SC(0) = M2tmp_SC(0)+CCBLO_lm*1d0/2d0*dlog(slm/sb_lm)**2
             endif
             ret(-2:0)=ret(-2:0)+alphas/2d0/pi/sab*M2tmp(-2:0)*wc_NLO-alphas/2d0/pi*2d0*CF*eik0*M2tmp_SC(-2:0)     
+c     TODO(check): weight a fresh increment for this map and add it
+c     to ret; multiplying ret again rescales earlier contributions.
             ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
 c
 c     plot
@@ -415,8 +434,14 @@ c     renormalisation scale for the remapped kinematics xpb_bra
             alphas=alphas_current
             pref=8d0*pi*alphas
             call %(proc_prefix_HC_RV_gq)s_ME_ACCESSOR_HOOK(xpb_bra,hel,alphas,ANS)
-c     The mother particle for the splitting [ab] ---> a b is ib
+c     TODO(check): use bra slots for both providers: ia carries the
+c     collinear parent in this map, so use mapped_labels_bra(ia)
+c     and mapped_labels_bra(l), not the abr slots.
+## if (pyamplicol) {
+            CCBLO_parent_l_bra=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(xpb_bra,alphas,mapped_labels(ib),lb)
+## } else {
             CCBLO_parent_l_bra=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(mapped_labels(ib),lb) 
+## }
             M2tmp(-1) = M2tmp(-1) + CA/CF*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l_bra*dlog(sar/sal)
 c
             M2tmp(0) = M2tmp(0) + CA/CF*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l_bra*1d0/2d0*(dlog(sb_bra_al/sb_bra_ar)**2-dlog(sar*sb_bra_al/sb_bra_ar/sal)**2)
@@ -438,9 +463,18 @@ c     renormalisation scale for the remapped kinematics xpb_arb
             pref=8d0*pi*alphas
             call %(proc_prefix_HC_RV_gq)s_ME_ACCESSOR_HOOK(xpb_arb,hel,alphas,ANS)
             BLO_arb = ANS(0)
-c     The mother particle for the splitting [ab] ---> a b is ib
+c     TODO(check): use arb slots for both providers: ib carries the
+c     collinear parent in this map, so use mapped_labels_arb(ib)
+c     and mapped_labels_arb(l), not the abr slots.
+## if (pyamplicol) {
+            CCBLO_parent_l_arb=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(xpb_arb,alphas,mapped_labels(ib),lb)
+## } else {
             CCBLO_parent_l_arb=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(mapped_labels(ib),lb) 
+## }
 c
+c     TODO(check): Eq. (5.20) uses rho_ba from Eq. (A.8) for arb.
+c     Here rho_ba=(2*CF-CA)/CF.
+c     Replace CA/CF in both the single-pole and finite terms below.
             M2tmp(-1) = M2tmp(-1) + CA/CF*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l_arb*dlog(sbr/sbl)
 c
             M2tmp(0) = M2tmp(0) + CA/CF*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l_arb*1d0/2d0*(dlog(sb_arb_bl/sb_arb_br)**2-dlog(sbr*sb_arb_bl/sb_arb_br/sbl)**2)
@@ -448,10 +482,14 @@ c
 
             if(ia.eq.isec) then      ! CHECK
                M2tmp_SC(-1) = M2tmp_SC(-1)+(2d0*CF-CA)/CF*CCBLO_parent_l_arb*dlog(sbr/sbl)
+c     TODO(check): Eq. (5.22) gives a factor 1/2 on the finite log
+c     difference and uses sbl, not sal, in the second logarithm.
                M2tmp_SC(0) = M2tmp_SC(0)+(2d0*CF-CA)/CF*CCBLO_parent_l_arb*(dlog(sb_arb_bl/sb_arb_br)**2-dlog(sbr*sb_arb_bl/sb_arb_br/sal)**2)
             endif
 
             ret(-2:0)=ret(-2:0)+alphas/2d0/pi/sab*M2tmp(-2:0)*wc_NLO-alphas/2d0/pi*2d0*CF*eik0*M2tmp_SC(-2:0)     
+c     TODO(check): accumulate weighted increments for these maps too;
+c     do not apply this map's weight to the running total.
             ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
 c     plot
             wgtpl=-ret(0)*wgt/nit*wgt_chan
@@ -465,11 +503,18 @@ c
 
 
 c     Term with rprime missing
+c     TODO(check): implement the mapped spectator differences in
+c     Eqs. (5.20),(5.22) with the same r' prescription as I12.
+c     Compare collinear and overlap poles separately at a fixed point.
       if(ia.eq.isec) then
          if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 998
 c     renormalisation scale for the kinematics of BLO
          call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
          alphas=alphas_current
+c     TODO(check): both Born increments below include alpha_s/(2*pi)
+c     and the final update multiplies by it again. Build separate
+c     increments with each map's coupling and weight exactly once;
+c     add them to ret without rescaling previously accumulated terms.
          M2tmp_SC(-1) = M2tmp_SC(-1) + alphas/2d0/pi*gamma_q*BLO
          M2tmp_SC(0) = M2tmp_SC(0) + alphas/2d0/pi*(phi_q-gamma_q*dlog(sCM/muR_current**2))*BLO
  998     if(docut(xpb_arb,nexternal-1,underlying_leg_pdgs,0)) return

@@ -48,6 +48,10 @@ C ----------
 C BEGIN CODE
 C ----------
 
+## if (pyamplicol_virtual) {
+      CALL %(proc_prefix)sPYAMP_UPDATE_VIRTUAL(USER_ALPHAS,USER_MU_R)
+## }
+## if (not pyamplicol_virtual) {
 	  IF (USER_ALPHAS.gt.0.0d0.and.MU_R.gt.0.0d0) THEN
 	  	THIS_G = SQRT(4.0D0*PI*USER_ALPHAS)
 	  	IF (THIS_G.ne.G.or.USER_MU_R.ne.MU_R) THEN
@@ -55,6 +59,7 @@ C ----------
 	      CALL MP_UPDATE_AS_PARAM()
 	    ENDIF
 	  ENDIF
+## }
 
       CALL %(proc_prefix)sSLOOPMATRIXHEL_THRES(P,HEL,ANS,PREC_ASKED,PREC_FOUND,RET_CODE)
 
@@ -727,6 +732,9 @@ C
 C ----------
 C BEGIN CODE
 C ----------
+## if (pyamplicol_virtual) {
+%(pyamp_virtual_hel_threshold)s
+## } else {
       USER_STAB_PREC = PREC_ASKED
 
       CALL %(proc_prefix)sSLOOPMATRIXHEL(P,HEL,ANS)
@@ -746,6 +754,7 @@ C Reset it to default value not to affect next runs
 	    PREC_FOUND(I)=ACCURACY(I)
 	  ENDDO
       RET_CODE=100*H+10*T+U
+## }
 
 	  END
 
@@ -844,6 +853,9 @@ C
 C ----------
 C BEGIN CODE
 C ----------
+## if (pyamplicol_virtual) {
+%(pyamp_virtual_threshold)s
+## } else {
       USER_STAB_PREC = PREC_ASKED
       CALL %(proc_prefix)sSLOOPMATRIX(P,ANS)
 	  IF(ALWAYS_TEST_STABILITY.AND.(H.eq.1.OR.ACCURACY(0).lt.0.0d0)) THEN
@@ -861,6 +873,7 @@ C Reset it to default value not to affect next runs
 	    PREC_FOUND(I)=ACCURACY(I)
 	  ENDDO
 	  RET_CODE=100*H+10*T+U
+## }
 
 	  END
 	  
@@ -880,6 +893,7 @@ C Beginning of a series of subroutine related to the evaluation
 C and steering of the computation of spin-correlated MEs.
 C --------------------------------------------------------------
 
+## if (not pyamplicol_virtual) {
       SUBROUTINE %(proc_prefix)sGET_KKVNLO(PARENT_LEG,PB,KT,KKVNLO)
       implicit NONE
       INTEGER I
@@ -915,6 +929,7 @@ C --------------------------------------------------------------
 
       return
       end subroutine %(proc_prefix)sGET_KKVNLO
+## }
 
       SUBROUTINE %(proc_prefix)sSET_SPIN_CORRELATION_VECTORS(LEG_INDEX, N_VECTORS, VECTORS)
         IMPLICIT NONE
@@ -1121,6 +1136,7 @@ C Beginning of a series of subroutine related to the evaluation
 C and steering of the computation of color-correlated MEs.
 C --------------------------------------------------------------
 
+## if (not pyamplicol_virtual) {
       SUBROUTINE %(proc_prefix)sGET_CCVNLO(LEG_A,LEG_B,CCVNLO)
       IMPLICIT NONE
 C     given a color dipole pair, return the
@@ -1143,12 +1159,14 @@ C      DATA ((COLOR_CORRELATED_EVALS(I,J), I=1,NCOLORCORRELATORS),J=0,NSQAMPSO)
 	 do j=-2,0	 
             CCVNLO(j) = COLOR_CORRELATED_EVALS(I,1-j,1)
 	 enddo     	
-            EXIT
+            RETURN
          ENDIF
       ENDDO
       RETURN
       END SUBROUTINE %(proc_prefix)sGET_CCVNLO
+## }
 
+## if (not pyamplicol_virtual) {
       SUBROUTINE %(proc_prefix)sGET_COLOR_CORRELATED_ME(CORRELATED_MES)
         IMPLICIT NONE
 C       Provide access to the color correlated evaluations
@@ -1181,6 +1199,7 @@ C Index 0 is the number of correlators to consider and the next indices are whic
         ENDDO
 
       END
+## }
       
       SUBROUTINE %(proc_prefix)sGET_N_COLOR_CORRELATORS(N_COLOR_CORRELATORS)
 C       Provide access to the number of color correlators

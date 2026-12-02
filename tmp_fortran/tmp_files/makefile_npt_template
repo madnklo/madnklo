@@ -72,6 +72,10 @@ USR_FILES=alphaS.o kinematics.o sectors4_module.o $(ANALYSIS).o HwU.o cuts.o ren
 
 %(files_str)s
 
+ifneq ($(wildcard ../../BornProvider/*.json ../../VirtualProvider/*.json),)
+include ../../../Common_Files/pyamplicol.mk
+endif
+
 %(all_str)s
 
 %(sector_str)s

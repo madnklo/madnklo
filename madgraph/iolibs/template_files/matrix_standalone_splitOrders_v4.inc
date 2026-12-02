@@ -27,12 +27,15 @@ CF2PY INTENT(OUT) :: ANS
       INTEGER %(proc_prefix)sDEN
       COMMON/%(proc_prefix)sIDEN/%(proc_prefix)sDEN
 
-%(flav_factor_line)s
+%(pyamp_declarations)s
+%(pyamp_hook_declarations)s
 
 C ----------
 C BEGIN CODE
 C ----------
 
+      CALL %(proc_prefix)sINITIALISE_ME_METADATA()
+%(pyamp_hook_check)s
       IF (USER_ALPHAS.gt.0.0d0) THEN
  	    THIS_G = 2* DSQRT(USER_ALPHAS*PI)
  	    IF (THIS_G.ne.G) THEN
@@ -41,7 +44,11 @@ C ----------
         ENDIF
       ENDIF
 
+## if (pyamplicol_tree) {
+%(pyamp_evaluate)s
+## } else {
 	  CALL %(proc_prefix)sSMATRIXHEL_SPLITORDERS(P,HEL,ANS)
+## }
 
 	  END
       
@@ -669,7 +676,10 @@ CF2PY INTENT(IN) :: ALPHAS
 C     ROUTINE FOR F2PY to read the benchmark point.    
 C     the include file with the values of the parameters and masses 
       include "coupl.inc"
-      
+%(pyamp_get_me_declarations)s
+## if (pyamplicol_tree) {
+%(pyamp_get_me)s
+## } else {
       pi = 3.141592653589793d0
       G = 2* DSQRT(ALPHAS*pi)
       call UPDATE_AS_PARAM()
@@ -678,6 +688,7 @@ C     the include file with the values of the parameters and masses
       else
         CALL %(proc_prefix)sSMATRIX(P, ANS)
       endif
+## }
       return 
       end
 
@@ -688,6 +699,7 @@ C     ROUTINE FOR F2PY to read the benchmark point.
 CF2PY INTENT(IN) :: PATH
 C     USE SETPARA2 and not SETPARA so that ident_card.dat can be automatically found
       call setpara2(PATH)  !first call to setup the paramaters    
+      CALL %(proc_prefix)sINITIALISE_ME_METADATA()
       return 
       end
 
@@ -753,6 +765,7 @@ C Beginning of a series of subroutine related to the evaluation
 C and steering of the computation of color-correlated MEs.
 C --------------------------------------------------------------
 
+## if (not pyamplicol_tree) {
       SUBROUTINE %(proc_prefix)sGET_COLOR_CORRELATED_ME(CORRELATED_MES)
         IMPLICIT NONE
 C       Provide access to the color correlated evaluations
@@ -771,7 +784,7 @@ C Index 0 is the number of correlators to consider and the next indices are whic
         INTEGER COLOR_CORRELATORS_TO_CONSIDER(0:NCOLORCORRELATORS)        
         REAL*8 COLOR_CORRELATED_EVALS(NCOLORCORRELATORS, 0:NSQAMPSO)                
         COMMON/%(proc_prefix)sCOLOR_CORRELATIONS/COLOR_CORRELATORS_TO_CONSIDER, COLOR_CORRELATED_EVALS
-        
+
         DO CCI=1,NCOLORCORRELATORS
           DO J=0,NSQAMPSO
             CORRELATED_MES(CCI, J) = COLOR_CORRELATED_EVALS(CCI, J)
@@ -779,6 +792,7 @@ C Index 0 is the number of correlators to consider and the next indices are whic
         ENDDO
 
       END
+## }
       
       SUBROUTINE %(proc_prefix)sGET_COLOR_CORRELATOR_ID(CONNECTION_INDEX_A, CONNECTION_INDEX_B, ID)
         IMPLICIT NONE
@@ -868,6 +882,7 @@ C ----------
 C BEGIN CODE
 C ----------
 
+%(pyamp_add_color_guard)s
 	   IF (COLOR_CORRELATORS_TO_CONSIDER(0).ge.NCOLORCORRELATORS) THEN
 	     WRITE(*,*) 'Cannot add more color correlators to consider than there are color correlators.'
 	     STOP
@@ -910,6 +925,7 @@ C       Index 0 is the number of correlators to consider and the next indices ar
         REAL*8 COLOR_CORRELATED_EVALS(NCOLORCORRELATORS, 0:NSQAMPSO)                
         COMMON/%(proc_prefix)sCOLOR_CORRELATIONS/COLOR_CORRELATORS_TO_CONSIDER, COLOR_CORRELATED_EVALS
         
+%(pyamp_set_color_guard)s
         NCC_TO_CONSIDER = 0
         
 C       First reset the array
@@ -957,7 +973,9 @@ C           Now make sure we have not considered it yet, since (i, j) maps to (j
       END
 
 C gl  
-      %(extra_proc_CCBLO)sDOUBLE PRECISION FUNCTION %(proc_prefix)sGET_CCBLO(LEG_A,LEG_B)  
+      %(extra_proc_CCBLO)s
+## if (not pyamplicol_tree) {
+      DOUBLE PRECISION FUNCTION %(proc_prefix)sGET_CCBLO(LEG_A,LEG_B)
       IMPLICIT NONE
 C     given a color dipole pair, return the
 C     corresponding COLOR_CORRELATED_EVALS value
@@ -982,6 +1000,7 @@ C      DATA ((COLOR_CORRELATED_EVALS(I,J), I=1,NCOLORCORRELATORS),J=0,NSQAMPSO)
       RETURN
       END FUNCTION
 ## }
+## }
 
 ## if (spin_correlation_general_resources) {
 C --------------------------------------------------------------
@@ -989,7 +1008,9 @@ C Beginning of a series of subroutine related to the evaluation
 C and steering of the computation of spin-correlated MEs.
 C --------------------------------------------------------------
 
-      %(extra_proc_KKBLO)sDOUBLE PRECISION FUNCTION %(proc_prefix)sGET_KKBLO(PARENT_LEG,PB,KT)
+      %(extra_proc_KKBLO)s
+## if (not pyamplicol_tree) {
+      DOUBLE PRECISION FUNCTION %(proc_prefix)sGET_KKBLO(PARENT_LEG,PB,KT)
       implicit NONE
       INTEGER I
       INTEGER NEXTERNAL
@@ -1008,7 +1029,6 @@ C --------------------------------------------------------------
       DATA SCVECTORS/NENTRIES*.0D0/
       INTEGER NVECTOR_TO_TRY_PER_LEG
       PARAMETER(NVECTOR_TO_TRY_PER_LEG=MIN(3,MAX_N_SPIN_CORR_VECTORS))
-
       CALL %(proc_prefix)sRESET_SPIN_CORRELATION_VECTORS()
 
       DO I=1,4
@@ -1023,6 +1043,7 @@ C --------------------------------------------------------------
 
       return
       end function 
+## }
       
       SUBROUTINE %(proc_prefix)sSET_SPIN_CORRELATION_VECTORS(LEG_INDEX, N_VECTORS, VECTORS)
         IMPLICIT NONE
@@ -1070,11 +1091,13 @@ C       The integer -1000 will indicate to simply keep the original helicity pol
         DATA N_SPIN_CORR_RUNS/0/
 
       	INTEGER NEW_SPIN_CORR_RUNS(0:MAX_SPIN_CORR_RUNS,NEXTERNAL)
+%(pyamp_declarations)s
 
 C       ----------
 C       BEGIN CODE
 C       ----------
 
+%(pyamp_set_spin_guard)s
 C       Make sure the user does not try to set the spin-correlation vectors of a leg again
         IF (N_SPIN_CORR_VECTORS(LEG_INDEX).ne.0) THEN
           WRITE(*,*) 'Cannot define for a second time the spin-correlation vectors of a lef. Call the subroutine %(proc_prefix)sRESET_SPIN_CORRELATION_VECTORS() first.'
@@ -1236,3 +1259,7 @@ C
 %(color_connections_to_index)s
 
 ## }
+
+%(me_metadata_initializer)s
+
+%(pyamp_helpers)s

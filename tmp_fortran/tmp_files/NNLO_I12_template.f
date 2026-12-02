@@ -25,7 +25,11 @@ c     DOUBLE_POLE = I12NNLO(-2)
       DOUBLE PRECISION ALPHAS,ANS(0:NSQSO_BORN)
       DOUBLE PRECISION ALPHA_QCD
       INTEGER, PARAMETER :: HEL = - 1
+## if (pyamplicol) {
+      DOUBLE PRECISION %(proc_prefix)s_GET_CCBLO
+## } else {
       DOUBLE PRECISION  GET_CCBLO
+## }
       integer iref1(nexternal)
       double precision vv,ypl,Q2,ddilog
       double precision pmass(nexternal)
@@ -50,17 +54,23 @@ c     renormalisation scale for the kinematics of this integrated counterterm
       res = 0d0
 c
 c     Simple Born
+## if (pyamplicol) {
+      CALL %(proc_prefix)s_ME_ACCESSOR_HOOK(P,HEL,ALPHAS,ANS)
+## } else {
       CALL ME_ACCESSOR_HOOK(P,HEL,ALPHAS,ANS)
+## }
       BLO = ANS(0)
 c
 c     TODO: add check
       do i=1,len_iref
          iref1(iref(1,i)) = iref(2,i)
       enddo
+## if (not pyamplicol) {
 c     Tripole Born
       TRIBLO=GET_TRIBLO(L,M,Q)
 c     Quadruple Born
       QUABLO=GET_QUABLO(L,M,Q,N)
+## }
 c
 c     Soft contribution
       do i=1,nexternal
@@ -136,7 +146,11 @@ c     Colour-linked-Born contribution
          do j=1,nexternal
             if(.not.ISLOQCDPARTON(j))cycle
             if(j.eq.i)cycle
+## if (pyamplicol) {
+            CCBLO = %(proc_prefix)s_GET_CCBLO(P,ALPHAS,I,J)
+## } else {
             CCBLO = GET_CCBLO(i,j)
+## }
             if(pmass(i).eq.0d0.and.pmass(j).eq.0d0)then
                I12NNLO(0) = I12NNLO(0) +ccBLO*log(sNLO(i,j)/muR_current**2)*(2d0-log(sNLO(i,j)/muR_current**2)/2d0)
                I12NNLO(-1) = I12NNLO(-1) + ccBLO*log(sNLO(i,j)/muR_current**2)

@@ -47,9 +47,11 @@ c     renormalisation scale for the kinematics of this integrated counterterm
       RNLO = 0d0
       res = 0d0
 
-c     TODO: only eps poles (indep. of kinematics)
+c     TODO(check): both flavour sums below assume massless q qbar g.
+c     Sum Casimirs and anomalous dimensions over the actual QCD legs
+c     for other massless channels; massive pairs need massive kernels.
       sigma_c = 2d0*cf+ca
-      call epem_guux_me_accessor_hook(p,hel,alphas,ans)
+      call %(NLO_proc_str)sME_ACCESSOR_HOOK(p,hel,alphas,ans)
       rnlo = ans(0)
       i1nnlo(-2) = i1nnlo(-2) + sigma_c * rnlo
 
@@ -62,14 +64,21 @@ c     TODO: only eps poles (indep. of kinematics)
           if(.not.isnloqcdparton(j))cycle
           if(j.eq.i)cycle
           if(pmass(i).eq.0d0.and.pmass(j).eq.0d0)then
-            call epem_guux_me_accessor_hook(p,hel,alphas,ans)
-            ccrnlo = epem_guux_get_ccblo(i,j)
+## if (pyamplicol) {
+            ccrnlo = %(NLO_proc_str)sGET_CCBLO(p,alphas,i,j)
+## } else {
+            call %(NLO_proc_str)sME_ACCESSOR_HOOK(p,hel,alphas,ans)
+            ccrnlo = %(NLO_proc_str)sGET_CCBLO(i,j)
+## }
             lij = log(snlo(i,j)/mur_current**2)
             i1nnlo(-1) = i1nnlo(-1) + lij*ccrnlo
           endif
         enddo
       enddo
 
+c     TODO(check): slot 0 is still zero. Include the finite integrated
+c     soft and hard-collinear kernels in the virtual's convention;
+c     test the finite coefficient independently of RV pole cancellation.
       I1NNLO=pref*I1NNLO
 
 c

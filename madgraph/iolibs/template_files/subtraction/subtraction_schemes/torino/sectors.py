@@ -287,8 +287,27 @@ class SectorGenerator(generic_sectors.GenericSectorGenerator):
     def __init__(self, *args, **opts):
         super(SectorGenerator, self).__init__(*args, **opts)
 
+    @staticmethod
+    def me_metadata_calls(process_names):
+        """Initialize the resolved and linked underlying processes before any cuts."""
+        names = sorted(set(name.rstrip('_') for name in process_names
+                           if name and name != 'dummy'))
+        return '\n'.join('      CALL %s_INITIALISE_ME_METADATA()' % name for name in names)
 
-    def __call__(self, contrib_definition, defining_process, counterterms=None, integrated_counterterms=None):
+    @staticmethod
+    def read_limits_template(directory):
+        """Append shared kernels only when a wrapper needs them."""
+        with open(pjoin(directory, 'IR_tmp.f')) as stream:
+            source = stream.read()
+        for name in ('HC_SC_gluon', 'CC_gluon_parents'):
+            if ('m2_'+name.lower()+'(' in source.lower() and
+                    'function m2_'+name.lower()+'(' not in source.lower()):
+                with open(pjoin(directory, name+'.f')) as stream:
+                    source += '\n' + stream.read()
+        return source
+
+    def __call__(self, contrib_definition, defining_process, counterterms=None,
+                 integrated_counterterms=None, export_options=None):
         """ Given a particular contribution definition, a particular defining process instance and the counterterms contained, this
         function must build the list of sectors to consider (or None if the subtraction
         does not require any) as well as the list of counterterms to consider for each of them.
@@ -319,12 +338,12 @@ class SectorGenerator(generic_sectors.GenericSectorGenerator):
             pass
         elif str_contrib[0] == 'NNLO' and str_contrib[1] == 'RR':
             import madgraph.iolibs.template_files.subtraction.subtraction_schemes.torino.sectors_for_RR as sectors_for_RR
-            all_sectors = sectors_for_RR.SectorGeneratorRR().write_RR_templates(
+            all_sectors = sectors_for_RR.SectorGeneratorRR(export_options=export_options).write_RR_templates(
                                 contrib_definition, defining_process, counterterms, integrated_counterterms)
             return
         elif str_contrib[0] == 'NNLO' and str_contrib[1] == 'RV':
             import madgraph.iolibs.template_files.subtraction.subtraction_schemes.torino.sectors_for_RV as sectors_for_RV
-            all_sectors = sectors_for_RV.SectorGeneratorRV().write_RV_templates(
+            all_sectors = sectors_for_RV.SectorGeneratorRV(export_options=export_options).write_RV_templates(
                                 contrib_definition, defining_process, counterterms, integrated_counterterms)
             return
 
@@ -1044,16 +1063,22 @@ c     and (isec,1,2) (see M2_S_g)
             filename = pjoin(secpath, 'NLO_IR_limits_%d_%d.f' % (isec, jsec))
             #file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NLO_IR_limits_tmp.f")).read()
             file = IR_limits_str % replace_dict_limits
-            writer(filename).writelines(file)
+            from madgraph.iolibs.pyamplicol import selected_provider
+            writer(filename).writelines(file, context={
+                'pyamplicol': selected_provider(options=export_options) == 'pyamplicol'})
 
             ###
 
             replace_dict_int_real['isec'] = isec
             replace_dict_int_real['jsec'] = jsec
-            replace_dict_int_real['iref'] = iref
             replace_dict_int_real['UBgraphs'] = overall_sector_info[i]['Born_str']
+            born_recoilers = recoiler_function.get_virtual_recoiler(overall_sector_info[i]['Born_PDGs'])
+            replace_dict_int_real['len_iref'] = len(born_recoilers)
+            replace_dict_int_real['born_recoilers'] = ','.join(str(leg) for pair in born_recoilers for leg in pair)
             filename_int_real = pjoin(secpath, 'NLO_Rsub_%d_%d.f' % (isec, jsec))
             file_int_real = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NLO_Rsub_template.f")).read()
+            replace_dict_int_real['me_metadata_calls'] = self.me_metadata_calls([
+                replace_dict_int_real['NLO_proc_str'], overall_sector_info[i]['Born_str']])
             file_int_real = file_int_real % replace_dict_int_real
             writer(filename_int_real).writelines(file_int_real)
             UBgraphs = overall_sector_info[i]['Born_str']
@@ -1162,10 +1187,6 @@ c     and (isec,1,2) (see M2_S_g)
                 """ % (len(v_rec), data_v_rec)
                 filename = pjoin(dirpath_virtual, 'virtual_recoilers.inc')
                 writer(filename).writelines(file)
-
-            if not glob.glob('%s/virtual_recoilers.inc' % dirpath):
-                os.symlink( '%s/virtual_recoilers.inc' % dirpath_virtual, '%s/virtual_recoilers.inc' % dirpath)
-
 
         return all_sectors
 

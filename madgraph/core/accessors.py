@@ -1295,6 +1295,9 @@ class F2PYMEAccessor(VirtualMEAccessor):
             if not self.spin_correlations or len(new_opts['spin_correlation']) > self.spin_correlations.count('N'):
                 raise MadGraph5Error("%sLO spin-correlations not supported in accessor:\n%s."%(
                                                     'N'*len(new_opts['spin_correlation']) , self.nice_string() ) )
+            if any(complex(component).imag != 0 for _,vectors in new_opts['spin_correlation']
+                   for vector in vectors for component in vector):
+                raise MadGraph5Error('The legacy f2py spin setter accepts real vectors only; use the complex native API')
 
         if new_opts['color_correlation']:
             # First attempt to map the color correlations specified by the use to their
@@ -1413,21 +1416,34 @@ class F2PYMEAccessor(VirtualMEAccessor):
             self.get_function('initialise')(pjoin(self.root_path, self.slha_card_path))
             self.module_initialized = True
         
-        # Setup Matrix Element code variables for the user-defined options
-        self.setup_ME(new_opts)
-
-        # Actual call to the matrix element
-        main_output = self.call_tree_ME(
-            self.get_function('me_accessor_hook'),
-            PS_point,
-            (-1 if not new_opts['hel_config'] else self.helicity_configurations[new_opts['hel_config']]),
-            alpha_s)
+        spins = new_opts['spin_correlation'] or ()
+        hel = -1 if not new_opts['hel_config'] else self.helicity_configurations[new_opts['hel_config']]
+        explicit_double_spin = (len(spins) == 2 and all(vectors for _,vectors in spins)
+            and not new_opts['color_correlation']
+            and not new_opts['hel_config'] and self.has_function('get_kkkkblo'))
+        if explicit_double_spin:
+            # The setter API sums all vector combinations on the two legs.
+            (leg_a, vectors_a), (leg_b, vectors_b) = spins
+            value = sum(self.call_tree_ME(self.get_function('get_kkkkblo'),
+                PS_point, alpha_s, leg_a, [complex(c).real for c in vector_a],
+                leg_b, [complex(c).real for c in vector_b])
+                for vector_a in vectors_a for vector_b in vectors_b)
+            main_output = [value, value]
+        else:
+            self.setup_ME(new_opts)
+            main_output = self.call_tree_ME(
+                self.get_function('me_accessor_hook'),
+                PS_point,
+                hel,
+                alpha_s)
 
         # Gather additional newly generated output_data to be returned and placed in the cache.
-        output_datas = self.gather_output_datas(main_output, new_opts, return_all_res)
+        output_datas = self.gather_output_datas(main_output, new_opts, return_all_res,
+                                               (PS_point, hel, alpha_s))
 
        # Make sure to clean up specification of various properties for that particular call
-        self.clean_ME_settings(new_opts)
+        if not explicit_double_spin:
+            self.clean_ME_settings(new_opts)
 
         if is_cache_active:
             ME_result = self.cache.add_result(**this_call_key)
@@ -1466,7 +1482,7 @@ class F2PYMEAccessor(VirtualMEAccessor):
         
         return False
 
-    def gather_output_datas(self, main_output, user_opts, return_all_res):
+    def gather_output_datas(self, main_output, user_opts, return_all_res, point=None):
         """ Gather additional newly generated output_data to be returned and placed in the cache.
             This functions returns output_datas  which is a list of 2-tuples of the form:
                   ( dictionary_describing_data, dictionary_of_data ) 
@@ -1476,6 +1492,12 @@ class F2PYMEAccessor(VirtualMEAccessor):
         """
 
         output_datas = []
+        if user_opts['color_correlation']:
+            if self.has_function('get_color_correlated_me_at_point'):
+                color_correlated_mes = self.call_tree_ME(
+                    self.get_function('get_color_correlated_me_at_point'), *point)
+            else:
+                color_correlated_mes = self.get_function('get_color_correlated_me')()
         
         # Basic output template dictionary. We can already assign hel_config and spin_correlation since nothing
         # can be computed on top.
@@ -1496,7 +1518,6 @@ class F2PYMEAccessor(VirtualMEAccessor):
                 output_result_template['finite'] = main_output[i_sqso]
             else:
                 output_key_template['color_correlation'] = user_opts['color_correlation'][0]
-                color_correlated_mes = self.get_function('get_color_correlated_me')()
                 output_result_template['finite'] = color_correlated_mes[\
                     self.color_correlations[user_opts['color_correlation'][0]]-1][i_sqso]
 
@@ -1515,7 +1536,6 @@ class F2PYMEAccessor(VirtualMEAccessor):
         # This is a rank-2 array, with first index labeling the squared orders and the second labelling
         # the color correlators
         if user_opts['color_correlation']:
-            color_correlated_mes = self.get_function('get_color_correlated_me')()
             for i_cc, color_correlator in self.id_to_color_correlation.items():
                 if not self.is_color_correlation_selected(color_correlator, user_opts['color_correlation']):
                     continue
@@ -1599,13 +1619,14 @@ class F2PYMEAccessorMadLoop(F2PYMEAccessor):
         
         # Before the whole synchronization make sure that the current MadLoop resource path
         # is correctly propagated to fortran.
-        if self.madloop_resources_path:
+        native_virtual = self.has_function('get_pyamp_provider')
+        if self.madloop_resources_path and not native_virtual:
             self.f2py_module.initialise_madloop_path(pjoin(self.root_path, self.madloop_resources_path))
         
         ret_value = super(F2PYMEAccessorMadLoop, self).synchronize(ME7_options, from_init=from_init,**opts)
         
         # Never do anything when called from the __init__ function
-        if from_init or not ME7_options or refresh_filters=='never':
+        if native_virtual or from_init or not ME7_options or refresh_filters=='never':
             return ret_value
 
         # (Re-)generate the Helicity (and loop) filters if needed.        
@@ -1675,9 +1696,13 @@ class F2PYMEAccessorMadLoop(F2PYMEAccessor):
         
         return func(*args, **opts)
 
-    # Disable stdout for this function so as not to be flooded by MadLoop
-    @ME7_interface.wrap_with_ME7RunEnvironment(silence=True, accessor_optimization=False, loggers = [])     
     def __call__(self, PS_point, alpha_s, mu_r, **opts):
+        # Native failures terminate in Fortran/C++; keep their diagnostics visible.
+        with ME7_interface.ME7RunEnvironment(silence=not self.has_function('get_pyamp_provider'),
+                                             accessor_optimization=False, loggers=[]):
+            return self._evaluate(PS_point,alpha_s,mu_r,**opts)
+
+    def _evaluate(self, PS_point, alpha_s, mu_r, **opts):
         """ Actually performs the f2py call.
         """
 
@@ -1697,8 +1722,9 @@ class F2PYMEAccessorMadLoop(F2PYMEAccessor):
                           'required_accuracy' : required_accuracy}
 
         # We can only recycle results where color correlations are either not specified or only one is specified.
-        if new_opts['color_correlation'] is None or \
-                len(new_opts['color_correlation'])==1 and all(cc>0 for cc in new_opts['color_correlation'][0]):
+        native_virtual = self.has_function('get_pyamp_provider')
+        if not native_virtual and (new_opts['color_correlation'] is None or \
+                len(new_opts['color_correlation'])==1 and all(cc>0 for cc in new_opts['color_correlation'][0])):
             result_key = dict(new_opts)
             result_key['color_correlation'] = None if not new_opts['color_correlation'] else new_opts['color_correlation'][0]
             
@@ -1721,15 +1747,20 @@ class F2PYMEAccessorMadLoop(F2PYMEAccessor):
         self.setup_ME(new_opts)
 
         # Actual call to the matrix element
-        evals, estimated_accuracies, return_code = self.call_loop_ME(
-            self.get_function('loopme_accessor_hook'),
+        with_color = (new_opts['color_correlation']
+                      and self.has_function('get_virtual_with_color'))
+        loop_result = self.call_loop_ME(
+            self.get_function('get_virtual_with_color' if with_color else 'loopme_accessor_hook'),
             self.format_momenta_for_f2py(PS_point), 
             (-1 if not new_opts['hel_config'] else self.helicity_configurations[new_opts['hel_config']]),                              
             alpha_s, mu_r, required_accuracy)
+        evals, estimated_accuracies, return_code = loop_result[:3]
 
         main_output = {'evals': evals,
                        'estimated_accuracies': estimated_accuracies,
                        'return_code': return_code}   
+        if with_color:
+            main_output['color_correlated_mes'] = loop_result[3]
 
         if __debug__ and return_code%100 ==4:
             logger.debug("MadLoop library '%s@%s' could not reach target accuracy %.2e for PS_point:\n%s"%(
@@ -1739,7 +1770,9 @@ class F2PYMEAccessorMadLoop(F2PYMEAccessor):
         # Gather additional newly generated output_data to be returned and placed in the cache.
         output_datas = self.gather_output_datas(main_output, new_opts)
         
-        ME_result = self.cache.add_result(**this_call_key)
+        # Generated pyAmpliCol calls synchronize all model parameters. Do not
+        # recycle the legacy cache, whose key contains only alpha_s and mu_r.
+        ME_result = MEResult() if native_virtual else self.cache.add_result(**this_call_key)
         for output_data in output_datas:
             ME_result.add_result(output_data[1], **output_data[0])
         
@@ -1815,7 +1848,9 @@ class F2PYMEAccessorMadLoop(F2PYMEAccessor):
         
         # Now add the color-correlated results.
         if user_opts['color_correlation']:
-            color_correlated_mes = self.get_function('get_color_correlated_me')()            
+            color_correlated_mes = main_output.get('color_correlated_mes')
+            if color_correlated_mes is None:
+                color_correlated_mes = self.get_function('get_color_correlated_me')()
             for i_cc, color_correlator in self.id_to_color_correlation.items():
                 if not self.is_color_correlation_selected(color_correlator, user_opts['color_correlation']):
                     continue

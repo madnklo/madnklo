@@ -26,6 +26,7 @@ from madgraph.iolibs.files import cp, ln, mv
 from itertools import permutations
 
 import madgraph.iolibs.export_v4 as export_v4
+from madgraph.iolibs.pyamplicol import selected_provider
 import madgraph.iolibs.export_ME7 as export_ME7
 import madgraph.interface.madgraph_interface as interface
 import madgraph.iolibs.template_files.subtraction.subtraction_schemes.torino.sectors as sectors
@@ -599,7 +600,9 @@ class SectorGeneratorRV(sectors.SectorGenerator):
             
             file = open(NNLO_RV_IR_limits_tmp_path + 'IR_tmp.f').read()
             file = file % replace_dict_limits
-            writer(filename).writelines(file)
+            writer(filename).writelines(file, context={
+                'pyamplicol': selected_provider(options=self.export_options) == 'pyamplicol',
+                'pyamplicol_virtual': selected_provider('virtual', options=self.export_options) == 'pyamplicol'})
             os.system('rm ' + NNLO_RV_IR_limits_tmp_path + 'IR_tmp.f')
 
             ###
@@ -614,8 +617,11 @@ class SectorGeneratorRV(sectors.SectorGenerator):
                                                     forbid=True, main=False, pdg_order=False, print_id = False))
             filename_int_real = pjoin(dirpath, 'NNLO_RVsub_%d_%d.f' % (isec, jsec))
             file_int_real = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_RVsub_template.f")).read()
+            replace_dict_int_real['me_metadata_calls'] = self.me_metadata_calls([
+                replace_dict_int_real['NNLO_RV_proc_str'], overall_sector_info[i]['Born_str']])
             file_int_real = file_int_real % replace_dict_int_real
-            writer(filename_int_real).writelines(file_int_real)
+            writer(filename_int_real).writelines(file_int_real, context={
+                'pyamplicol_virtual': selected_provider('virtual', options=self.export_options) == 'pyamplicol'})
             UBgraphs = overall_sector_info[i]['Born_str']
             self.write_driver_npo_rv_template(writer, dirpath, dirmadnklo, i , isec, jsec, UBgraphs)
 
@@ -629,13 +635,15 @@ class SectorGeneratorRV(sectors.SectorGenerator):
             filename = pjoin(dirpath, 'NNLO_I1_%d_%d.f' % (isec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_I1_RV_template.f")).read()
             file = file % replace_dict_int_real
-            writer(filename).writelines(file)
+            writer(filename).writelines(file, context={
+                'pyamplicol': selected_provider(options=self.export_options) == 'pyamplicol'})
 
              # write NNLO_I12
             filename = pjoin(dirpath, 'NNLO_I12_%d_%d.f' % (isec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_I12_RV_template.f")).read()
             file = file % replace_dict_limits
-            writer(filename).writelines(file)
+            writer(filename).writelines(file, context={
+                'pyamplicol': selected_provider(options=self.export_options) == 'pyamplicol'})
 
             # write testRV
             self.write_testRV_template_file(writer, dirpath, dirmadnklo, defining_process,
@@ -1029,6 +1037,9 @@ c     spurious collinear limit
                 proc_str += ' matrix_' + born_str + '.o'
                 seen_born.add(born_str)
 
+        if selected_provider('virtual', options=self.export_options) == 'pyamplicol':
+            proc_str += '\nPYAMP_VIRTUAL_RENAMED_CORE = matrix_%s.o\n' % defining_process.shell_string(
+                schannel=True, forbid=True, main=False, pdg_order=False, print_id=False)
         replace_dict['proc_str'] = proc_str
 
         for i in range(0,len(overall_sector_info)):

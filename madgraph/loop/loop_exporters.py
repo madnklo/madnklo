@@ -691,7 +691,13 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
         TIRCaching = AmplitudeReduction or n_squared_split_orders>1
         MadEventOutput = False
 
-        return {'color_correlation' : ColorCorrelation,
+        from madgraph.iolibs.pyamplicol import selected_provider
+        pyamp_virtual = (selected_provider('virtual', options=self.opt) == 'pyamplicol'
+                         and matrix_element.get('processes')[0].get('n_loops') == 1)
+        if pyamp_virtual and self.template_dir != os.path.join(_file_path,'iolibs/template_files/loop_optimized'):
+            raise ValueError('pyAmpliCol virtual routing requires optimized standalone output')
+        return {'pyamplicol_virtual': pyamp_virtual,
+                'color_correlation' : ColorCorrelation,
                 'spin_correlation' : SpinCorrelation,
                 'LoopInduced': LoopInduced,
                 'ComputeColorFlows': ComputeColorFlows,
@@ -944,8 +950,8 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
             self.link_files_from_Born_directory(matrix_element.get('processes')[0])
             self.write_NNLO_VV_template(writers.FortranWriter, matrix_element)
             self.write_NNLO_I2_template(writers.FortranWriter, matrix_element)
-            self.write_NNLO_IRV_template(writers.FortranWriter, matrix_element)
-            self.link_files_from_Virtual_directory(matrix_element.get('processes')[0])
+            virtual_prefix = self.link_files_from_Virtual_directory(matrix_element.get('processes')[0])
+            self.write_NNLO_IRV_template(writers.FortranWriter, matrix_element, virtual_prefix)
         self.link_files_common_directory()
         self.write_makefile_vv_template(writers.FileWriter, matrix_element) 
         # if len(glob.glob(dirpath+'/include/damping_factors.inc')) == 0 :
@@ -1015,7 +1021,7 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
                 dirpathBorn = glob.glob("%s/SubProcesses/P%s" % (dirpathBorn,process.shell_string()))[0]
 
 
-            Vpref = open(pjoin(dirpathBorn,"proc_prefix.txt")).read()
+            Vpref = open(pjoin(dirpathBorn,"proc_prefix.txt")).read().strip()
             os.symlink( "%s/V_polynomial.f" % dirpathBorn, "%s/V_polynomial.f" % os.getcwd())
             os.symlink( "%s/V_loop_matrix.f" % dirpathBorn, "%s/V_loop_matrix.f" % os.getcwd())
             os.symlink( "%s/V_improve_ps.f" % dirpathBorn, "%s/V_improve_ps.f" % os.getcwd())
@@ -1046,6 +1052,7 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
                 except OSError:
                     pass
                 os.symlink(src_path, tgt_path)
+            return Vpref
             
 
 
@@ -1148,7 +1155,9 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
                                         schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)))
         file = open(pjoin(self.dir_path,"../../tmp_fortran/tmp_files/NLO_V_template.f")).read()
         file = file % replace_dict
-        writer(filename).writelines(file)
+        from madgraph.iolibs.pyamplicol import selected_provider
+        writer(filename).writelines(file, context={
+            'pyamplicol_virtual': selected_provider('virtual', options=self.opt) == 'pyamplicol'})
 
         return True
 
@@ -1167,7 +1176,9 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
                                         schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)))
         file = open(pjoin(self.dir_path,"../../tmp_fortran/tmp_files/NLO_I_template.f")).read()
         file = file % replace_dict
-        writer(filename).writelines(file)
+        from madgraph.iolibs.pyamplicol import selected_provider
+        writer(filename).writelines(file, context={
+            'pyamplicol': selected_provider(options=self.opt) == 'pyamplicol'})
 
         return True
 
@@ -1257,7 +1268,9 @@ virtual: $(FILES)
                                         schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)))
         file = open(pjoin(os.getcwd(),"../../../../tmp_fortran/tmp_files/NNLO_I2_template.f")).read()
         file = file % replace_dict
-        writer(filename).writelines(file)
+        from madgraph.iolibs.pyamplicol import selected_provider
+        writer(filename).writelines(file, context={
+            'pyamplicol': selected_provider(options=self.opt) == 'pyamplicol'})
 
         return True
 
@@ -1267,18 +1280,32 @@ virtual: $(FILES)
     # write NNLO_IRV : integrated counterterms
     #===========================================================================
     #gl
-    def write_NNLO_IRV_template(self, writer, matrix_element):
+    def write_NNLO_IRV_template(self, writer, matrix_element, virtual_prefix):
         
         replace_dict = {}
         replace_dict['proc_prefix'] = matrix_element.get('processes')[0].shell_string(
                                         schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)
+        replace_dict['virtual_prefix'] = virtual_prefix
+        with open('V_user_access_subroutines.f') as stream:
+            virtual_api = stream.read()
+        def has_virtual_routine(name):
+            return re.search(r'\bSUBROUTINE\s+'+re.escape(virtual_prefix+name)+r'\b',
+                             virtual_api, re.I) is not None
+        if not has_virtual_routine('GET_CCVNLO'):
+            raise MadGraph5Error('Integrated RV requires colour-correlated NLO virtual getters')
+        replace_dict['irv_reset_spin'] = (
+            '      CALL %sRESET_SPIN_CORRELATION_VECTORS()' % virtual_prefix
+            if has_virtual_routine('RESET_SPIN_CORRELATION_VECTORS') else '')
 
         # write driver
         filename = pjoin(os.getcwd(), 'NNLO_IRV_%s.f' % (matrix_element.get('processes')[0].shell_string(
                                         schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)))
         file = open(pjoin(os.getcwd(),"../../../../tmp_fortran/tmp_files/NNLO_IRV_template.f")).read()
         file = file % replace_dict
-        writer(filename).writelines(file)
+        from madgraph.iolibs.pyamplicol import selected_provider
+        writer(filename).writelines(file, context={
+            'pyamplicol': selected_provider(options=self.opt) == 'pyamplicol',
+            'pyamplicol_virtual': selected_provider('virtual', options=self.opt) == 'pyamplicol'})
 
         return True
 
@@ -2643,11 +2670,21 @@ COMMON/%sSPIN_CORRELATION_DATA/SPIN_CORR_VECTORS, SYSTEM_SPIN_CORR_VECTORS, N_SP
 
         replace_dict['loop_str'] = loop_str
 
+        from madgraph.iolibs.pyamplicol_virtual_export import virtual_code
+        replace_dict.update(virtual_code(matrix_element, self.dir_path, replace_dict,
+            color_order=(self.opt['color_correlators'] or '').count('N'),
+            spin_order=(self.opt['spin_correlators'] or '').count('N'),
+            options=self.opt))
+
         replace_dict['split_order_name_definitions'] = '\n'.join("SONAMES(%d)='%s'"%
                                (i+1,so_name) for i, so_name in enumerate(split_orders) )
         writer.writelines(file,
             context=self.get_context(matrix_element),
             replace_dictionary = replace_dict)
+
+        if replace_dict['pyamp_virtual_helpers']:
+            writer.writelines(replace_dict['pyamp_virtual_helpers'],
+                              context=self.get_context(matrix_element))
 
     def set_optimized_output_specific_replace_dict_entries(self, matrix_element):
         """ Specify the entries of the replacement dictionary which are specific

@@ -118,15 +118,14 @@ c
       end
 
 
-      subroutine get_iref(npart,i,j,mapped_labels,iref_r)
-c     recoiler iref_r of the (n+1)-body sector (i,j): the parton whose
-c     Born label is the recoiler, in virtual_recoilers.inc, of the Born
-c     parent of i and j (one entry (parent, recoiler) per Born parton,
-c     initial-state ones included)
+      subroutine get_iref(npart,i,j,mapped_labels,len_iref,
+     &     born_recoilers,iref_r)
+c     Find the real leg with the Born recoiler label for parent [ij].
+c     The caller supplies the (parent, recoiler) pairs for this Born.
       implicit none
       integer npart,i,j,mapped_labels(npart)
+      integer len_iref,born_recoilers(2,len_iref)
       integer ii,iref_v,iref_r
-      include 'virtual_recoilers.inc'
 c
       if(mapped_labels(i).ne.mapped_labels(j))then
          write(*,*)'Wrong mapped labels in get_iref'
@@ -135,7 +134,8 @@ c
       endif
       iref_v=0
       do ii=1,len_iref
-         if(iref(1,ii).eq.mapped_labels(i))iref_v=iref(2,ii)
+         if(born_recoilers(1,ii).eq.mapped_labels(i))
+     &        iref_v=born_recoilers(2,ii)
       enddo
       iref_r=0
       do ii=1,npart

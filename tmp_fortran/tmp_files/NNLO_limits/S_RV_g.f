@@ -81,6 +81,7 @@ c     checks
          stop
       endif
 c
+## if (not pyamplicol_virtual) {
       if (v_init) then
         v_init=.false.
         call %(V_long_proc_prefix)sget_answer_dimension(v_matelem_array_dim)
@@ -88,6 +89,7 @@ c
         call %(V_long_proc_prefix)sget_nsqso_loop(v_nsquaredso_loop)
         allocate(v_prec_found(0:v_nsquaredso_loop))
       endif
+## }
 c
 c     call W soft
       call get_ws_nlo(isec,jsec)
@@ -145,15 +147,23 @@ c     renormalisation scale for the remapped kinematics xpb
             alphas=alphas_current
             pref=-8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ANS)
+## if (pyamplicol) {
+            ccBLO = %(proc_prefix_S_RV_g)s_GET_CCBLO(xpb,alphas,mb,lb)
+## } else {
             ccBLO = %(proc_prefix_S_RV_g)s_GET_CCBLO(mb,lb)
+## }
 c     renormalisation scale for the remapped kinematics xpb
             call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
             pref=-8d0*pi*alphas
+## if (pyamplicol_virtual) {
+            call %(V_long_proc_prefix)sGET_CCVNLO(xpb,alphas,muR_current,mb,lb,ccvnlo)
+## } else {
             call %(V_long_proc_prefix)ssloopmatrix_thres(xpb,v_matelem,-1.0d0,v_prec_found,v_returncode)
             VNLO(-2:0) = [(V_MATELEM(i,0), i=3,1,-1)]
             call %(V_long_proc_prefix)sget_ccvnlo(mb,lb,ccvnlo)
             color_correlated_evals = 0d0
+## }
 c
 c     eikonals
             EIK0     =  SLM/(SIL*SIM) - ML2/SIL**2 - MM2/SIM**2
@@ -178,8 +188,17 @@ c     invariant quantities
 c
 c     call triple-colour-connected Born
                qb=mapped_labels(q,i,m)
-c               call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ANS)
-               TRIBLO = 0d0 !%(proc_prefix_S_RV_g)s_GET_TRIBLO(lb,mb,qb)
+## if (pyamplicol) {
+c     The B.5 tripole coefficient assumes massless final-state charges.
+               if(min(i,l,m,q).le.nincoming.or.any(pmass((/i,l,m,q/)).ne.0d0))then
+                  write(*,*) 'S_RV_g: pyAmpliCol tripole requires massless final-state QCD'
+                  stop 1
+               endif
+               TRIBLO = %(proc_prefix_S_RV_g)s_GET_TRIBLO(xpb,alphas,lb,mb,qb)
+## } else {
+c     TODO(hardcoded-ME): the MadGraph provider has no tripole getter.
+               TRIBLO = 0d0
+## }
 c
 c     eikonals
                EIK2(-2) = 0d0
@@ -216,7 +235,7 @@ c
       enddo
 c
 c     apply flavour factor
-      ret(-2:0) = ret(-2:0)*DBLE(EPEM_UUX_DEN)/DBLE(EPEM_GUUX_DEN)*%(proc_prefix_real)s_fl_factor
+      ret(-2:0) = ret(-2:0)*DBLE(%(proc_prefix_S_RV_g)s_den)/DBLE(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
 c
 c     sanity check
       if(abs(ret(0)).ge.huge(1d0).or.isnan(ret(0)))then
@@ -384,7 +403,11 @@ c     renormalisation scale for the remapped kinematics xpb_lm
             alphas=alphas_current
             pref=-8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_lm,hel,alphas,ans)
+## if (pyamplicol) {
+            ccBLO_lm =%(proc_prefix_S_RV_g)s_GET_CCBLO(xpb_lm,alphas,lb,mb)
+## } else {
             ccBLO_lm =%(proc_prefix_S_RV_g)s_GET_CCBLO(lb,mb)
+## }
             if(docut(xpb_lm,nexternal-1,underlying_leg_pdgs,0)) goto 778
 c
             delta_s(-2) = delta_s(-2) + eik0*2d0*C_l*ccBLO_lm
@@ -399,18 +422,20 @@ c     Sum over (e) ---> (t)
                stm = xs(t,m)
                sbtm = xsb_lm(tb,mb)
 c
-!     for 2jets, we can hard code B_{edcd} = B_{eded}
-!     since we have 3 different partons for RV in the final state,
-!     and e != i,d
-c
                call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_lm,hel,alphas,ans)
+## if (pyamplicol) {
+               quadblo_tmlm = %(proc_prefix_S_RV_g)s_GET_QUADBLO(xpb_lm,alphas,tb,mb,lb,mb)
+## } else {
                if(size(leg_pdgs).le.5) then
+c     TODO(hardcoded-ME): replace the two-leg Casimir shortcut with
+c     the mapped quadruple-colour Born getter.
                  quadblo_tmlm = 2d0 * Cf**2 * ans(0)
                else
                  write(77,*)'ee -> >2j is not implemented yet'
                  goto 999
                  !quadblo_tmlm = %(proc_prefix_S_RV_g)s_get_quadblo(tb,mb,lb,mb)
                endif
+## }
                delta_s(-1) = delta_s(-1)-EIK0*dlog(stm/sbtm)*QUADBLO_tmlm
                delta_s(0) = delta_s(0) + eik0*1d0/2d0*dlog(stm/sbtm)**2*quadblo_tmlm
             enddo
@@ -438,13 +463,19 @@ c     renormalisation scale for the remapped kinematics xpb_lm
                   alphas=alphas_current
                   pref=-8d0*pi*alphas
                   call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_lm,hel,alphas,ANS)
+## if (pyamplicol) {
+                  quadblo_pqlm = %(proc_prefix_S_RV_g)s_GET_QUADBLO(xpb_lm,alphas,pb,qb,lb,mb)
+## } else {
                   if(size(leg_pdgs).le.5) then
                      write(77,*)'ee -> >2j is not implemented yet'
                      goto 999
                      !quadblo_pqlm = %(proc_prefix_S_RV_g)s_get_quadblo(pb,qb,lb,mb)
                   endif
 c
+c     TODO(hardcoded-ME): replace the zero placeholder with the
+c     mapped quadruple-colour Born getter.
                   quadblo_pqlm = 0d0 ! TODO: adapt
+## }
                   delta_s(-1) = delta_s(-1)-eik0*1d0/2d0*dlog(spq/sbpq)*quadblo_pqlm
                   delta_s(0) = delta_s(0) + eik0*1d0/4d0*dlog(spq/sbpq)**2*quadblo_pqlm
 c
@@ -470,7 +501,11 @@ c     renormalisation scale for the remapped kinematics xpb_ml
             alphas=alphas_current
             pref=-8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_ml,hel,alphas,ANS)
+## if (pyamplicol) {
+            ccBLO_ml = %(proc_prefix_S_RV_g)s_GET_CCBLO(xpb_ml,alphas,lb,mb)
+## } else {
             ccBLO_ml = %(proc_prefix_S_RV_g)s_GET_CCBLO(lb,mb)
+## }
             if(docut(xpb_lm,nexternal-1,underlying_leg_pdgs,0)) cycle
 c
             delta_s(-2) = delta_s(-2) - EIK0*2d0*C_l*ccBLO_ml
@@ -514,6 +549,8 @@ c     safety check
               goto 999
             endif
 c     call colour-connected B^{(icr)} and B^{(irc)}
+c     TODO(check): xpb_kr was built with mapped_labels(:,i,k).
+c     Check the dipole slots below against that map.
             kb=mapped_labels(k,i,iref)
             rb=mapped_labels(iref,i,iref)
 c     renormalisation scale for the remapped kinematics xpb_kr
@@ -521,16 +558,27 @@ c     renormalisation scale for the remapped kinematics xpb_kr
             alphas=alphas_current
             pref=-8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_kr,hel,alphas,ANS)
+## if (pyamplicol) {
+            ccBLO_kr =%(proc_prefix_S_RV_g)s_GET_CCBLO(xpb_kr,alphas,kb,rb)
+## } else {
             ccBLO_kr =%(proc_prefix_S_RV_g)s_GET_CCBLO(kb,rb)
+## }
 c
+c     TODO(check): xpb_rk was built with mapped_labels(:,i,iref).
+c     Check the dipole slots below against that map.
             kb=mapped_labels(k,i,k)
             rb=mapped_labels(iref,i,k)
-c     renormalisation scale for the remapped kinematics xpb_kr
+c     TODO(check): the amplitude below uses xpb_rk, not xpb_kr.
+c     Check that the scale and alpha_s use the same mapped point.
             call set_mur_from_momenta(xpb_kr,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
             pref=-8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_rk,hel,alphas,ANS)
+## if (pyamplicol) {
+            ccBLO_rk = %(proc_prefix_S_RV_g)s_GET_CCBLO(xpb_rk,alphas,rb,kb)
+## } else {
             ccBLO_rk = %(proc_prefix_S_RV_g)s_GET_CCBLO(rb,kb)
+## }
 c     eikonals
             eik_kr =  skr/(sik*sir)
             if(docut(xpb_kr,nexternal-1,underlying_leg_pdgs,0)) goto 779

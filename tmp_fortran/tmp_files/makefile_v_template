@@ -56,7 +56,12 @@ OBJ=obj-$(DEFAULT_F_COMPILER)
 
 FFLAGS+= -g -fno-automatic $(DEBUG)  -$(OPT)
 
-FDEBUG=-fcheck=all -fbacktrace -Wall -ffpe-trap=zero,overflow,underflow
+FPE_TRAPS=zero,overflow,underflow
+ifneq ($(wildcard ../../VirtualProvider/*.json),)
+# NinjaRS rescue can underflow during multiprecision conversion.
+FPE_TRAPS=zero,overflow
+endif
+FDEBUG=-fcheck=all -fbacktrace -Wall -ffpe-trap=$(FPE_TRAPS)
 
 PATH_TO_USR_FILES=../../../Common_Files
 
@@ -112,6 +117,10 @@ COMMON_FILES=  genps.o vegas.o fjcore.o fastjetfortran_core.o invarients.o trans
 USR_FILES = cuts.o $(ANALYSIS).o alphaS.o HwU.o kinematics.o configs.o props.o decayBW.o leshouche.o ren_scale.o born_channels.o pdf_lumi.o
 
 FILES = driver_v.o $(PROCESS) $(COMMON_FILES) $(PROC_FILES) $(USR_FILES)
+
+ifneq ($(wildcard ../../BornProvider/*.json ../../VirtualProvider/*.json),)
+include ../../../Common_Files/pyamplicol.mk
+endif
 
 all: libs virtual
 

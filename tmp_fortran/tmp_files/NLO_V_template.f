@@ -196,9 +196,15 @@ c     (set_mur also updates MU_R and the couplings used by MadLoop)
 c
 c     call virtual (not for I + J + C only)
       if(vmode.ne.2.and.vt_loop)then
+## if (not pyamplicol_virtual) {
          COLOR_CORRELATED_EVALS = 0d0
+## }
          if(vt_mode.eq.1)call cpu_time(vt_t1)
+## if (pyamplicol_virtual) {
+         CALL %(long_proc_prefix)sLOOPME_ACCESSOR_HOOK(P,-1,ALPHAS,MUR_CURRENT,MATELEM,-1D0,PREC_FOUND,RETURNCODE)
+## } else {
          CALL %(long_proc_prefix)sSLOOPMATRIX_THRES(p,MATELEM,-1.0D0,PREC_FOUND,RETURNCODE)
+## }
          vt_did=.true.
          if(vt_mode.eq.1)then
             vt_dtl=vt_t1
@@ -260,9 +266,15 @@ c     evaluated with the initial momenta exchanged
             call invariants_from_p(pm,nexternal,sLOm,ierr)
             if(ierr.ne.0)goto 999
             if(vmode.ne.2.and.vt_loop)then
+## if (not pyamplicol_virtual) {
                COLOR_CORRELATED_EVALS = 0d0
+## }
                if(vt_mode.eq.1)call cpu_time(vt_t1)
+## if (pyamplicol_virtual) {
+               CALL %(long_proc_prefix)sLOOPME_ACCESSOR_HOOK(pm,-1,ALPHAS,MUR_CURRENT,MATELEM,-1D0,PREC_FOUND,RETURNCODE)
+## } else {
                CALL %(long_proc_prefix)sSLOOPMATRIX_THRES(pm,MATELEM,-1.0D0,PREC_FOUND,RETURNCODE)
+## }
                if(vt_mode.eq.1)then
                   vt_dtl=vt_dtl-vt_t1
                   call cpu_time(vt_t1)

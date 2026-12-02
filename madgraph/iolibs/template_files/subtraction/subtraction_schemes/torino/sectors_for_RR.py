@@ -29,6 +29,7 @@ from madgraph.iolibs.files import cp, ln, mv
 from itertools import permutations
 
 import madgraph.iolibs.export_v4 as export_v4
+from madgraph.iolibs.pyamplicol import selected_provider
 import madgraph.iolibs.export_ME7 as export_ME7
 import madgraph.interface.madgraph_interface as interface
 import madgraph.iolibs.template_files.subtraction.subtraction_schemes.torino.sectors as sectors
@@ -1856,6 +1857,9 @@ c       %s
             elif label == 'ijkj':
                 filename = pjoin(dirpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_RRsub_template.f")).read()
+            replace_dict_double_real['me_metadata_calls'] = self.me_metadata_calls([
+                replace_dict_double_real['proc_prefix_rr'],
+                sector_info['Born_str'], sector_info['Real_str']])
             file = file % replace_dict_double_real
             writer(filename).writelines(file)
 
@@ -1879,9 +1883,10 @@ c       %s
                 filename = pjoin(dirpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
             elif label == 'ijkj':
                 filename = pjoin(dirpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
-            file = open(NNLO_IR_limits_tmp_path + 'IR_tmp.f').read()
+            file = self.read_limits_template(NNLO_IR_limits_tmp_path)
             file = file % replace_dict_limits
-            writer(filename).writelines(file)
+            writer(filename).writelines(file, context={
+                'pyamplicol': selected_provider(options=self.export_options) == 'pyamplicol'})
             # TODO: maybe safer to not remove this command
             os.system('rm ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
 
@@ -2275,6 +2280,9 @@ c       %s
             filename = []
             filename = pjoin(dirpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_RRsub_template.f")).read()
+            replace_dict_double_real['me_metadata_calls'] = self.me_metadata_calls([
+                replace_dict_double_real['proc_prefix_rr'],
+                sector_info['Born_str'], sector_info['Real_str']])
             file = file % replace_dict_double_real
             writer(filename).writelines(file)
 
@@ -2289,9 +2297,10 @@ c       %s
             # write NNLO_IR_limits
             filename = pjoin(dirpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
             #file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NLO_IR_limits_tmp.f")).read()
-            file = open(NNLO_IR_limits_tmp_path + 'IR_tmp.f').read()
+            file = self.read_limits_template(NNLO_IR_limits_tmp_path)
             file = file % replace_dict_limits
-            writer(filename).writelines(file)
+            writer(filename).writelines(file, context={
+                'pyamplicol': selected_provider(options=self.export_options) == 'pyamplicol'})
             # TODO: maybe safer to reinstate this command
             os.system('rm ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
 

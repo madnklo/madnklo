@@ -687,3 +687,129 @@ c
       pout(:)=tmp(:)
       return
       end
+
+
+
+            subroutine phase_space_K1_inv(iU,iS,iK,iL,p,pbar,npart,leg_PDGs,
+     &     xjac,mapped_labels)
+c     Build n+1 momenta pbar from n+2 momenta p with the K^(1)
+c     mutual-recoil map (ij|kl) of the Cijkl note, Eq. (18) (eq:M1),
+c     generic n as in its Sec. 7 (Q -> Q', s -> s'):
+c       Q  = k_i + k_j + k_k + k_l ,  s = Q^2 ,
+c       lam = lambda(s, s_ij, s_kl) ,
+c       jbar = s/sqrt(lam) (k_i+k_j) + (1 - (s+s_ij-s_kl)/sqrt(lam)) Q/2 ,
+c       kbar = Q - jbar                            (K^(2) map, Eq. (5)),
+c       jhat = (1 - s_kl/s) jbar ,
+c       xi   = (s - s_ij + s_kl + sqrt(lam))/(2 s) ,
+c       khat_a = k_a + (xi-1) s_{a kbar}/s jbar + (1/xi-1) s_{a jbar}/s kbar ,
+c                a = k, l ,
+c     all other momenta unchanged. iU = i is removed, iS = j carries
+c     jhat; (iU,iS,iK,iL) = (i,j,k,l). mapped_labels as for
+c     phase_space_CS_inv with (iU,iS) clustered, e.g. from
+c     get_mapped_labels(npart,iU,iS,...): jhat goes to mapped_labels(iS),
+c     khat, lhat to mapped_labels(iK), mapped_labels(iL). Followed by
+c     the CS map (khat lhat jhat) it gives the K^(2) map {jbar, kbar}.
+c     Massless partons in the final state only.
+c
+c     xjac: radiative measure of Eq. (61) in d = 4, per unit of
+c     dy dz dphi/(2 pi), with y = s_ij/s, v = s_kl/s, 0 < y < (1-sqrt(v))^2:
+c       xjac = s sqrt(lambda(1,y,v))/(1-v)/(16 pi^2)
+c            = sqrt(lam)/(1-v)/(16 pi^2) ,
+c     i.e. dPhi_{n+2} = dPhi_{n+1}(pbar) xjac dy dz dphi/(2 pi) (up to the
+c     symmetry factors); for v -> 0 it is the massless CS one of
+c     phase_space_CS_inv, s (1-y)/(16 pi^2).
+c
+c     jbar and xi-1 are computed in forms free of cancellations for
+c     s_ij -> 0 (where the map is the identity):
+c       (1 - (s+s_ij-s_kl)/sqrt(lam))/2 = -2 s s_ij/(sqrt(lam) (sqrt(lam)+s+s_ij-s_kl)),
+c       xi - 1 = s_ij ((s_ij-2s-2s_kl)/(sqrt(lam)+s-s_kl) - 1)/(2 s).
+c
+      implicit none
+      include 'nexternal.inc'
+      include 'coupl.inc'
+      include 'math.inc'
+      integer i,j,iU,iS,iK,iL,npart
+      double precision p(0:3,npart),pbar(0:3,npart-1),xjac
+      integer leg_PDGs(npart)
+      integer mapped_labels(npart)
+      double precision Q(0:3),Pij(0:3),jb(0:3),kb(0:3)
+      double precision s,sij,skl,lam,sqlam,v,cP,cQ,xim1,xiinvm1
+      double precision ska,sja
+      double precision dot
+      double precision pmass(nexternal)
+      include 'pmass.inc'
+c
+c     initialise
+      xjac=0d0
+c
+c     input check
+      if(iU.eq.iS.or.iU.eq.iK.or.iU.eq.iL.or.
+     &   iS.eq.iK.or.iS.eq.iL.or.iK.eq.iL)then
+         write(*,*)'Wrong input indices in phase_space_K1_inv'
+         write(*,*)iU,iS,iK,iL
+         stop
+      endif
+      if(iU.le.2.or.iS.le.2.or.iK.le.2.or.iL.le.2)then
+         write(*,*)'phase_space_K1_inv: final-state partons only'
+         write(*,*)iU,iS,iK,iL
+         stop
+      endif
+      if(pmass(iU).ne.0d0.or.pmass(iS).ne.0d0.or.
+     &   pmass(iK).ne.0d0.or.pmass(iL).ne.0d0)then
+         write(*,*)'phase_space_K1_inv: massless partons only'
+         write(*,*)iU,iS,iK,iL
+         stop
+      endif
+c
+c     auxiliary quantities
+      Pij(:) = p(:,iU) + p(:,iS)
+      Q(:) = Pij(:) + p(:,iK) + p(:,iL)
+      s   = dot(Q(:),Q(:))
+      sij = 2d0*dot(p(:,iU),p(:,iS))
+      skl = 2d0*dot(p(:,iK),p(:,iL))
+      lam = (s-sij-skl)**2-4d0*sij*skl
+      if(s.le.0d0.or.lam.le.0d0)then
+         write(77,*)'Inaccuracy 0 in phase_space_K1_inv',s,lam
+         goto 999
+      endif
+      sqlam = dsqrt(lam)
+      v = skl/s
+c
+c     K^(2) momenta jbar, kbar (Eq. (5))
+      cP = s/sqlam
+      cQ = -2d0*s*sij/(sqlam*(sqlam+s+sij-skl))
+      jb(:) = cP*Pij(:) + cQ*Q(:)
+      kb(:) = Q(:) - jb(:)
+c
+c     construct pbar from p (Eq. (18))
+      xim1    = sij*((sij-2d0*s-2d0*skl)/(sqlam+s-skl)-1d0)/(2d0*s)
+      xiinvm1 = -xim1/(1d0+xim1)
+      pbar(:,mapped_labels(iS)) = (1d0-v)*jb(:)
+      ska = 2d0*dot(p(:,iK),kb(:))
+      sja = 2d0*dot(p(:,iK),jb(:))
+      pbar(:,mapped_labels(iK)) = p(:,iK) + xim1*ska/s*jb(:)
+     &                                    + xiinvm1*sja/s*kb(:)
+      ska = 2d0*dot(p(:,iL),kb(:))
+      sja = 2d0*dot(p(:,iL),jb(:))
+      pbar(:,mapped_labels(iL)) = p(:,iL) + xim1*ska/s*jb(:)
+     &                                    + xiinvm1*sja/s*kb(:)
+c
+c     construct xjac (Eq. (61))
+      xjac = sqlam/(1d0-v)/(16d0*pi**2)
+c
+      do j=1,npart
+         if(j.eq.iU.or.j.eq.iS.or.j.eq.iK.or.j.eq.iL)cycle
+         pbar(:,mapped_labels(j))=p(:,j)
+      enddo
+c
+c     consistency check
+      do i=1,npart-1
+         if(pbar(0,i).lt.0d0)then
+            write(77,*)'Inaccuracy 1 in phase_space_K1_inv',i,pbar(0,i),npart-1
+            goto 999
+         endif
+      enddo
+c
+      return
+ 999  xjac=0d0
+      end

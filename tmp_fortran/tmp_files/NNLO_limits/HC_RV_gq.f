@@ -24,7 +24,7 @@ c     for sector (ia,ib)
       double precision BLO,VNLO(-2:0),EIK0,EIK1(-2:0)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
       double precision sab,sar,sbr,x,y,xinit,logab,damp
-      double precision wa,wb,wr,mb2,mr2
+      double precision wa,wb,wr
       double precision ANS(0:NSQSO_BORN)
       integer, parameter :: hel = - 1
       double precision alphas,alpha_qcd
@@ -97,17 +97,13 @@ c     renormalisation scale for the (mapped) kinematics of the matrix element
       pref=8d0*pi*alphas
 c
 c     invariant quantities
-      sab=xs(ia,ib)
-      sar=xs(ia,ir)
-      sbr=xs(ib,ir)
-      mb2=pmass(ib)**2
-      mr2=pmass(ir)**2
-      x=sbr/(sar+sbr)
-      y=sab/(sab+sar+sbr)
-      xinit = 1d0 - sab/(sar+sbr)
-      logab=dlog(sab/muR_current**2)
+      sab = xs(ia,ib)
+      sar = xs(ia,ir)
+      sbr = xs(ib,ir)
+      x   = sbr/(sar+sbr)
+      logab = dlog(sab/muR_current**2)
 c
-      EIK0     =  SBR/(SAB*SAR) - MB2/SAB**2 - MR2/SAR**2
+      EIK0     =  SBR/(SAB*SAR)
       EIK1(-2) =  CA*EIK0
       EIK1(-1) = -CA*EIK0*log(sab*sar/sbr/muR_current**2)
       EIK1( 0) =  CA*EIK0/2d0*(log(sab*sar/sbr/muR_current**2)**2-5d0*zeta2)
@@ -177,7 +173,7 @@ c
       end
 
 
-      SUBROUTINE DELTA_HC_RV_gq(ia,ib,ir,xs,xp,xsb,xpb,wgt,xj,nit,extra,wgt_chan,ierr,ret)
+      SUBROUTINE DELTA_HC_RV_gq(i,j,r,xs,xp,xsb,xpb,wgt,xj,nit,extra,wgt_chan,ierr,ret)
 c     collinear limit C_(ia,ib) * Wcollinear for RV
 c     this is meant to represent the full collinear
 c     for sector (ia,ib)
@@ -191,29 +187,24 @@ c     for sector (ia,ib)
       include 'leg_PDGs.inc'
       INCLUDE 'input.inc'
       INCLUDE 'run.inc'
+      include 'rv_mapped_labels_common.inc'
       double precision ret(-2:0)
-      double precision DELTA_C_gq_0(-2:0),DELTA_SC_gq(-2:0)
-      double precision M2tmp(-2:0),M2tmp_SC(-2:0)
-      integer ia,ib,ir,ierr,nit,parent_leg
+      double precision delta_C(-2:0),delta_SC(-2:0)
+      integer i,j,r,rp,c,d,k,l,ierr,nit
+      integer ib,jb,cb,db,rb
       double precision pref,wgt,wgts,wgtpl,wgt_chan,xj,xjcs,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
-      double precision BLO,KKBLO,VLO(-2:0),KKVLO(-2:0),EIK0,EIK1(-2:0)
-      double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),kt(0:3)
-      double precision xpb_abr(0:3,nexternal-1),xpb_bra(0:3,nexternal-1),xpb_arb(0:3,nexternal-1)
-      double precision xsb_abr(nexternal-1,nexternal-1),xsb_bra(nexternal-1,nexternal-1),xsb_arb(nexternal-1,nexternal-1)
-      double precision sab,sar,sbr,sabr,sal,sbl,slm,x,y,xinit,logab,damp
-      double precision sb_arb_bl,sb_arb_br,sb_bl,sb_bra_al,sb_bra_ar,sb_lm
-      double precision wa,wb,wr,mb2,mr2
-      double precision ANS(0:NSQSO_BORN)
+      double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
+      double precision sij,sir,sjr,x,Pij_r,Pij_rp,Ei_jr,JhcJ
+      double precision sic,sjc,scd,sbcd,sid,sjd,sbic,sbjc,sbir,sbjr
+      double precision lcd,lcd2,lic,lic2,ljc,ljc2
+      double precision lir,lir2,ljr,ljr2,licr,licr2,ljcr,ljcr2
+      double precision ans(0:nsqso_born),ccblo
       integer, parameter :: hel = - 1
       double precision alphas,alpha_qcd
       double precision %(proc_prefix_HC_RV_gq)s_GET_CCBLO
-      double precision %(proc_prefix_HC_RV_gq)s_GET_KKBLO
-      double precision %(proc_prefix_HC_RV_gq)s_GET_KKVLO
-      double precision gamma_l,phi_l
-      double precision ccblo_lm,ccblo_parent_l
-      double precision blo_arb,ccblo_l_arb,ccblo_parent_l_bra,ccblo_parent_l_arb
-      double precision ddilog
+      double precision c_l(nexternal),rho_ij,rho_ji
+      double precision gamma_hc_l(nexternal),phi_hc_l(nexternal)
 c     set logical doplot
       logical doplot
       common/cdoplot/doplot
@@ -227,265 +218,223 @@ c     set logical doplot
       integer %(proc_prefix_HC_RV_gq)s_den
       common/%(proc_prefix_HC_RV_gq)s_iden/%(proc_prefix_HC_RV_gq)s_den
       integer isec,jsec,ksec,lsec,iref
-      common/csecindices/isec,jsec,ksec,lsec,iref
+      common/csecindices/isec,jsec,ksec,lsec
       integer underlying_leg_pdgs(nexternal-1)
-      common/c_U_PDGs/UNDERLYING_LEG_PDGS
-      integer mapped_labels(nexternal)
-      integer mapped_labels_bra(nexternal),mapped_labels_arb(nexternal)
-      common/c_mapped_labels/mapped_labels
-      integer l,m,lb,mb
-      double precision PtimesB
+      common/c_U_PDGs/underlying_leg_pdgs
       logical isnloqcdparton(nexternal)
       double precision pmass(nexternal)
       include 'pmass.inc'
 c     initialise
       ret=0d0
-      DELTA_C_gq_0=0d0
-      DELTA_SC_gq =0d0
-      M2tmp=0d0
-      M2tmp_SC = 0d0
-      PtimesB = 0d0
+      delta_C=0d0
+      delta_SC=0d0
+      rp=0
       ierr=0
-      damp=0d0
-      BLO_arb = 0d0
 c
 c     checks
-      if(.not.(abs(leg_pdgs(ib)).le.6.and.leg_pdgs(ia).eq.21))then
-         write(*,*)'Wrong pdgs in DELTA_HC_RV_gq',leg_pdgs(ia),leg_pdgs(ib)
+      if(.not.(abs(leg_pdgs(j)).le.6.and.leg_pdgs(i).eq.21))then
+         write(*,*)'Wrong pdgs in DELTA_HC_RV_gq',leg_pdgs(i),leg_pdgs(j)
          stop
       endif
-      if(.not.((ia.eq.isec.and.ib.eq.jsec).or.(ia.eq.jsec.and.ib.eq.isec)))then
-         write(*,*)'Wrong indices in DELTA_HC_RV_gq',ia,ib,isec,jsec
+      if(.not.((i.eq.isec.and.j.eq.jsec).or.(i.eq.jsec.and.j.eq.isec)))then
+         write(*,*)'Wrong indices in DELTA_HC_RV_gq',i,j,isec,jsec
          stop
       endif
-c     overall kernel prefix
-c     renormalisation scale and prefactor: set right before each matrix
-c     element below, on the remapped kinematics passed to it
-c     invariant quantities
-      sab=xs(ia,ib)
-      sar=xs(ia,ir)
-      sbr=xs(ib,ir)
-      sabr = sar+sbr
-      mb2=pmass(ib)**2
-      mr2=pmass(ir)**2
-c     Energy fraction of the quark
-      x=sbr/(sar+sbr)
-      y=sab/(sab+sar+sbr)
-      xinit = 1d0 - sab/(sar+sbr)
-c     Evaluate momenta with different mappings
-c     at fixed real kinematic
-c     We need xbp^{(abr)}, xbp^{(bra)},xbp^{(abrprime)},
-      call get_unp_mapped_labels(nexternal,ib,ir,mapped_labels_bra)
-      call phase_space_CS_inv(ib,ir,ia,xp,xpb_bra,nexternal,leg_PDGs,xjCS,mapped_labels_bra)
-      if(xjCS.eq.0d0)goto 999
-      call invariants_from_p(xpb_bra,nexternal-1,xsb_bra,ierr)
-      if(ierr.eq.1)goto 999
-      call get_unp_mapped_labels(nexternal,ia,ir,mapped_labels_arb)
-      call phase_space_CS_inv(ia,ir,ib,xp,xpb_arb,nexternal,leg_PDGs,xjCS,mapped_labels_arb)
-      if(xjCS.eq.0d0)goto 999
-      call invariants_from_p(xpb_arb,nexternal-1,xsb_arb,ierr)
-      if(ierr.eq.1)goto 999
-c     double sum for Eq.(5.20) (c,d) ---> (l,m)
-c     Barred momenta with different mapping labels are needed
-c     No double-pole
-      M2tmp(-2) = 0d0
-c
-c     safety check
-      if(sab.le.0d0.or.sar+sbr.le.0d0.or.x.le.0d0.or.x.ge.1d0)then
-         write(77,*)'Inaccuracy 1 in DELTA_HC_RV_gq',sab,sar+sbr,x
-         goto 999
-      endif
-c     compute collinear limit of sector function
-      call get_wc_nlo(isec,jsec,iref)
-c     (abr) mapped Born
-      ANS = 0d0
-c     renormalisation scale for the remapped kinematics xpb
-      call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
-      alphas=alphas_current
-      pref=8d0*pi*alphas
-      call %(proc_prefix_HC_RV_gq)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ANS)
-      BLO = ANS(0)
-c     Eikonal E^{(i)}_{jr}
-      eik0 = sbr/sab/sar - mb2/sab**2-mr2/sar**2
-c     P_{gq}^{\mu\nu}B_{\mu\nu}
-      PtimesB = CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*BLO
 c
       do l=1,nexternal
-         if(.not.isNLOQCDparton(l))cycle
-         if(l.eq.ia) cycle
-         if(l.eq.ib) cycle
-         if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 778
-c     NNLO invariants
-         sal = xs(ia,l)
-         sbl = xs(ib,l)
-c     NLO invariants (abr)
-         lb = mapped_labels(l)
-         sb_bl = xsb(mapped_labels(ib),lb)
-
-C     Born matrix elements mapped (abr)
-c     Colour-correlated Born_{[ab]l}
-         CCBLO_parent_l=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(mapped_labels(ib),lb)
-
-         if(abs(leg_pdgs(l)).le.6) then
-            gamma_l = gamma_q
-            phi_l = phi_q
-         elseif(leg_pdgs(l).eq.21) then
-            gamma_l = gamma_g
-            phi_l = phi_g
-         else
-            write(*,*) 'Error in evaluating gamma_c and phi_c'
-            write(*,*)     'in delta_HC_RV_gq'
-            write(*,*) 'c, leg_pdgs(c) = ', l, leg_pdgs(l)
-            write(*,*) 'Exit...'
-            stop
-         endif
-c
-         M2tmp(-1) = M2tmp(-1) + gamma_l*PtimesB
-         M2tmp(0) = M2tmp(0) + phi_l*PtimesB
-         M2tmp(-1) = M2tmp(-1) + CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l*2d0*(dlog(sb_bl/sabr))
-         M2tmp(0) = M2tmp(0) - CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l*2d0*1d0/2d0*dlog(sb_bl/sabr)**2
-c     Soft-collinear term
-         if(ia.eq.isec) then
-            M2tmp_SC(-1) = M2tmp_SC(-1) + gamma_l*BLO
-            M2tmp_SC(-1) = M2tmp_SC(-1) + 2d0*dlog(sb_bl/sbr)*CCBLO_parent_l
-            M2tmp_SC(0) = M2tmp_SC(0) + phi_l*BLO
-            M2tmp_SC(0) = M2tmp_SC(0) + 2d0*1d0/2d0*(dlog(sbr/sabr)**2-dlog(sbl/sabr)**2)*CCBLO_parent_l
-         endif
-
-
-         do m=1,nexternal
-            if(.not.isNLOQCDparton(m))cycle
-            if(m.eq.ia) cycle
-            if(m.eq.ib) cycle
-            if(m.eq.l) cycle
-c     (ijr) ---> (ia ib ir)
-c     Barred invariants (abr)
-            mb = mapped_labels(m)
-            sb_lm = xsb(lb,mb)
-c    NNLO invariants
-            slm = xs(l,m)
-            sal = xs(ia,l)
-            sar = xs(ia,ir)
-            sbl = xs(ib,l)
-            sbr = xs(ib,ir)
-C     Define Born matrix elements for each pair (l,m)
-C     Born matrix elements mapped (abr)
-c     Colour-correlated Born_{lm}
-            CCBLO_lm=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(lb,mb)
-c
-            M2tmp(-1) = M2tmp(-1) - CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_lm*dlog(slm/sb_lm)
-            M2tmp(0) = M2tmp(0) + CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_lm*1d0/2d0*dlog(slm/sb_lm)**2
-c
-c           if(m.gt.2.and.l.gt.2)then
-c              y=sil/(sil+sim+slm)
-c              z=sim/(sim+slm)
-c              damp=((1d0-y)*(1d0-z))**alpha
-c           elseif(m.gt.2.and.l.le.2)then
-c              z=sim/(sim+slm)
-c              x=1d0 - sil/(sim+slm)
-c              damp=((1d0-z)*x)**alpha
-c           elseif(m.le.2.and.l.le.2)then
-c              x=1d0 - (sil+sim)/slm
-c              damp=x**alpha
-c     endif
-
-c     Soft-Collinear
-            if(ia.eq.isec) then
-               M2tmp_SC(-1) = M2tmp_SC(-1)-CCBLO_lm*dlog(slm/sb_lm)
-               M2tmp_SC(0) = M2tmp_SC(0)+CCBLO_lm*1d0/2d0*dlog(slm/sb_lm)**2
-            endif
-            ret(-2:0)=ret(-2:0)+alphas/2d0/pi/sab*M2tmp(-2:0)*wc_NLO-alphas/2d0/pi*2d0*CF*eik0*M2tmp_SC(-2:0)     
-            ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
-c
-c     plot
-            wgtpl=-ret(0)*wgt/nit*wgt_chan
-            wgts=wgtpl
-c     if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgtpl)
-            if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
-c
- 778        if(docut(xpb_bra,nexternal-1,underlying_leg_pdgs,0)) goto 779
-c
-c     Barred invariants (bra)
-            sb_bra_al = xsb_bra(mapped_labels_bra(ia),mapped_labels_bra(l))
-            sb_bra_ar = xsb_bra(mapped_labels_bra(ia),mapped_labels_bra(ir))
-c     Mapped (bra) Born matrix element
-            ANS = 0d0
-c     renormalisation scale for the remapped kinematics xpb_bra
-            call set_mur_from_momenta(xpb_bra,nexternal-1,underlying_leg_pdgs)
-            alphas=alphas_current
-            pref=8d0*pi*alphas
-            call %(proc_prefix_HC_RV_gq)s_ME_ACCESSOR_HOOK(xpb_bra,hel,alphas,ANS)
-c     The mother particle for the splitting [ab] ---> a b is ib
-            CCBLO_parent_l_bra=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(mapped_labels(ib),lb) 
-            M2tmp(-1) = M2tmp(-1) + CA/CF*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l_bra*dlog(sar/sal)
-c
-            M2tmp(0) = M2tmp(0) + CA/CF*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l_bra*1d0/2d0*(dlog(sb_bra_al/sb_bra_ar)**2-dlog(sar*sb_bra_al/sb_bra_ar/sal)**2)
-c
-            if(ia.eq.isec) then
-               M2tmp_SC(-1) = M2tmp_SC(-1) + CA/CF*CCBLO_parent_l_bra*dlog(sar/sal)
-               M2tmp_SC(0) = M2tmp_SC(0) + CA/CF*CCBLO_parent_l_bra*1d0/2d0*(dlog(sb_bra_al/sb_bra_ar)**2-dlog(sar*sb_bra_al/sb_bra_ar/sal)**2)
-            endif
-c     a <---> b
- 779        if(docut(xpb_arb,nexternal-1,underlying_leg_pdgs,0)) cycle
-c     Barred invariants (arb)
-            sb_arb_bl = xsb_arb(mapped_labels_arb(ib),mapped_labels_arb(l))
-            sb_arb_br = xsb_arb(mapped_labels_arb(ib),mapped_labels_arb(ir))
-c     Mapped (arb) Born matrix element
-            ANS = 0d0
-c     renormalisation scale for the remapped kinematics xpb_arb
-            call set_mur_from_momenta(xpb_arb,nexternal-1,underlying_leg_pdgs)
-            alphas=alphas_current
-            pref=8d0*pi*alphas
-            call %(proc_prefix_HC_RV_gq)s_ME_ACCESSOR_HOOK(xpb_arb,hel,alphas,ANS)
-            BLO_arb = ANS(0)
-c     The mother particle for the splitting [ab] ---> a b is ib
-            CCBLO_parent_l_arb=%(proc_prefix_HC_RV_gq)s_GET_CCBLO(mapped_labels(ib),lb) 
-c
-            M2tmp(-1) = M2tmp(-1) + CA/CF*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l_arb*dlog(sbr/sbl)
-c
-            M2tmp(0) = M2tmp(0) + CA/CF*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))*CCBLO_parent_l_arb*1d0/2d0*(dlog(sb_arb_bl/sb_arb_br)**2-dlog(sbr*sb_arb_bl/sb_arb_br/sbl)**2)
-c
-
-            if(ia.eq.isec) then      ! CHECK
-               M2tmp_SC(-1) = M2tmp_SC(-1)+(2d0*CF-CA)/CF*CCBLO_parent_l_arb*dlog(sbr/sbl)
-               M2tmp_SC(0) = M2tmp_SC(0)+(2d0*CF-CA)/CF*CCBLO_parent_l_arb*(dlog(sb_arb_bl/sb_arb_br)**2-dlog(sbr*sb_arb_bl/sb_arb_br/sal)**2)
-            endif
-
-            ret(-2:0)=ret(-2:0)+alphas/2d0/pi/sab*M2tmp(-2:0)*wc_NLO-alphas/2d0/pi*2d0*CF*eik0*M2tmp_SC(-2:0)     
-            ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
-c     plot
-            wgtpl=-ret(0)*wgt/nit*wgt_chan
-            wgts=wgtpl
-c     if(doplot)call histo_fill(xpb_arb,xsb_arb,nexternal-1,underlying_leg_pdgs,wgtpl)
-            if(doplot)call analysis_fill(xpb_arb,xsb_arb,nexternal-1,underlying_leg_pdgs,wgts)
-c
-         enddo
+        if(abs(leg_pdgs(l)).le.6) then
+          c_l(l)        = cf
+          gamma_hc_l(l) = gamma_hc_q
+          phi_hc_l(l)   = phi_hc_q
+        elseif(leg_pdgs(l).eq.21) then
+          c_l(l)        = ca
+          gamma_hc_l(l) = gamma_hc_g
+          phi_hc_l(l)   = phi_hc_g
+        else
+          write(*,*) 'Wrong colours in delta_HC_RV_gq', l, leg_pdgs(l)
+          stop
+        endif
       enddo
 
-
-
-c     Term with rprime missing
-      if(ia.eq.isec) then
-         if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 998
-c     renormalisation scale for the kinematics of BLO
-         call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
-         alphas=alphas_current
-         M2tmp_SC(-1) = M2tmp_SC(-1) + alphas/2d0/pi*gamma_q*BLO
-         M2tmp_SC(0) = M2tmp_SC(0) + alphas/2d0/pi*(phi_q-gamma_q*dlog(sCM/muR_current**2))*BLO
- 998     if(docut(xpb_arb,nexternal-1,underlying_leg_pdgs,0)) return
-c     renormalisation scale for the kinematics of BLO_arb
-        call set_mur_from_momenta(xpb_arb,nexternal-1,underlying_leg_pdgs)
-        alphas=alphas_current
-        M2tmp_SC(-1) = M2tmp_SC(-1) - alphas/2d0/pi*gamma_q*BLO_arb
-        M2tmp_SC(0) = M2tmp_SC(0) - alphas/2d0/pi*(phi_q-gamma_q*dlog(sCM/muR_current**2))*BLO_arb
-        ret(-2:0)=ret(-2:0)-alphas/2d0/pi*2d0*CF*eik0*M2tmp_SC(-2:0)     
-        ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
-c     plot
-         wgtpl=-ret(0)*wgt/nit*wgt_chan
-         wgts=wgtpl
-         if(doplot)call analysis_fill(xpb_arb,xsb_arb,nexternal-1,underlying_leg_pdgs,wgts)
+      if(leg_pdgs(i).eq.21.and.abs(leg_pdgs(j)).le.6)then
+        rho_ij = rho_gq
+        rho_ji = rho_qg
+      elseif(leg_pdgs(j).eq.21.and.abs(leg_pdgs(i)).le.6)then
+        rho_ij = rho_qg
+        rho_ji = rho_gq
       endif
+
+c     invariant quantities
+      sij = xs(i,j)
+      sir = xs(i,r)
+      sjr = xs(j,r)
+      x   = sjr/(sir+sjr)
+      Pij_r = CF * (2d0*x/(1d0-x)+(1d0-x))
+      Ei_jr = C_l(j) * 2d0*x/(1d0-x)
+      if(sij.le.0d0.or.sir+sjr.le.0d0.or.x.le.0d0.or.x.ge.1d0)then
+         write(77,*)'Inaccuracy 1 in DELTA_HC_RV_gq',sij,sir+sjr,x
+         goto 999
+      endif
+      call getJhc(j, sjr, JhcJ)
 c
+      call fill_mapped_labels(i,j,leg_pdgs,underlying_leg_pdgs)
+      ib = mapped_labels(i,i,j)
+      jb = mapped_labels(j,i,j)
+      rb = mapped_labels(r,i,j)
+
+c     TODO: move mappings outside loops?
+
+      do c=1,nexternal
+        if(.not.isNLOQCDparton(c))cycle
+        if(c.eq.i.or.c.eq.j) cycle
+
+c       mapping [ijr]
+        call phase_space_CS_inv(i,j,r,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+        if(xjCS.eq.0d0) goto 999
+        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 11
+        call invariants_from_p(xpb,nexternal-1,xsb,ierr)
+        if(ierr.eq.1) goto 999
+        call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
+        alphas=alphas_current
+        pref=8d0*pi*alphas
+
+        sic = xs(i,c)
+        sjc = xs(j,c)
+        scd = xs(c,d)
+        cb  = mapped_labels(c,i,j)
+        sbcd = xsb(cb,db)
+        lcd  = dlog(scd/sbcd)
+        lcd2 = dlog(scd/sbcd)**2d0/2
+
+        do d=1,nexternal
+          if(.not.isNLOQCDparton(d))cycle
+          if(d.eq.i.or.d.eq.j.or.d.eq.c) cycle
+
+          sid = xs(i,d)
+          sjd = xs(j,d)
+          db  = mapped_labels(d,i,j)
+          sbcd = xsb(cb,db)
+          lcd  = dlog(scd/sbcd)
+          lcd2 = dlog(scd/sbcd)**2d0/2
+
+          call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+          ccblo = %(proc_prefix_HC_RV_gq)s_get_ccblo(cb,db)
+          delta_C(-1) = delta_C(-1) - alphas*pref * Pij_r/sij * ccblo * lcd
+          delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * ccblo * lcd2
+          if(i.eq.isec) then
+            delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * ccblo * lcd
+            delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * ccblo * lcd2
+          endif
+        enddo
+
+        sbjc = xsb(jb,cb)
+        ljc  = dlog(sbjc/(sir+sjr))
+        ljc2 = dlog(sbjc/(sir+sjr))**2d0/2
+        ljr  = dlog(sjr/(sir+sjr))
+        ljr2 = dlog(sjr/(sir+sjr))**2d0/2
+
+        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+        ccblo = %(proc_prefix_HC_RV_gq)s_get_ccblo(jb,cb)
+        delta_C(-1) = delta_C(-1) + alphas*pref * Pij_r/sij * 2d0*ccblo * ljc
+        delta_C( 0) = delta_C( 0) - alphas*pref * Pij_r/sij * 2d0*ccblo * ljc2
+        delta_C(-1) = delta_C(-1) + alphas*pref * Pij_r/sij * ans(0) * gamma_hc_l(k)
+        delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * ans(0) * phi_hc_l(k)
+        if(i.eq.isec) then
+          delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * 2d0*ccblo * (ljr-ljc)
+          delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * 2d0*ccblo * (ljr2-ljc2)
+          delta_SC = delta_SC + alphas*pref * Ei_jr * JhcJ * ans(0)
+        endif
+
+c       mapping [jri]
+ 11     call phase_space_CS_inv(j,r,i,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+        if(xjCS.eq.0d0) goto 999
+        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 12
+        call invariants_from_p(xpb,nexternal-1,xsb,ierr)
+        if(ierr.eq.1) goto 999
+        call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
+        alphas=alphas_current
+        pref=8d0*pi*alphas
+
+        sbic  = xsb(ib,cb)
+        sbir  = xsb(ib,rb)
+        lic   = dlog(sbic/sbir)
+        lic2  = dlog(sbic/sbir)**2d0/2
+        licr  = dlog(sir*sbic/sbir/sic)
+        licr2 = dlog(sir*sbic/sbir/sic)**2d0/2
+
+        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+        ccblo = %(proc_prefix_HC_RV_gq)s_get_ccblo(jb,cb)
+        delta_C(-1) = delta_C(-1) - alphas*pref * Pij_r/sij * rho_ij*ccblo * (lic-licr)
+        delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * rho_ij*ccblo * (lic2-licr2)
+        if(i.eq.isec) then
+          delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * ca/c_l(j)*ccblo * (lir-licr)
+          delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * ca/c_l(j)*ccblo * (lir2-licr2)
+        endif
+
+c       mapping [irj]
+ 12     call phase_space_CS_inv(i,r,j,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+        if(xjCS.eq.0d0) goto 999
+        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 13
+        call invariants_from_p(xpb,nexternal-1,xsb,ierr)
+        if(ierr.eq.1) goto 999
+        call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
+        alphas=alphas_current
+        pref=8d0*pi*alphas
+
+        sbjc  = xsb(jb,cb)
+        sbjr  = xsb(jb,rb)
+        ljc   = dlog(sbjc/sbjr)
+        ljc2  = dlog(sbjc/sbjr)**2d0/2
+        ljcr  = dlog(sjr*sbjc/sbjr/sjc)
+        ljcr2 = dlog(sjr*sbjc/sbjr/sjc)**2d0/2
+
+        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+        ccblo = %(proc_prefix_HC_RV_gq)s_get_ccblo(jb,cb)
+        delta_C(-1) = delta_C(-1) - alphas*pref * Pij_r/sij * rho_ji*ccblo * (ljc-ljcr)
+        delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * rho_ji*ccblo * (ljc2-ljcr2)
+        if(i.eq.isec) then
+          delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljr-ljcr)
+          delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljr2-ljcr2)
+          delta_SC = delta_SC + alphas*pref * Ei_jr * JhcJ * ans(0)
+        endif
+      enddo
+
+c     compute collinear limit of sector function
+      call get_wc_nlo(i,j,r)
+      delta_C = delta_C * wc_nlo
+
+      do k=1,nexternal
+        if(.not.isNLOQCDparton(k))cycle
+        if(k.eq.i.or.k.eq.j) cycle
+
+c       mapping [ijrp]
+        if(nexternal.eq.5)cycle ! no rprime for 2 jets
+ 13     call phase_space_CS_inv(i,j,rp,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+        if(xjCS.eq.0d0) goto 999
+        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) cycle
+        call invariants_from_p(xpb,nexternal-1,xsb,ierr)
+        if(ierr.eq.1) goto 999
+        call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
+        alphas=alphas_current
+        pref=8d0*pi*alphas
+
+        delta_C(-1) = delta_C(-1) ! no rprime for 2 jets
+        delta_C( 0) = delta_C( 0) ! no rprime for 2 jets
+        if(i.eq.isec) then
+          delta_SC(-1) = delta_SC(-1) ! no rprime for 2 jets
+          delta_SC( 0) = delta_SC( 0) ! no rprime for 2 jets
+        endif
+      enddo
+
+      ret = (delta_C-delta_SC) / (2d0*pi)
+      ret = ret * dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)
+      ret = ret * %(proc_prefix_real)s_fl_factor*xj*extra
+
+c     plot: TODO: analysis wrt different mappings
+      wgtpl=-ret(0)*wgt/nit*wgt_chan
+      wgts=wgtpl
+c     if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgtpl)
+      if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
 c
 c     sanity check
       if(abs(ret(0)).ge.huge(1d0).or.isnan(ret(0)))then
@@ -497,3 +446,29 @@ c
  999  ierr=1
       return
       end
+
+
+      SUBROUTINE getJhc(k, s, Jhc)
+C     eq. (E.9) of 2212.11190v2
+      implicit none
+      include 'coupl.inc'
+      include 'math.inc'
+      include 'leg_PDGs.inc'
+      integer k
+      double precision s,lmu,Jhc(-2:0)
+      double precision alphas,alpha_qcd
+      alphas    = alpha_qcd(asmz,nloop,mu_r)
+      lmu       = log(s/mu_r**2)
+
+      Jhc(-2) = 0d0
+
+      if(leg_PDGs(k).eq.21) then
+        Jhc(-1) = gamma_hc_g
+        Jhc( 0) = phi_hc_g - gamma_hc_g*lmu
+      elseif(leg_PDGs(k).ne.0 .and.abs(leg_PDGs(k)).le.6) then
+        Jhc(-1) = gamma_hc_q
+        Jhc( 0) = phi_hc_q - gamma_hc_q*lmu
+      endif
+      Jhc       = alphas/2d0/pi * Jhc
+      return
+      END

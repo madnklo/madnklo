@@ -212,6 +212,7 @@ c     each sector-relevant particle -> one index
       ksec = %(ksec)d
       lsec = %(lsec)d
       iref = %(iref)d
+
 c     csecindices:
 c     ordered list of particle indices identifying the sector
       asec = %(isec)d
@@ -226,6 +227,8 @@ c     check we are not in the ISR case
 c
 c     specify phase-space mapping
       %(mapping_str)s
+c     special case: 2 jets, 4p sector --> [ij(bk),kl(bj)]
+      if(nexternal.le.6.and.lsec.ne.0) iB2 = iS1
 c
 c     configuration files
       call configs_%(str_UBorn)s

@@ -46,8 +46,13 @@ c     map according to (iU1 iS1 iB1 , iU2 iS2 iB2) in real_mapped_labels
      $     nexternal-1,real_leg_PDGs,xjacCS2,Born_labels(:,mapiU2,mapiS2))
 c
 c     call radiation phase space from real to double real
-      call phase_space_CS(x(1),iU1,iS1,iB1,iA1,p,pbar,nexternal,
-     $     leg_PDGs,xjacCS1,real_labels(:,iU1,iS1))
+      if(nexternal.le.6.and.lsec.ne.0) then
+        call phase_space_K1(x(1),iU1,iS1,iU2,iS2,iA1,p,pbar,nexternal,
+     $        leg_PDGs,xjacCS1,real_labels(:,iU1,iS1))
+      else
+        call phase_space_CS(x(1),iU1,iS1,iB1,iA1,p,pbar,nexternal,
+     $        leg_PDGs,xjacCS1,real_labels(:,iU1,iS1))
+      endif
 c
 c     total jacobian
       xjac=xjacB*xjacCS1*xjacCS2

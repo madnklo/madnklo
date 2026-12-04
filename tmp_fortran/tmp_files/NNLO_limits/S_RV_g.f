@@ -8,7 +8,6 @@ c     it returns 0 if i is not a gluon
       include 'nexternal.inc'
       INCLUDE 'coupl.inc'
       include 'math.inc'
-      include 'damping_factors.inc'
       include 'colored_partons.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
@@ -22,7 +21,7 @@ c     it returns 0 if i is not a gluon
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,ccBLO,triBLO,VNLO(-2:0),ccVNLO(-2:0),extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sil,sim,slm,ml2,mm2,siq,smq,y,z,x,damp
+      double precision sil,sim,slm,ml2,mm2,siq,smq,z,x
       double precision eik0,eik1(-2:0),eik2(-2:0)
       double precision res_delta(-2:0)
 c     set logical doplot
@@ -69,7 +68,6 @@ c     initialise
       ret=0d0
       M2tmp=0d0
       ierr=0
-      damp=0d0
 c
 c     checks
       if(leg_pdgs(i).ne.21)then
@@ -189,20 +187,7 @@ c     eikonals
                M2TMP(-2:0) = M2TMP(-2:0) + alphas*TRIBLO*EIK2(-2:0)
             enddo
 c
-c     damping factors; TODO: adapt
-            if(m.gt.2.and.l.gt.2)then
-               y=sil/(sil+sim+slm)
-               z=sim/(sim+slm)
-               damp=((1d0-y)*(1d0-z))**alpha
-            elseif(m.gt.2.and.l.le.2)then
-               z=sim/(sim+slm)
-               x=1d0 - sil/(sim+slm)
-               damp=((1d0-z)*x)**alpha
-            elseif(m.le.2.and.l.le.2)then
-               x=1d0 - (sil+sim)/slm
-               damp=x**alpha
-            endif
-            M2tmp(-2:0)=M2tmp(-2:0)*damp*xj
+            M2tmp(-2:0)=M2tmp(-2:0)*xj
             ret(-2:0)=ret(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
 c
 c     plot
@@ -242,7 +227,6 @@ c     it returns 0 if i is not a gluon
       include 'nexternal.inc'
       include 'coupl.inc'
       include 'math.inc'
-      include 'damping_factors.inc'
       include 'colored_partons.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
@@ -255,7 +239,7 @@ c     it returns 0 if i is not a gluon
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,ccBLO,triBLO,quadBLO(-2:0),extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sil,sim,slm,ml2,mm2,y,z,x,damp
+      double precision sil,sim,slm,ml2,mm2,z,x
       double precision eik0,eik1(-2:0),eik2(-2:0)
 c     set logical doplot
       logical doplot
@@ -308,8 +292,6 @@ c     initialise
       M2tmp=0d0
       M2tmp_kr=0d0
       ierr=0
-      damp=0d0
-      damp=x**alpha
       delta_s=0d0
       ccBLO_lm = 0d0
       ccBLO_ml = 0d0
@@ -449,7 +431,7 @@ c
                   delta_s(0) = delta_s(0) + eik0*1d0/4d0*dlog(spq/sbpq)**2*quadblo_pqlm
 c
                   M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
-                  M2tmp(-2:0) = M2tmp(-2:0)*damp*xj
+                  M2tmp(-2:0) = M2tmp(-2:0)*xj
                   res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
 c
 c     plot
@@ -464,7 +446,7 @@ c
 c
             lb=mapped_labels(l,i,m)
             mb=mapped_labels(m,i,m)
-c	
+c
 c     renormalisation scale for the remapped kinematics xpb_ml
  778        call set_mur_from_momenta(xpb_ml,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
@@ -477,7 +459,7 @@ c
             delta_s(-1) = delta_s(-1) - EIK0*ccBLO_ml*(4d0*C_l+gamma_hc_l)
 c
             M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
-            M2tmp(-2:0)=M2tmp(-2:0)*damp*xj
+            M2tmp(-2:0)=M2tmp(-2:0)*xj
             res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
 c
 c     plot
@@ -539,7 +521,7 @@ c     eikonals
             M2TMP_KR = M2TMP_KR - EIK_KR*gamma_hc_l*ccBLO_rk
 
             M2tmp(-1) = M2tmp(-1) + alphas/2d0/pi*pref*WS_NLO*extra*M2TMP_kr
-            M2TMP_KR = M2TMP_KR*damp*xj
+            M2TMP_KR = M2TMP_KR*xj
             res_delta(-1) = res_delta(-1) + M2tmp(-1)
          enddo
       enddo

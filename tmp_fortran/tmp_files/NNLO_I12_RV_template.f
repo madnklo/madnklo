@@ -414,6 +414,7 @@ C     eq. (E.2) of 2212.11190v2
       include 'math.inc'
       double precision s,lmu,Js(-2:0)
       double precision alphas,alpha_qcd
+      mu_r   = muR_current
       alphas = alpha_qcd(asmz,nloop,mu_r)
       lmu    = log(s/mu_r**2)
       Js(-2) = 1d0
@@ -432,8 +433,9 @@ C     eq. (E.9) of 2212.11190v2
       integer k
       double precision s,lmu,Jhc(-2:0)
       double precision alphas,alpha_qcd
-      alphas    = alpha_qcd(asmz,nloop,mu_r)
-      lmu       = log(s/mu_r**2)
+      mu_r   = muR_current
+      alphas = alpha_qcd(asmz,nloop,mu_r)
+      lmu    = log(s/mu_r**2)
 
       Jhc(-2) = 0d0
 

@@ -1,6 +1,6 @@
 
 
-      SUBROUTINE SUB_M2_HC_RV_gq(ia,ib,ir,xs,xp,xsb,xpb,wgt,xj,nit,extra,wgt_chan,ierr,ret)
+      SUBROUTINE SUB_M2_HC_RV_gq(ia,ib,ir,xs,xp,xsb,xpb,wgt,xj,xjb,nit,extra,wgt_chan,ierr,ret)
 c     collinear limit C_(ia,ib) * Wcollinear for RV
 c     this is meant to represent the full collinear
 c     for sector (ia,ib)
@@ -9,7 +9,6 @@ c     for sector (ia,ib)
       include 'nexternal.inc'
       include 'coupl.inc'
       include 'math.inc'
-      include 'damping_factors.inc'
       include 'nsqso_born.inc'
       include 'V_nsquaredSO.inc'
       include 'leg_PDGs.inc'
@@ -19,13 +18,13 @@ c     for sector (ia,ib)
       double precision ret(-2:0)
       double precision M2_C_gq(-2:0),M2_C_gq_0,M2_SC_gq(-2:0)
       integer i,ia,ib,ir,ierr,nit,parent_leg
-      double precision pref,wgt,wgts(1),wgtpl,wgt_chan,xj,extra
+      double precision pref,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,VNLO(-2:0),EIK0,EIK1(-2:0)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sab,sar,sbr,x,y,xinit,logab,damp
-      double precision wa,wb,wr
+      double precision sab,sar,sbr,x,logab
       double precision ANS(0:NSQSO_BORN)
+      double precision res_delta(-2:0)
       integer, parameter :: hel = - 1
       double precision alphas,alpha_qcd
       double precision ddilog
@@ -67,7 +66,6 @@ c     initialise
       M2_C_gq=0d0
       M2_SC_gq=0d0
       ierr=0
-      damp=0d0
 c
 c     checks
       if(.not.(abs(leg_pdgs(ib)).le.6.and.leg_pdgs(ia).eq.21))then
@@ -125,9 +123,9 @@ c     call Born
       color_correlated_evals = 0d0
 c
 c     In the following equation the x variable is related to the quark energy
-      M2_C_gq_0=BLO*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))
+      M2_C_gq_0=BLO*CF*((1d0-x)+2d0*x/(1d0-x))
 c
-      M2_C_gq(-2:0) = VNLO*CF*((1d0-x)+2d0*x/(1d0-x)*(1d0+1d0-x**alpha))
+      M2_C_gq(-2:0) = VNLO*CF*((1d0-x)+2d0*x/(1d0-x))
       M2_C_gq(-2) = M2_C_gq(-2) + alphas/2d0/pi*M2_C_gq_0*(-CA)
       M2_C_gq(-1) = M2_C_gq(-1) + alphas/2d0/pi*M2_C_gq_0*(CA*logab+CA*dlog(1d0-x)+(2d0*CF-CA)*dlog(x)-BETA0/2D0)
       M2_C_GQ( 0) = M2_C_GQ(0) + alphas/2d0/pi*(M2_C_GQ_0*(CA*(7d0*zeta2-logab**2)/2d0+CA*(ddilog(-x/(1d0-x))-logab*dlog(1d0-x))+(2d0*CF-CA)*(ddilog(-(1d0-x)/x)-logab*dlog(x)))+BLO*CF*(CA-CF))
@@ -145,15 +143,9 @@ c
 c     compute collinear limit of sector function
       call get_wc_nlo(isec,jsec,iref)
       M2_C_gq =  M2_C_gq*wc_nlo
-c     account for different damping factors according to recoiler position (ir)
-      if(ir.ge.2)then
-         damp=(1d0-y)**beta_FF
-      else
-         damp=xinit**beta_FI
-      endif
       ret = M2_C_gq/sab-M2_SC_gq
 c     include prefactors
-      ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref*xj*extra
+      ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*pref*xj*extra
 c
 c     plot
       wgtpl=-ret(0)*wgt/nit*wgt_chan
@@ -167,13 +159,17 @@ c     sanity check
          goto 999
       endif
 c
+c     add delta_hc_rv_gq (all prefactors included)
+      call DELTA_HC_RV_gq(ia,ib,ir,xs,xp,wgt,xj,xjB,nit,extra,wgt_chan,ierr,res_delta)
+      ret = ret + res_delta
+c
       return
  999  ierr=1
       return
       end
 
 
-      SUBROUTINE DELTA_HC_RV_gq(i,j,r,xs,xp,xsb,xpb,wgt,xj,nit,extra,wgt_chan,ierr,ret)
+      SUBROUTINE DELTA_HC_RV_gq(i,j,r,xs,xp,wgt,xj,xjB,nit,extra,wgt_chan,ierr,ret)
 c     collinear limit C_(ia,ib) * Wcollinear for RV
 c     this is meant to represent the full collinear
 c     for sector (ia,ib)
@@ -182,7 +178,6 @@ c     for sector (ia,ib)
       include 'nexternal.inc'
       INCLUDE 'coupl.inc'
       include 'math.inc'
-      include 'damping_factors.inc'
       include 'nsqso_born.inc'
       include 'leg_PDGs.inc'
       INCLUDE 'input.inc'
@@ -192,13 +187,13 @@ c     for sector (ia,ib)
       double precision delta_C(-2:0),delta_SC(-2:0)
       integer i,j,r,rp,c,d,k,l,ierr,nit
       integer ib,jb,cb,db,rb
-      double precision pref,wgt,wgts,wgtpl,wgt_chan,xj,xjcs,extra
+      double precision pref,wgt,wgts,wgtpl,wgt_chan,xj,xjB,xjcs,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sij,sir,sjr,x,Pij_r,Pij_rp,Ei_jr,JhcJ
+      double precision sij,sir,sjr,x,Pij_r,Pij_rp,Ei_jr,JhcJ(-2:0)
       double precision sic,sjc,scd,sbcd,sid,sjd,sbic,sbjc,sbir,sbjr
       double precision lcd,lcd2,lic,lic2,ljc,ljc2
-      double precision lir,lir2,ljr,ljr2,licr,licr2,ljcr,ljcr2
+      double precision ljr,ljr2,licr,licr2,ljcr,ljcr2
       double precision ans(0:nsqso_born),ccblo
       integer, parameter :: hel = - 1
       double precision alphas,alpha_qcd
@@ -218,7 +213,7 @@ c     set logical doplot
       integer %(proc_prefix_HC_RV_gq)s_den
       common/%(proc_prefix_HC_RV_gq)s_iden/%(proc_prefix_HC_RV_gq)s_den
       integer isec,jsec,ksec,lsec,iref
-      common/csecindices/isec,jsec,ksec,lsec
+      common/csecindices/isec,jsec,ksec,lsec,iref
       integer underlying_leg_pdgs(nexternal-1)
       common/c_U_PDGs/underlying_leg_pdgs
       logical isnloqcdparton(nexternal)
@@ -242,6 +237,7 @@ c     checks
       endif
 c
       do l=1,nexternal
+        if(.not.isnloqcdparton(l))cycle
         if(abs(leg_pdgs(l)).le.6) then
           c_l(l)        = cf
           gamma_hc_l(l) = gamma_hc_q
@@ -270,12 +266,11 @@ c     invariant quantities
       sjr = xs(j,r)
       x   = sjr/(sir+sjr)
       Pij_r = CF * (2d0*x/(1d0-x)+(1d0-x))
-      Ei_jr = C_l(j) * 2d0*x/(1d0-x)
+      Ei_jr = C_l(j) * 2d0 * sjr/sij/sir
       if(sij.le.0d0.or.sir+sjr.le.0d0.or.x.le.0d0.or.x.ge.1d0)then
          write(77,*)'Inaccuracy 1 in DELTA_HC_RV_gq',sij,sir+sjr,x
          goto 999
       endif
-      call getJhc(j, sjr, JhcJ)
 c
       call fill_mapped_labels(i,j,leg_pdgs,underlying_leg_pdgs)
       ib = mapped_labels(i,i,j)
@@ -300,11 +295,7 @@ c       mapping [ijr]
 
         sic = xs(i,c)
         sjc = xs(j,c)
-        scd = xs(c,d)
         cb  = mapped_labels(c,i,j)
-        sbcd = xsb(cb,db)
-        lcd  = dlog(scd/sbcd)
-        lcd2 = dlog(scd/sbcd)**2d0/2
 
         do d=1,nexternal
           if(.not.isNLOQCDparton(d))cycle
@@ -312,6 +303,7 @@ c       mapping [ijr]
 
           sid = xs(i,d)
           sjd = xs(j,d)
+          scd = xs(c,d)
           db  = mapped_labels(d,i,j)
           sbcd = xsb(cb,db)
           lcd  = dlog(scd/sbcd)
@@ -337,12 +329,11 @@ c       mapping [ijr]
         ccblo = %(proc_prefix_HC_RV_gq)s_get_ccblo(jb,cb)
         delta_C(-1) = delta_C(-1) + alphas*pref * Pij_r/sij * 2d0*ccblo * ljc
         delta_C( 0) = delta_C( 0) - alphas*pref * Pij_r/sij * 2d0*ccblo * ljc2
-        delta_C(-1) = delta_C(-1) + alphas*pref * Pij_r/sij * ans(0) * gamma_hc_l(k)
-        delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * ans(0) * phi_hc_l(k)
+        delta_C(-1) = delta_C(-1) + alphas*pref * Pij_r/sij * ans(0) * gamma_hc_l(c)
+        delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * ans(0) * phi_hc_l(c)
         if(i.eq.isec) then
           delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * 2d0*ccblo * (ljr-ljc)
           delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * 2d0*ccblo * (ljr2-ljc2)
-          delta_SC = delta_SC + alphas*pref * Ei_jr * JhcJ * ans(0)
         endif
 
 c       mapping [jri]
@@ -367,8 +358,8 @@ c       mapping [jri]
         delta_C(-1) = delta_C(-1) - alphas*pref * Pij_r/sij * rho_ij*ccblo * (lic-licr)
         delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * rho_ij*ccblo * (lic2-licr2)
         if(i.eq.isec) then
-          delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * ca/c_l(j)*ccblo * (lir-licr)
-          delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * ca/c_l(j)*ccblo * (lir2-licr2)
+          delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * ca/c_l(j)*ccblo * (lic-licr)
+          delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * ca/c_l(j)*ccblo * (lic2-licr2)
         endif
 
 c       mapping [irj]
@@ -395,7 +386,6 @@ c       mapping [irj]
         if(i.eq.isec) then
           delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljr-ljcr)
           delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljr2-ljcr2)
-          delta_SC = delta_SC + alphas*pref * Ei_jr * JhcJ * ans(0)
         endif
       enddo
 
@@ -403,13 +393,13 @@ c     compute collinear limit of sector function
       call get_wc_nlo(i,j,r)
       delta_C = delta_C * wc_nlo
 
-      do k=1,nexternal
+ 13   do k=1,nexternal
         if(.not.isNLOQCDparton(k))cycle
         if(k.eq.i.or.k.eq.j) cycle
 
 c       mapping [ijrp]
         if(nexternal.eq.5)cycle ! no rprime for 2 jets
- 13     call phase_space_CS_inv(i,j,rp,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+        call phase_space_CS_inv(i,j,rp,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
         if(xjCS.eq.0d0) goto 999
         if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) cycle
         call invariants_from_p(xpb,nexternal-1,xsb,ierr)
@@ -426,7 +416,30 @@ c       mapping [ijrp]
         endif
       enddo
 
-      ret = (delta_C-delta_SC) / (2d0*pi)
+
+      if(i.eq.isec) then
+        call phase_space_CS_inv(i,j,r,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+        if(xjCS.eq.0d0) goto 999
+        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 21
+        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+        call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
+        call getJhc(j, sjr, JhcJ)
+        alphas=alphas_current
+        pref=8d0*pi*alphas
+        delta_SC = delta_SC + alphas*pref * Ei_jr * JhcJ * ans(0)
+
+         call phase_space_CS_inv(i,r,j,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+        if(xjCS.eq.0d0) goto 999
+ 21     if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 22
+        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+        call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
+        call getJhc(j, sjr, JhcJ)
+        alphas=alphas_current
+        pref=8d0*pi*alphas
+        delta_SC = - delta_SC + (2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
+      endif
+
+ 22   ret = (delta_C-delta_SC) / (2d0*pi)
       ret = ret * dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)
       ret = ret * %(proc_prefix_real)s_fl_factor*xj*extra
 
@@ -457,8 +470,9 @@ C     eq. (E.9) of 2212.11190v2
       integer k
       double precision s,lmu,Jhc(-2:0)
       double precision alphas,alpha_qcd
-      alphas    = alpha_qcd(asmz,nloop,mu_r)
-      lmu       = log(s/mu_r**2)
+      mu_r   = muR_current
+      alphas = alpha_qcd(asmz,nloop,mu_r)
+      lmu    = log(s/mu_r**2)
 
       Jhc(-2) = 0d0
 

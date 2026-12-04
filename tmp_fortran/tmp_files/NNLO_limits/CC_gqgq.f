@@ -143,7 +143,9 @@ c     include correct multiplicity and flavour factors
       M2tmp = M2tmp*%(proc_prefix_rr)s_fl_factor
       M2_CC_gqgq = M2tmp*pref*xj*extra
 c
-      if(test_sector_function) M2_CC_gqgq = wcc_nnlo
+      if(test_sector_function) M2_CC_gqgq = wcc_ijkl_nnlo
+c
+      call ct_log('KCC                    ', M2_CC_gqgq)
 c
 c     plot
       wgtpl=-M2_CC_gqgq*wgt/nit*wgt_chan

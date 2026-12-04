@@ -403,7 +403,7 @@ class SectorGeneratorRV(sectors.SectorGenerator):
                     if (isec == iref) or (jsec == iref):
                         raise MadEvent7Error('Wrong recoiler %d,%d,%d!' % (isec,jsec,iref))
                     list_str_def_M2.append('DOUBLE PRECISION M2_%s(-2:0)\n' % necessary_ct_list[i][j])
-                    list_M2.append('CALL SUB_M2_%s(isec,jsec,iref,xs,xp,xsb,xpb,wgt,xj,nitRV,1d0,wgt_chan,ierr,M2_%s)\n'
+                    list_M2.append('CALL SUB_M2_%s(isec,jsec,iref,xs,xp,xsb,xpb,wgt,xj,xjB,nitRV,1d0,wgt_chan,ierr,M2_%s)\n'
                                    % (necessary_ct_list[i][j], necessary_ct_list[i][j]))
                     list_M2.append('K%s=K%s+M2_%s\n'
                                    % (necessary_ct_list[i][j].split("_")[0], necessary_ct_list[i][j].split("_")[0], necessary_ct_list[i][j]))

@@ -1,7 +1,7 @@
 
       double precision function M2_CC_gqgq(i,j,k,l,xs,p,wgt,xj,xjb,nit,extra,wgt_chan,ierr)
-c     C(i,j,k,l) kernel times WCC: i, k is a g-g pair
-c     while j, l is a q (or qb)
+c     C(i,j,k,l) kernel times WCC: (i,j) and (k,l) are each a g-q (or
+c     g-qb) pair in either order ([gqgq], [gqqg])
       use sectors4_module
       implicit none
       include 'nexternal.inc'
@@ -13,7 +13,7 @@ c     while j, l is a q (or qb)
       include 'input.inc'
       include 'run.inc'
       integer i,j,k,l,r,ierr,nit
-      integer jh,kh,lh,jb,kb
+      integer jh,kh,lh,jb,kb,iq,kq
       double precision pref,M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra
       double precision p(0:3,nexternal),xs(nexternal,nexternal)
       double precision pb(0:3,nexternal-1)
@@ -55,8 +55,18 @@ c     check sector topology
         stop 1
       endif
 c
-c     check flavour match [gqgq]
-      flavourmatch = abs(leg_PDGs(i)).eq.abs(leg_PDGs(k)).and.abs(leg_PDGs(j)).eq.abs(leg_PDGs(l)).and.abs(leg_PDGs(j)).le.5.and.leg_pdgs(i).eq.21
+c     check flavour match: each of (i,j) and (k,l)
+      if(leg_pdgs(i).eq.21)then
+         iq=j
+      else
+         iq=i
+      endif
+      if(leg_pdgs(k).eq.21)then
+         kq=l
+      else
+         kq=k
+      endif
+      flavourmatch = (leg_pdgs(i).eq.21.neqv.leg_pdgs(j).eq.21).and.(leg_pdgs(k).eq.21.neqv.leg_pdgs(l).eq.21).and.abs(leg_pdgs(iq)).le.5.and.abs(leg_pdgs(iq)).eq.abs(leg_pdgs(kq))
       if(.not.(flavourmatch))then
         write(*,*) 'Flavour mismatch in M2_CC_gqgq', leg_PDGs(i),leg_PDGs(j),leg_PDGs(k),leg_PDGs(l)
         stop 1
@@ -68,8 +78,8 @@ c     fill mapped labels [ijr,klr]
       kh = real_labels(k,i,j)
       lh = real_labels(l,i,j)
       call fill_born_mapped_labels(kh,lh,real_leg_pdgs,born_leg_pdgs)
-      jb = born_labels(j,kh,lh)
-      kb = born_labels(k,kh,lh)
+      jb = born_labels(jh,kh,lh)
+      kb = born_labels(lh,kh,lh)
 
       call phase_space_K1_inv(i,j,k,l,p,pb,nexternal,leg_PDGs,xjCS1,real_labels(:,i,j))
       call phase_space_CS_inv(kh,lh,jh,pb,pbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,kh,lh))
@@ -89,7 +99,12 @@ c     invariant quantities
       sij  = xs(i,j)
       sir  = 2d0*dot(p(:,i),pbb(:,kb))
       sjr  = 2d0*dot(p(:,j),pbb(:,kb))
-      xij  = sjr/(sir+sjr)
+c     x = momentum fraction of the quark of the pair
+      if(iq.eq.j)then
+         xij = sjr/(sir+sjr)
+      else
+         xij = sir/(sir+sjr)
+      endif
       if(sij*(sir+sjr)*xij.le.0d0.or.xij.ge.1d0)then
         write(77,*)'Inaccuracy 1 in M2_CC_gqgq',sij,sir+sjr,xij
         goto 999
@@ -99,7 +114,11 @@ c
       skl  = xs(k,l)
       skr  = 2d0*dot(p(:,k),pbb(:,jb))
       slr  = 2d0*dot(p(:,l),pbb(:,jb))
-      xkl  = slr/(skr+slr)
+      if(kq.eq.l)then
+         xkl = slr/(skr+slr)
+      else
+         xkl = skr/(skr+slr)
+      endif
       if(skl*(skr+slr)*xkl.le.0d0.or.xkl.ge.1d0)then
         write(77,*)'Inaccuracy 1 in M2_CC_gqgq',skl,skr+slr,xkl
         goto 999

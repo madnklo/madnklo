@@ -190,15 +190,20 @@ contains
   subroutine get_WCC_IJKL_NNLO(a,b,c,d)
           ! NNLO double-collinear sector functions WCC
     implicit none
-    integer :: i,a,b,c,d,ab(2),cd(2),sec(4)
+    integer :: i,a,b,c,d,ab(2),cd(2),key(4),sec(4)
     double precision :: num, sigma
     include 'all_K2_sector_list.inc'
     num = sigNNLO(a,b,c,d)/w_m(a,2)/w_m(c,1)
     sigma = 0d0
     ab = sort2([a,b])
     cd = sort2([c,d])
+    if(ab(1).lt.cd(1))then
+       key = [ab(1),ab(2),cd(1),cd(2)]
+    else
+       key = [cd(1),cd(2),ab(1),ab(2)]
+    endif
     do i=1,len
-       sec=cccc_sector_list(ab(1),ab(2),cd(1),cd(2),i,:)
+       sec=cccc_sector_list(key(1),key(2),key(3),key(4),i,:)
        if(.not.(all(sec(1:2)==ab).or.all(sec(1:2)==cd)))cycle
        if(all(sec(1:2)==ab))then
          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(1),2)/w_m(sec(3),1)

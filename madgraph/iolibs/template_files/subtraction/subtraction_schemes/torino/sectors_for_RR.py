@@ -2021,6 +2021,7 @@ c       %s
                 iS2 = %s
                 iB2 = %s
                 iA1 = 1 ! default azimuth for NLO
+                iA2 = 1 ! default azimuth for NLO
             """ % (mapping[0][0], mapping[1][0], mapping[4][0],mapping[2][0], mapping[3][0],mapping[4][0])
 
             # Initialise NLO_IR_limits.f for every sector [ij]
@@ -3231,11 +3232,42 @@ c       limit Cijk
         l=[0d0,0d0,0d0,0d0,0d0]
       call do_limit_RR_%d_%d_%d_%d(iunit,'Cijk    ',x0,e,l)
 """%(isec,jsec,c3p,d3p)
-        elif (jsec != c3p and jsec != d3p):   # ijkl: Sik, Cijkl, SCikl, SCkij
+        elif (jsec != c3p and jsec != d3p):   # ijkl: Sik, SCikl, SCkij, Cijkl
+            if K2_ct[i][0] != 0: # Sik
+                limit_str += """
+c
+c     limit Sik
+      e = [1d0,1d0,0d0,1d0,1d0]
+      l = [0d0,0d0,0d0,1d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Sik     ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            if K2_ct[i][1] != 0: # SCikl
+                limit_str += """
+c
+c     limit SCikl
+      e=[1d0,1d0,0d0,0d0,1d0]
+      l=[0d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'SCikl   ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            if K2_ct[i][2] != 0: # SCkij
+                limit_str += """
+c
+c     single soft double collinear limit SCkij
+      e=[0d0,1d0,0d0,1d0,1d0]
+      l=[0d0,0d0,0d0,1d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'SCkij   ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            if K2_ct[i][5] != 0: # Cijkl
+                limit_str += """
+c
+c       limit Cijkl
+        e=[0d0,1d0,0d0,0d0,1d0]
+        l=[0d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Cijkl    ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+
             limit_str += """
-c       TODO: Testing limits for ijkl sector still to be specified in sectorsRR.py """
-
-
+c       TODO: Testing spurious limits for ijkl sector still to be specified in sectorsRR.py """
 
         # Test for spurious singularities
         # ijjk: 3 -> [Cir, Cjr, Cijr]

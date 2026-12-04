@@ -7,13 +7,13 @@ module sectors4_module
   double precision, public :: WSC_CC_IJK_NNLO, WSC_CC_KIJ_NNLO, WSS_SC_CC_IJK_NNLO, WSS_SC_CC_KIJ_NNLO, WCC_IJKL_NNLO
   double precision, public :: WSC_IKL_CC_IJKL_NNLO, WSC_KIJ_CC_IJKL_NNLO
   double precision, public :: Wbar_NLO, WS_NLO, WSbar_NLO, WC_NLO, WCbar_NLO, WS12_NLO
-  double precision, allocatable, dimension(:,:), public :: xs_mod
-  double precision, allocatable, dimension(:,:), public :: w,sig2,hatsig2
+  double precision, allocatable, dimension(:,:), public :: p_mod,xs_mod
+  double precision, allocatable, dimension(:,:), public :: w,w_m,sig2,hatsig2
   double precision, allocatable, dimension(:,:,:,:), public :: sigNNLO,hatsigNNLO
   public :: get_sigNNLO, get_hatsigNNLO, get_W_NNLO, get_WSS_NNLO, get_WCC_NNLO, get_WSS_CC_NNLO
   public :: get_WSC_IKL_NNLO, get_WSC_KIJ_NNLO, get_WSS_SC_IKL_NNLO, get_WSS_SC_KIJ_NNLO, get_WSC_CC_IJK_NNLO, get_WSC_CC_KIJ_NNLO
   public :: get_WSS_SC_CC_IJK_NNLO, get_WSS_SC_CC_KIJ_NNLO, get_WCC_IJKL_NNLO, get_WSC_IKL_CC_IJKL_NNLO, get_WSC_KIJ_CC_IJKL_NNLO
-  public :: get_w, get_sig2, get_Wbar_NLO, get_WS_NLO, get_WSbar_NLO, get_WC_NLO, get_WCbar_NLO, get_WS12_NLO
+  public :: get_w, get_w_mutual, get_sig2, get_Wbar_NLO, get_WS_NLO, get_WSbar_NLO, get_WC_NLO, get_WCbar_NLO, get_WS12_NLO
   private
 
 contains
@@ -187,19 +187,24 @@ contains
     wcc_nnlo=num/sigma
   end subroutine get_WCC_NNLO
 
-  subroutine get_WCC_IJKL_NNLO(a,b,c,d,pab,pcd)
+  subroutine get_WCC_IJKL_NNLO(a,b,c,d)
           ! NNLO double-collinear sector functions WCC
     implicit none
-    integer :: i,ii(4),a,b,c,d,pab,pcd,sec(4)
+    integer :: i,a,b,c,d,ab(2),cd(2),sec(4)
     double precision :: num, sigma
     include 'all_K2_sector_list.inc'
-    num = sigNNLO(a,b,c,d)/w(a,pcd)/w(c,pab)
+    num = sigNNLO(a,b,c,d)/w_m(a,2)/w_m(c,1)
     sigma = 0d0
-    ii = sort4([a,b,c,d])
+    ab = sort2([a,b])
+    cd = sort2([c,d])
     do i=1,len
-       sec=cccc_sector_list(ii(1),ii(2),ii(3),ii(4),i,:)
-       if(all(sec.eq.0))cycle
-       sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w(sec(1),pcd)/w(sec(3),pab)
+       sec=cccc_sector_list(ab(1),ab(2),cd(1),cd(2),i,:)
+       if(.not.(all(sec(1:2)==ab).or.all(sec(1:2)==cd)))cycle
+       if(all(sec(1:2)==ab))then
+         sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(1),2)/w_m(sec(3),1)
+      elseif(all(sec(1:2)==cd))then
+         sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(3),2)/w_m(sec(1),1)
+       endif
     enddo
     wcc_ijkl_nnlo=num/sigma
   end subroutine get_WCC_IJKL_NNLO
@@ -251,6 +256,38 @@ contains
        enddo
     enddo
   end subroutine get_w
+
+  subroutine get_w_mutual(p_in,n_ext_in,p_jb,p_kb)
+    implicit none
+    ! global
+    integer :: n_ext_in
+    double precision, dimension (0:3,n_ext_in) :: p_in
+    ! local
+    integer :: i,j
+    double precision :: q(0:3), p_i(0:3), p_jb(0:3), p_kb(0:3), dot
+    double precision :: sq, sqi, sqj, sqk, sij, sik
+    ! set global module variables
+    n_ext=n_ext_in
+    if (.not.allocated(p_mod)) allocate(p_mod(0:3,n_ext))
+    if (.not.allocated(w_m)) allocate(w_m(3:n_ext,2))
+    p_mod=p_in
+    q = p_in(:,1)+p_in(:,2)
+    sq = dot(q,q)
+    ! calculate 2-index w_mutual
+    w_m = 0d0
+    do i=3,n_ext
+      p_i = p_in(:,i)
+      sij = 2d0*dot(p_i,p_jb)
+      sik = 2d0*dot(p_i,p_kb)
+      sqi = 2d0*dot(q,p_i)
+      sqj = 2d0*dot(q,p_jb)
+      sqk = 2d0*dot(q,p_kb)
+      if(sqi*sqj*sqk.ne.0d0)then
+        w_m(i,1)=sq*sij/sqi/sqj
+        w_m(i,2)=sq*sik/sqi/sqk
+      endif
+    enddo
+  end subroutine get_w_mutual
 
   subroutine get_sig2(xs_in,alpha_in,n_ext_in)
     implicit none

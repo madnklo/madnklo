@@ -1923,7 +1923,8 @@ c       %s
         # SC_ikl CC_ijkl -> isec,jsec,ksec,lsec
         # SC_kij CC_ijkl -> ksec,lsec,isec,jsec
         K1_4p_indices = ['isec', 'isec,jsec', 'isec,jsec']
-        K2_4p_indices = ['isec,ksec', 'isec,ksec,lsec', 'ksec,isec,jsec', 'isec,ksec,lsec', 'ksec,isec,jsec', \
+        # TODO:ask someone to check this - y
+        K2_4p_indices = ['isec,ksec', 'isec,ksec,lsec,jsec', 'ksec,isec,jsec,lsec', 'isec,ksec,lsec,jsec', 'ksec,isec,jsec,lsec', \
                          'isec,jsec,ksec,lsec', 'isec,jsec,ksec,lsec', 'isec,jsec,ksec,lsec', 'ksec,lsec,isec,jsec']
         K12_4p_indices = ['isec,ksec', 'isec,ksec,lsec', 'isec,ksec,lsec', \
                           'ksec,isec,jsec', 'isec,jsec,ksec,lsec', 'ksec,lsec,isec,jsec']
@@ -2816,6 +2817,11 @@ c       %s
             integer ss_cccc_sector_list(1:1,1:1,1:1,1:1,1:1,4)
             """
 
+        if 'SC_CCCC' not in K2_sector_lists:
+            file += """ \
+            integer sc_cccc_sector_list(1:1,1:1,1:1,1:1,1:1,4)
+            """
+
 
         file += """ \
         """
@@ -3259,7 +3265,7 @@ c     limit SCikl
 c
 c     single soft double collinear limit SCkij
       e=[0d0,1d0,0d0,1d0,1d0]
-      l=[0d0,0d0,0d0,1d0,0d0]
+      l=[0d0,0d0,0d0,0d0,0d0]
       call do_limit_RR_%d_%d_%d_%d(iunit,'SCkij   ',x0,e,l)
 """%(isec,jsec,c3p,d3p)
             if K2_ct[i][5] != 0: # Cijkl
@@ -3269,14 +3275,6 @@ c       limit Cijkl
         e=[0d0,1d0,0d0,0d0,1d0]
         l=[0d0,0d0,0d0,0d0,0d0]
       call do_limit_RR_%d_%d_%d_%d(iunit,'Cijkl    ',x0,e,l)
-"""%(isec,jsec,c3p,d3p)
-            if K2_ct[i][6] != 0: # SikCijkl
-                limit_str += """
-c
-c     limit SikCijkl (from cijkl.pdf table)
-      e=[1d0,2d0,0d0,1d0,2d0]
-      l=[0d0,0d0,0d0,0d0,0d0]
-      call do_limit_RR_%d_%d_%d_%d(iunit,'SikCijkl',x0,e,l)
 """%(isec,jsec,c3p,d3p)
 
             limit_str += """

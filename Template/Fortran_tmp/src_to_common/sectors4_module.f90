@@ -496,7 +496,7 @@ contains
     sigma=0d0
     if(b.eq.c) then
         ic=b
-    elseif(b.eq.d)then
+    else
         ic=c
     endif
     do i=1,len
@@ -510,18 +510,23 @@ contains
   subroutine get_WSS_SC_KIJ_NNLO(a,b,c,d)
     !     NNLO double-soft soft-collinear sector functions WSS_SC(a,b,c,d)
     implicit none
-    integer :: i,a,b,c,d,ic,sec(4)
+    integer :: i,a,b,c,d,ic,id,sec(4)
     double precision :: num,sigma
     include 'all_K2_sector_list.inc'
     num = sig2(a,b)**alpha_mod*sig2(c,d)
     sigma=0d0
     if(b.eq.c) then
         ic=b
+        id=d
     elseif(b.eq.d)then
         ic=c
+        id=d
+    else
+        ic=c
+        id=b
     endif
     do i=1,len
-       sec=ss_sc_sector_list(ic,a,d,i,:)
+       sec=ss_sc_sector_list(ic,a,id,i,:)
        if(all(sec.eq.0))cycle
        sigma = sigma + sig2(sec(1),sec(2))**alpha_mod*sig2(sec(3),sec(4))
     enddo
@@ -552,39 +557,44 @@ contains
     WSC_CC_IJK_NNLO = num/sigma
   end subroutine get_WSC_CC_IJK_NNLO
 
-  subroutine get_WSC_IKL_CC_IJKL_NNLO(a,b,c,d,r)
-    !     NNLO soft-collinear double-collinear sector functions WSC_CC(a,b,c,d)
+  subroutine get_WSC_IKL_CC_IJKL_NNLO(a,b,c,d)
+    ! NNLO soft-collinear double-collinear sector function in 4p sectors,
     implicit none
-    integer :: i,a,b,c,d,r !,ii(4),sec(4)
+    integer :: i,a,b,c,d,ii(2),sec(4)
     double precision :: num,sigma
-!    include 'all_K2_sector_list.inc'
-    num = sig2(a,b)**alpha_mod*sig2(c,d)/w(c,r)
-    sigma=0d0
-!    ii = sort4([a,b,c,d])
-!    do i=1,len
-!       sec=sc_cccc_sector_list(ii(1),ii(2),ii(3),ii(4),i,:)
-!       if(all(sec.eq.0))cycle
-!       sigma = sigma + sig2(a,b)**alpha_mod*(sig2(c,d)/w(c,r)+sig2(d,c)/w(d,r))
-!    enddo
-    sigma = sig2(a,b)**alpha_mod*(sig2(c,d)/w(c,r)+sig2(d,c)/w(d,r))+sig2(a,b)*(sig2(c,d)**alpha_mod/w(c,r)+sig2(d,c)**alpha_mod/w(d,r))
+    include 'all_K2_sector_list.inc'
+    num = sigNNLO(a,b,c,d)/w_m(c,1)
+    sigma = 0d0
+    ii = sort2([c,d])
+    do i=1,len
+       sec=sc_cccc_sector_list(a,b,ii(1),ii(2),i,:)
+       if(all(sec.eq.0))cycle
+       if(all(sec(1:2)==[a,b]))then
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(3),1)
+       else
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(1),1)
+       endif
+    enddo
     WSC_IKL_CC_IJKL_NNLO = num/sigma
   end subroutine get_WSC_IKL_CC_IJKL_NNLO
 
-  subroutine get_WSC_KIJ_CC_IJKL_NNLO(a,b,c,d,r)
-    !     NNLO soft-collinear double-collinear sector functions WSC_CC(a,b,c,d)
+  subroutine get_WSC_KIJ_CC_IJKL_NNLO(a,b,c,d)
     implicit none
-    integer :: i,a,b,c,d,r !,ii(4),sec(4)
+    integer :: i,a,b,c,d,ii(2),sec(4)
     double precision :: num,sigma
-!    include 'all_K2_sector_list.inc'
-    num = sig2(a,b)**alpha_mod*sig2(c,d)/w(a,r)
-    sigma=0d0
-!    ii = sort4([a,b,c,d])
-!    do i=1,len
-!       sec=sc_cccc_sector_list(ii(1),ii(2),ii(3),ii(4),i,:)
-!       if(all(sec.eq.0))cycle
-!       sigma = sigma + sig2(a,b)**alpha_mod*(sig2(c,d)/w(c,r)+sig2(d,c)/w(d,r))
-!    enddo
-    sigma = sig2(c,d)**alpha_mod*(sig2(a,b)/w(a,r)+sig2(b,a)/w(b,r))+sig2(c,d)*(sig2(a,b)**alpha_mod/w(a,r)+sig2(b,a)**alpha_mod/w(b,r))
+    include 'all_K2_sector_list.inc'
+    num = sigNNLO(a,b,c,d)/w_m(a,2)
+    sigma = 0d0
+    ii = sort2([a,b])
+    do i=1,len
+       sec=sc_cccc_sector_list(c,d,ii(1),ii(2),i,:)
+       if(all(sec.eq.0))cycle
+       if(all(sec(1:2)==[c,d]))then
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(3),2)
+       else
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(1),2)
+       endif
+    enddo
     WSC_KIJ_CC_IJKL_NNLO = num/sigma
   end subroutine get_WSC_KIJ_CC_IJKL_NNLO
 

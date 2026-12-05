@@ -63,7 +63,7 @@ c     initialise
       ierr=0
 c
 c     check sector topology
-      if(bsec.ne.csec.and.bsec.ne.dsec) then
+      if(bsec.ne.csec.and.bsec.ne.dsec.and.lsec.eq.0) then
         write (*,*) 'Wrong topology in M2_SS_gg_SC_ggq',asec,bsec,csec,dsec
         stop 1
       endif

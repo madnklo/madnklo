@@ -1,26 +1,25 @@
 
-      double precision function M2_SS_gg_CC_gqgq(i,j,k,l,r,xs,xp,xsb,xpb,xsbb,xpbb,wgt,xj,xjb,nit,extra,wgt_chan,ierr)
-c     S(i,k) C(i,j,k,l) kernel times WSCC: i, k is a g-g pair
-c     while j, l is a q (or qb)
+      double precision function M2_SS_gg_CC_gqgq(i,j,k,l,xs,p,wgt,xj,xjb,nit,extra,wgt_chan,ierr)
+c     S(i,k) C(i,j,k,l) kernel times WSSCC: i, k are gluons,
+c     j, l are quarks (or antiquarks); (i,j) and (k,l) are the two pairs.
       use sectors4_module
       implicit none
       include 'nexternal.inc'
+      include 'mapped_labels_common.inc'
       include 'coupl.inc'
       include 'math.inc'
       include 'nsqso_born.inc'
       include 'leg_PDGs.inc'
-      include 'mapped_labels_common.inc'
       include 'input.inc'
       include 'run.inc'
-      integer i,j,k,l,r,ierr,nit,parent_leg
+      integer i,j,k,l,ierr,nit
+      integer jh,kh,lh,jb,kb
       double precision pref,M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra
-      double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
-      double precision xsbb(nexternal-2,nexternal-2)
-      double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision xpbb(0:3,nexternal-2)
-      double precision ans(0:NSQSO_BORN)
-      double precision sij,skl,sik,sjk,sir,sjr,skr,sjl,slr,zj,zk
-      double precision BLO,Ei_jr,Ek_lr
+      double precision p(0:3,nexternal),xs(nexternal,nexternal)
+      double precision pb(0:3,nexternal-1)
+      double precision pbb(0:3,nexternal-2),xsbb(nexternal-2,nexternal-2)
+      double precision sij,sir,sjr,skl,skr,slr,xjcs1,xjcs2
+      double precision blo(0:nsqso_born),Ei_jr,Ek_lr,dot
       integer, parameter :: hel = - 1
       logical flavourmatch
       double precision alphas,alpha_qcd
@@ -56,68 +55,78 @@ c     check sector topology
         stop 1
       endif
 c
-c     check flavour match
-      flavourmatch = leg_PDGs(i).eq.leg_PDGs(k).and.leg_PDGs(j).eq.leg_PDGs(l).and.abs(leg_PDGs(j)).le.5.and.leg_pdgs(i).ne.21
+c     check flavour match: i, k soft gluons, j, l quarks
+      flavourmatch = leg_pdgs(i).eq.21.and.leg_pdgs(k).eq.21.and.abs(leg_pdgs(j)).le.5.and.abs(leg_pdgs(l)).le.5
       if(.not.(flavourmatch))then
         write(*,*) 'Flavour mismatch in M2_SS_gg_CC_gqgq',leg_PDGs(i),leg_PDGs(j),leg_PDGs(k),leg_PDGs(l)
         stop 1
       endif
 c
+c     fill mapped labels [ijr,klr]
+      call fill_real_mapped_labels(i,j,leg_pdgs,real_leg_pdgs)
+      jh = real_labels(j,i,j)
+      kh = real_labels(k,i,j)
+      lh = real_labels(l,i,j)
+      call fill_born_mapped_labels(kh,lh,real_leg_pdgs,born_leg_pdgs)
+      jb = born_labels(jh,kh,lh)
+      kb = born_labels(lh,kh,lh)
+c
+c     mutual-recoil mapping
+      call phase_space_K1_inv(i,j,k,l,p,pb,nexternal,leg_PDGs,xjCS1,real_labels(:,i,j))
+      call phase_space_CS_inv(kh,lh,jh,pb,pbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,kh,lh))
+      if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
+c     possible cuts
+      if(docut(pbb,nexternal-2,Born_leg_pdgs,0))goto 999
+      call invariants_from_p(pbb,nexternal-2,xsbb,ierr)
+      if(ierr.eq.1)goto 999
+c
 c     overall kernel prefix
 c     renormalisation scale for the (mapped) kinematics of the matrix element
-      call set_mur_from_momenta(xpbb,nexternal-2,Born_leg_pdgs)
+      call set_mur_from_momenta(pbb,nexternal-2,Born_leg_pdgs)
       alphas=alphas_current
       pref=(8d0*pi*alphas)**2
 c
-c     possible cuts
-      if(docut(xpbb,nexternal-2,Born_leg_pdgs,0))return
-c
-c     invariant quantities
+c     invariant quantities: recoiler kb for (ij), jb for (kl)
       sij  = xs(i,j)
-      sjk  = xs(j,k)
-      sik  = xs(i,k)
+      sir  = 2d0*dot(p(:,i),pbb(:,kb))
+      sjr  = 2d0*dot(p(:,j),pbb(:,kb))
       skl  = xs(k,l)
-      sir  = xs(i,r)
-      sjr  = xs(j,r)
-      skr  = xs(k,r)
-      sjl  = xs(j,l)
-      slr  = xs(l,r)
-      zj   = sjr/(sir+sjr+skr)
-      zk   = skr/(sir+sjr+skr)
+      skr  = 2d0*dot(p(:,k),pbb(:,jb))
+      slr  = 2d0*dot(p(:,l),pbb(:,jb))
 c
 c     safety check
-      if(sij.lt.0d0.or.sik.lt.0d0.or.sjk.lt.0d0.or.zj.lt.0d0.or.zk.lt.0d0)then
-        write(77,*)'Inaccuracy 1 in M2_SS_gg_CC_gqgq',sij,sik,sjk,zj,zk
+      if(sij.le.0d0.or.sir.le.0d0.or.sjr.le.0d0.or.skl.le.0d0.or.skr.le.0d0.or.slr.le.0d0)then
+        write(77,*)'Inaccuracy 1 in M2_SS_gg_CC_gqgq',sij,sir,sjr,skl,skr,slr
         goto 999
       endif
-
-c     TODO: double-soft double-collinear sector function, eq. (C.69) of 2212.11190
-      call get_hatsignnlo(r,xs,nexternal)
-      call get_wss_cc_nnlo(asec,bsec,csec,dsec)
 c
-c     fill mapped labels [ijr,klr]
-      call fill_real_mapped_labels(i,j,leg_pdgs,real_leg_pdgs)
-      call fill_born_mapped_labels(real_labels(k,i,j),real_labels(l,i,j),real_leg_pdgs,born_leg_pdgs)
-c
-c     call Born matrix element
-      call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
-      BLO = ANS(0)
-c
-c     double-soft double-collinear kernel, eq. (C.23)
+c     TODO: assume 2 jets
+c     double-soft double-collinear kernel, eq. (C.23) of 2212.11190
+      call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(pbb,hel,alphas,blo)
       Ei_jr = sjr/sij/sir
       Ek_lr = slr/skl/skr
-      M2tmp = 4d0*CF**2*Ei_jr*Ek_lr*BLO
-      M2tmp = M2tmp*pref*wss_cc_nnlo*extra*%(proc_prefix_rr)s_fl_factor*xj
-      M2tmp = M2tmp*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
-      M2_SS_gg_CC_gqgq = M2tmp
+      M2tmp = 4d0*CF**2*Ei_jr*Ek_lr*blo(0)
 c
-      if(test_sector_function) M2_SS_gg_CC_gqgq = wss_cc_nnlo
+c     include double-soft double-collinear sector function
+      call get_w_mutual(p,nexternal,pbb(:,jb),pbb(:,kb))
+      call get_signnlo(xs,nexternal)
+      call get_wss_cc_ijkl_nnlo(i,j,k,l)
+      M2tmp = M2tmp*wss_cc_ijkl_nnlo
+c
+c     include correct multiplicity and flavour factors
+      M2tmp = M2tmp*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      M2tmp = M2tmp*%(proc_prefix_rr)s_fl_factor
+      M2_SS_gg_CC_gqgq = M2tmp*pref*xj*extra
+c
+      if(test_sector_function) M2_SS_gg_CC_gqgq = wss_cc_ijkl_nnlo
+c
+      call ct_log('KSS_CC                 ',M2_SS_gg_CC_gqgq)
 c
 c     plot
-      wgtpl=+M2_SS_gg_CC_gqgq*wgt/nit*wgt_chan
+      wgtpl=-M2_SS_gg_CC_gqgq*wgt/nit*wgt_chan
       wgts=wgtpl
-c      if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-      if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+c      if(doplot)call histo_fill(pbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
+      if(doplot)call analysis_fill(pbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
 c
 c     sanity check
       if(abs(M2_SS_gg_CC_gqgq).ge.huge(1d0).or.isnan(M2_SS_gg_CC_gqgq))then

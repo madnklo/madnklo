@@ -2811,6 +2811,11 @@ c       %s
             integer cccc_sector_list(1:1,1:1,1:1,1:1,1:1,4)
             """
 
+        if 'SS_CCCC' not in K2_sector_lists:
+            file += """ \
+            integer ss_cccc_sector_list(1:1,1:1,1:1,1:1,1:1,4)
+            """
+
 
         file += """ \
         """
@@ -3236,9 +3241,9 @@ c       limit Cijk
             if K2_ct[i][0] != 0: # Sik
                 limit_str += """
 c
-c     limit Sik
+c     limit Sik (from cijkl.pdf table)
       e = [1d0,1d0,0d0,1d0,1d0]
-      l = [0d0,0d0,0d0,1d0,0d0]
+      l = [0d0,0d0,0d0,0d0,0d0]
       call do_limit_RR_%d_%d_%d_%d(iunit,'Sik     ',x0,e,l)
 """%(isec,jsec,c3p,d3p)
             if K2_ct[i][1] != 0: # SCikl
@@ -3264,6 +3269,14 @@ c       limit Cijkl
         e=[0d0,1d0,0d0,0d0,1d0]
         l=[0d0,0d0,0d0,0d0,0d0]
       call do_limit_RR_%d_%d_%d_%d(iunit,'Cijkl    ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            if K2_ct[i][6] != 0: # SikCijkl
+                limit_str += """
+c
+c     limit SikCijkl (from cijkl.pdf table)
+      e=[1d0,2d0,0d0,1d0,2d0]
+      l=[0d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'SikCijkl',x0,e,l)
 """%(isec,jsec,c3p,d3p)
 
             limit_str += """

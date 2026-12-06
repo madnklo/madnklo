@@ -63,7 +63,7 @@ c     initialise
       ierr=0
 c
 c     check sector topology
-      if(bsec.ne.csec.and.bsec.ne.dsec) then
+      if(bsec.ne.csec.and.bsec.ne.dsec.and.lsec.eq.0) then
         write (*,*) 'Wrong topology in M2_SC_ggq',asec,bsec,csec,dsec
         stop 1
       endif
@@ -109,10 +109,10 @@ c     soft-collinear sector function, (C.55) or (C.56) of 2212.11190
       call get_w(xs,nexternal)
       call get_sig2(xs,1d0,nexternal)
       if(i.eq.asec)then
-        call get_wsc_ikl_nnlo(asec,bsec,csec,dsec,iref)
+        call get_wsc_ikl_nnlo(asec,bsec,csec,dsec,r)
         wsc_nnlo = wsc_ikl_nnlo
       elseif(i.eq.csec)then
-        call get_wsc_kij_nnlo(asec,bsec,csec,dsec,iref)
+        call get_wsc_kij_nnlo(asec,bsec,csec,dsec,r)
         wsc_nnlo = wsc_kij_nnlo
       endif
 c

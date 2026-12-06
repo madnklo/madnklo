@@ -5,7 +5,7 @@ module sectors4_module
   double precision, public, parameter :: alpha_mod_bar=1d0
   double precision, public :: W_NNLO, WSS_NNLO, WCC_NNLO, WSS_CC_NNLO, WSC_IKL_NNLO, WSC_KIJ_NNLO, WSS_SC_IKL_NNLO, WSS_SC_KIJ_NNLO
   double precision, public :: WSC_CC_IJK_NNLO, WSC_CC_KIJ_NNLO, WSS_SC_CC_IJK_NNLO, WSS_SC_CC_KIJ_NNLO, WCC_IJKL_NNLO
-  double precision, public :: WSC_IKL_CC_IJKL_NNLO, WSC_KIJ_CC_IJKL_NNLO
+  double precision, public :: WSC_IKL_CC_IJKL_NNLO, WSC_KIJ_CC_IJKL_NNLO, WSS_CC_IJKL_NNLO
   double precision, public :: Wbar_NLO, WS_NLO, WSbar_NLO, WC_NLO, WCbar_NLO, WS12_NLO
   double precision, allocatable, dimension(:,:), public :: p_mod,xs_mod
   double precision, allocatable, dimension(:,:), public :: w,w_m,sig2,hatsig2
@@ -14,6 +14,7 @@ module sectors4_module
   public :: get_WSC_IKL_NNLO, get_WSC_KIJ_NNLO, get_WSS_SC_IKL_NNLO, get_WSS_SC_KIJ_NNLO, get_WSC_CC_IJK_NNLO, get_WSC_CC_KIJ_NNLO
   public :: get_WSS_SC_CC_IJK_NNLO, get_WSS_SC_CC_KIJ_NNLO, get_WCC_IJKL_NNLO, get_WSC_IKL_CC_IJKL_NNLO, get_WSC_KIJ_CC_IJKL_NNLO
   public :: get_w, get_w_mutual, get_sig2, get_Wbar_NLO, get_WS_NLO, get_WSbar_NLO, get_WC_NLO, get_WCbar_NLO, get_WS12_NLO
+  public :: get_WSS_CC_IJKL_NNLO
   private
 
 contains
@@ -214,6 +215,32 @@ contains
     wcc_ijkl_nnlo=num/sigma
   end subroutine get_WCC_IJKL_NNLO
 
+  subroutine get_WSS_CC_IJKL_NNLO(a,b,c,d)
+          ! NNLO double-soft double-collinear sector functions in 4p sectors:
+    implicit none
+    integer :: i,a,b,c,d,ab(2),cd(2),key(4),sec(4)
+    double precision :: num, sigma
+    include 'all_K2_sector_list.inc'
+    num = sigNNLO(a,b,c,d)/w_m(a,2)/w_m(c,1)
+    sigma = 0d0
+    ab = sort2([a,b])
+    cd = sort2([c,d])
+    if(ab(1).lt.cd(1))then
+       key = [ab(1),ab(2),cd(1),cd(2)]
+    else
+       key = [cd(1),cd(2),ab(1),ab(2)]
+    endif
+    do i=1,len
+       sec=ss_cccc_sector_list(key(1),key(2),key(3),key(4),i,:)
+       if(all(sec.eq.0))cycle
+       if(all(sort2(sec(1:2))==ab))then
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(1),2)/w_m(sec(3),1)
+       elseif(all(sort2(sec(1:2))==cd))then
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(3),2)/w_m(sec(1),1)
+       endif
+    enddo
+    wss_cc_ijkl_nnlo=num/sigma
+  end subroutine get_WSS_CC_IJKL_NNLO
 
   subroutine get_WSS_CC_NNLO(a,b,c,d)
           ! NNLO double-soft double-collinear sector functions WSSCC
@@ -469,7 +496,7 @@ contains
     sigma=0d0
     if(b.eq.c) then
         ic=b
-    elseif(b.eq.d)then
+    else
         ic=c
     endif
     do i=1,len
@@ -483,18 +510,23 @@ contains
   subroutine get_WSS_SC_KIJ_NNLO(a,b,c,d)
     !     NNLO double-soft soft-collinear sector functions WSS_SC(a,b,c,d)
     implicit none
-    integer :: i,a,b,c,d,ic,sec(4)
+    integer :: i,a,b,c,d,ic,id,sec(4)
     double precision :: num,sigma
     include 'all_K2_sector_list.inc'
     num = sig2(a,b)**alpha_mod*sig2(c,d)
     sigma=0d0
     if(b.eq.c) then
         ic=b
+        id=d
     elseif(b.eq.d)then
         ic=c
+        id=d
+    else
+        ic=c
+        id=b
     endif
     do i=1,len
-       sec=ss_sc_sector_list(ic,a,d,i,:)
+       sec=ss_sc_sector_list(ic,a,id,i,:)
        if(all(sec.eq.0))cycle
        sigma = sigma + sig2(sec(1),sec(2))**alpha_mod*sig2(sec(3),sec(4))
     enddo
@@ -525,39 +557,44 @@ contains
     WSC_CC_IJK_NNLO = num/sigma
   end subroutine get_WSC_CC_IJK_NNLO
 
-  subroutine get_WSC_IKL_CC_IJKL_NNLO(a,b,c,d,r)
-    !     NNLO soft-collinear double-collinear sector functions WSC_CC(a,b,c,d)
+  subroutine get_WSC_IKL_CC_IJKL_NNLO(a,b,c,d)
+    ! NNLO soft-collinear double-collinear sector function in 4p sectors,
     implicit none
-    integer :: i,a,b,c,d,r !,ii(4),sec(4)
+    integer :: i,a,b,c,d,ii(2),sec(4)
     double precision :: num,sigma
-!    include 'all_K2_sector_list.inc'
-    num = sig2(a,b)**alpha_mod*sig2(c,d)/w(c,r)
-    sigma=0d0
-!    ii = sort4([a,b,c,d])
-!    do i=1,len
-!       sec=sc_cccc_sector_list(ii(1),ii(2),ii(3),ii(4),i,:)
-!       if(all(sec.eq.0))cycle
-!       sigma = sigma + sig2(a,b)**alpha_mod*(sig2(c,d)/w(c,r)+sig2(d,c)/w(d,r))
-!    enddo
-    sigma = sig2(a,b)**alpha_mod*(sig2(c,d)/w(c,r)+sig2(d,c)/w(d,r))+sig2(a,b)*(sig2(c,d)**alpha_mod/w(c,r)+sig2(d,c)**alpha_mod/w(d,r))
+    include 'all_K2_sector_list.inc'
+    num = sigNNLO(a,b,c,d)/w_m(c,1)
+    sigma = 0d0
+    ii = sort2([c,d])
+    do i=1,len
+       sec=sc_cccc_sector_list(a,b,ii(1),ii(2),i,:)
+       if(all(sec.eq.0))cycle
+       if(all(sec(1:2)==[a,b]))then
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(3),1)
+       else
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(1),1)
+       endif
+    enddo
     WSC_IKL_CC_IJKL_NNLO = num/sigma
   end subroutine get_WSC_IKL_CC_IJKL_NNLO
 
-  subroutine get_WSC_KIJ_CC_IJKL_NNLO(a,b,c,d,r)
-    !     NNLO soft-collinear double-collinear sector functions WSC_CC(a,b,c,d)
+  subroutine get_WSC_KIJ_CC_IJKL_NNLO(a,b,c,d)
     implicit none
-    integer :: i,a,b,c,d,r !,ii(4),sec(4)
+    integer :: i,a,b,c,d,ii(2),sec(4)
     double precision :: num,sigma
-!    include 'all_K2_sector_list.inc'
-    num = sig2(a,b)**alpha_mod*sig2(c,d)/w(a,r)
-    sigma=0d0
-!    ii = sort4([a,b,c,d])
-!    do i=1,len
-!       sec=sc_cccc_sector_list(ii(1),ii(2),ii(3),ii(4),i,:)
-!       if(all(sec.eq.0))cycle
-!       sigma = sigma + sig2(a,b)**alpha_mod*(sig2(c,d)/w(c,r)+sig2(d,c)/w(d,r))
-!    enddo
-    sigma = sig2(c,d)**alpha_mod*(sig2(a,b)/w(a,r)+sig2(b,a)/w(b,r))+sig2(c,d)*(sig2(a,b)**alpha_mod/w(a,r)+sig2(b,a)**alpha_mod/w(b,r))
+    include 'all_K2_sector_list.inc'
+    num = sigNNLO(a,b,c,d)/w_m(a,2)
+    sigma = 0d0
+    ii = sort2([a,b])
+    do i=1,len
+       sec=sc_cccc_sector_list(c,d,ii(1),ii(2),i,:)
+       if(all(sec.eq.0))cycle
+       if(all(sec(1:2)==[c,d]))then
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(3),2)
+       else
+          sigma = sigma + sigNNLO(sec(1),sec(2),sec(3),sec(4))/w_m(sec(1),2)
+       endif
+    enddo
     WSC_KIJ_CC_IJKL_NNLO = num/sigma
   end subroutine get_WSC_KIJ_CC_IJKL_NNLO
 

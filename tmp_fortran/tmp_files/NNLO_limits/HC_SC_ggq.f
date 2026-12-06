@@ -66,8 +66,8 @@ c     initialise
       M2tmp=0d0
       ierr=0
 c
-c     check sector topology (only appears in ijkj when k is a gluon)
-      if(bsec.ne.dsec) then
+c     check sector topology
+      if(bsec.ne.dsec.and.lsec.eq.0) then
         write (*,*) 'Wrong topology in M2_HC_SC_ggq',asec,bsec,csec,dsec
         stop 1
       endif
@@ -112,7 +112,11 @@ c     fill mapped labels [ijr,kmj]
       enddo
 c
 c     mapping: [ijr,kmj]
-      call phase_space_CS_inv(i,j,r,xp,xpb,nexternal,leg_PDGs,xjCS1,real_labels(:,i,j))
+      if(nexternal.le.6.and.lsec.ne.0) then
+         call phase_space_K1_inv(i,j,k,lsec,xp,xpb,nexternal,leg_PDGs,xjCS1,real_labels(:,i,j))
+      else
+         call phase_space_CS_inv(i,j,r,xp,xpb,nexternal,leg_PDGs,xjCS1,real_labels(:,i,j))
+      endif
       call invariants_from_p(xpb,nexternal-1,xsb,ierr)
       if(ierr.eq.1)goto 999
 c
@@ -146,19 +150,18 @@ c     invariant quantities
          sbjk = xsb(jb,kb)
          Ebk_jm = sbjm/sbjk/sbkm
 c
-c     collinear soft-collinear kernel, eq. (C.33)
-c     TODO: some contributions are 0 for ee->jj
-         M2tmp = 2d0*Pijr/sij*Ebk_jm*ccBLO_ijr_kmj
-         M2tmp = M2tmp*pref*extra*%(proc_prefix_rr)s_fl_factor*xj
-         M2tmp = M2tmp*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
-         M2_C_SC_ggq = M2_C_SC_ggq + M2tmp
-c
 c     collinear soft-collinear sector, eq. (C.78)
          call get_sig2(xsb,alpha_mod_bar,nexternal-1)
          map1=real_labels(csec,i,j)
          map2=real_labels(dsec,i,j)
          call get_wsbar_nlo(map1,map2)
-         M2_C_SC_ggq=M2_C_SC_ggq*wc_nlo*wsbar_nlo
+c
+c     collinear soft-collinear kernel, eq. (C.33), times its sector function
+c     TODO: some contributions are 0 for ee->jj
+         M2tmp = 2d0*Pijr/sij*Ebk_jm*ccBLO_ijr_kmj
+         M2tmp = M2tmp*pref*extra*%(proc_prefix_rr)s_fl_factor*xj
+         M2tmp = M2tmp*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+         M2_C_SC_ggq = M2_C_SC_ggq + M2tmp*wc_nlo*wsbar_nlo
 c
 c     soft-collinear soft-collinear kernel, eq. (C.34)
 c     TODO: some contributions are 0 for ee->jj

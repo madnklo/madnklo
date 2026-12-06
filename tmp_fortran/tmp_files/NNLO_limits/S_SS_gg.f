@@ -65,7 +65,7 @@ c     initialise
       damp=1d0
 c
 c     check sector topology
-      if(bsec.ne.csec.and.bsec.ne.dsec) then
+      if(bsec.ne.csec.and.bsec.ne.dsec.and.lsec.eq.0) then
         write (*,*) 'Wrong topology in M2_S_SS_gg',asec,bsec,csec,dsec
         stop 1
       endif

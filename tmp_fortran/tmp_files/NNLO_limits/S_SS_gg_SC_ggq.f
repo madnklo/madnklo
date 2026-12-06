@@ -13,7 +13,7 @@ c     S(i) S(i,k) SC(i,k,l) kernel times WS_SS_SC
       include 'nsqso_born.inc'
       include 'input.inc'
       include 'run.inc'
-      integer i,j,k,r,a,b,m,ierr,nit,itmp,jtmp,ktmp
+      integer i,j,k,r,rr,a,b,m,ierr,nit,itmp,jtmp,ktmp
       integer ib,ab,bb,rb,mb,bbb,mbb
       double precision M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1),xsbb(nexternal-2,nexternal-2)
@@ -59,10 +59,14 @@ c     initialise
       damp=1d0
 c
 c     check sector topology
-      if(bsec.ne.csec.and.bsec.ne.dsec) then
+      if(bsec.ne.csec.and.bsec.ne.dsec.and.lsec.eq.0) then
         write (*,*) 'Wrong topology in M2_S_SS_gg_SC_ggq',asec,bsec,csec,dsec
         stop 1
       endif
+c
+c     TODO: check -y
+      rr = r
+      if(lsec.ne.0) rr = jsec
 c
 c     check flavour match
       flavourmatch_ijjk = leg_PDGs(itmp).eq.leg_PDGs(jtmp).and.abs(leg_PDGs(ktmp)).le.5.and.leg_PDGs(itmp).ne.leg_PDGs(ktmp)
@@ -114,7 +118,7 @@ c     eikonal sum
         mb = real_labels(m,i,a)
         ab = real_labels(a,i,a)
         bb = real_labels(b,i,a)
-        rb = real_labels(r,i,a)
+        rb = real_labels(rr,i,a)
 c
         bbb = born_labels(bb,bb,ab)
         mbb = born_labels(mb,bb,ab)
@@ -176,7 +180,7 @@ c     eikonal sum
         mb = real_labels(m,i,b)
         ab = real_labels(a,i,b)
         bb = real_labels(b,i,b)
-        rb = real_labels(r,i,b)
+        rb = real_labels(rr,i,b)
 c
         bbb = born_labels(bb,ab,bb)
         mbb = born_labels(mb,ab,bb)

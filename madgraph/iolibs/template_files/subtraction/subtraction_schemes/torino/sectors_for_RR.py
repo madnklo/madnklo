@@ -1927,7 +1927,7 @@ c       %s
         K2_4p_indices = ['isec,ksec', 'isec,ksec,lsec,jsec', 'ksec,isec,jsec,lsec', 'isec,ksec,lsec,jsec', 'ksec,isec,jsec,lsec', \
                          'isec,jsec,ksec,lsec', 'isec,jsec,ksec,lsec', 'isec,jsec,ksec,lsec', 'ksec,lsec,isec,jsec']
         K12_4p_indices = ['isec,ksec', 'isec,ksec,lsec', 'isec,ksec,lsec', \
-                          'ksec,isec,jsec', 'isec,jsec,ksec,lsec', 'ksec,lsec,isec,jsec']
+                          'ksec,isec,jsec', 'isec,jsec,ksec,lsec', 'isec,jsec,ksec,lsec']
 
         for i in range(0,len(all_4p_sector_list)):
             list_str_defK1 = []
@@ -2198,13 +2198,13 @@ c       KHC_CC = C_ij (1-S_i) CC_ijkl (1 - SC_kij)"""
                                        % ('HC_SC', 'HC_SC', all_4p_K12_ct[i][j], K12_4p_indices[j]))
                     list_str_M2_K12.append('if(ierr.eq.1)goto 999\n')
                     os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K12_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
-                elif j == 4:  # + HC_ij CC_ijkl
-                    list_str_M2_K12.append('K%s=K%s+M2_%s(%s,iref,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
+                elif j == 4:  # + HC_ij CC_ijkl TODO check - y
+                    list_str_M2_K12.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                        % ('HC_CC', 'HC_CC', all_4p_K12_ct[i][j], K12_4p_indices[j]))
                     list_str_M2_K12.append('if(ierr.eq.1)goto 999\n')
                     os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K12_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
-                elif j == 5:  # - HC_ij SC_kij CC_ijkl
-                    list_str_M2_K12.append('K%s=K%s-M2_%s(%s,iref,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
+                elif j == 5:  # - HC_ij SC_kij CC_ijkl TODO: check - y
+                    list_str_M2_K12.append('K%s=K%s-M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                        % ('HC_CC', 'HC_CC', all_4p_K12_ct[i][j], K12_4p_indices[j]))
                     list_str_M2_K12.append('if(ierr.eq.1)goto 999\n')
                     os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K12_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')

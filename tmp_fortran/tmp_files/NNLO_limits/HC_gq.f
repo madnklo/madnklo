@@ -12,14 +12,15 @@ c     collinear limit C_(ia,ib) * Wcollinear  - S_(ia)C_(ia,ib) * Wsoftcollinear
       include 'leg_PDGs.inc'
       include 'input.inc'
       include 'run.inc'
-      integer ia,ib,ir,ierr,nit,parent_leg
+      integer ia,ib,ir,ierr,nit,kh,lh,jh,kb
       double precision pref,M2_SC_gq,M2_C_gq,wgt,wgts(1),wgtpl,wgt_chan,xj,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
-      double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),kt(0:3)
-      double precision sab,sar,sbr,x,damp
+      double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
+      double precision xpbb(0:3,nexternal-2)
+      double precision sab,sar,sbr,x,damp,dot
       double precision rnlo,ans(0:nsqso_born)
       integer, parameter :: hel = - 1
-      double precision alphas,alpha_qcd
+      double precision alphas,alpha_qcd,xjCS1,xjCS2
 c     set logical doplot
       logical doplot
       common/cdoplot/doplot
@@ -60,52 +61,103 @@ c     checks
          stop
       endif
 c
-c     possible cuts
-      if(docut(xpb,nexternal-1,real_leg_pdgs,1))return
-c
-c     overall kernel prefix
-c     renormalisation scale for the (mapped) kinematics of the matrix element
-      call set_mur_from_momenta(xpb,nexternal-1,real_leg_pdgs)
-      alphas=alphas_current
-      pref=8d0*pi*alphas
-c
 c     fill mapped labels (ijr)
       call fill_real_mapped_labels(ia,ib,leg_pdgs,real_leg_pdgs)
 c
 c     invariant quantities
       sab=xs(ia,ib)
-      sar=xs(ia,ir)
-      sbr=xs(ib,ir)
-      x=sbr/(sar+sbr)
 c
-c     safety check
-      if(sab.le.0d0.or.sar+sbr.le.0d0.or.x.le.0d0.or.x.ge.1d0)then
-         write(77,*)'Inaccuracy 1 in M2_HC_gq',sab,sar+sbr,x
-         goto 999
+c     special case: 2 jets, 4p sector --> [ij(bk),kl(bj)]
+      if(nexternal.le.6.and.lsec.ne.0) then
+         kh = real_labels(ksec,ia,ib)
+         lh = real_labels(lsec,ia,ib)
+         jh = real_labels(ib,ia,ib)
+         call fill_born_mapped_labels(kh,lh,real_leg_pdgs,born_leg_pdgs)
+         kb = born_labels(kh,kh,lh)
+         call phase_space_K1_inv(ia,ib,ksec,lsec,xp,xpb,nexternal,leg_pdgs,xjCS1,real_labels(:,ia,ib))
+         call invariants_from_p(xpb,nexternal-1,xsb,ierr)
+         if(ierr.eq.1)goto 999
+         call phase_space_CS_inv(kh,lh,jh,xpb,xpbb,nexternal-1,real_leg_pdgs,xjCS2,born_labels(:,kh,lh))
+         if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
+c        possible cuts
+         if(docut(xpbb,nexternal-2,born_leg_pdgs,0))goto 999
+c
+         sar=2d0*dot(xp(:,ia),xpbb(:,kb))
+         sbr=2d0*dot(xp(:,ib),xpbb(:,kb))
+         x=sbr/(sar+sbr)
+c
+c        safety check
+         if(sab.le.0d0.or.sar+sbr.le.0d0.or.x.le.0d0.or.x.ge.1d0)then
+            write(77,*)'Inaccuracy 1 in M2_HC_gq',sab,sar+sbr,x
+            goto 999
+         endif
+c
+c        overall kernel prefix
+         call set_mur_from_momenta(xpb,nexternal-1,real_leg_pdgs)
+         alphas=alphas_current
+         pref=8d0*pi*alphas
+c
+c        call Real
+         call %(proc_prefix_HC_gq)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ANS)
+         rnlo = ans(0)
+c
+         M2_C_gq=pref*CF*((1d0-x)+2d0*x/(1d0-x))*rnlo
+         if(ia.eq.isec) M2_SC_gq=pref*CF*2d0*x/(1d0-x)*rnlo
+c
+c        compute soft-collinear limit of sector function
+         call get_sig2(xsb,alpha_mod_bar,nexternal-1)
+         map1=real_labels(csec,ia,ib)
+         map2=real_labels(dsec,ia,ib)
+         call get_wbar_nlo(map1,map2)
+         M2_SC_gq=M2_SC_gq*wbar_nlo
+c
+c        collinear limit of sector function for 2j case
+c        (wc_nlo = 1 for 4p sectors in all flavours except gg due to filtering)
+         wc_nlo=1d0
+         M2_C_gq=M2_C_gq*wc_nlo*wbar_nlo
+      else
+c        possible cuts
+         if(docut(xpb,nexternal-1,real_leg_pdgs,1))return
+c
+         sar=xs(ia,ir)
+         sbr=xs(ib,ir)
+         x=sbr/(sar+sbr)
+c
+c        safety check
+         if(sab.le.0d0.or.sar+sbr.le.0d0.or.x.le.0d0.or.x.ge.1d0)then
+            write(77,*)'Inaccuracy 1 in M2_HC_gq',sab,sar+sbr,x
+            goto 999
+         endif
+c
+c        overall kernel prefix
+c        renormalisation scale for the (mapped) kinematics of the matrix element
+         call set_mur_from_momenta(xpb,nexternal-1,real_leg_pdgs)
+         alphas=alphas_current
+         pref=8d0*pi*alphas
+c
+c        call Real
+         call %(proc_prefix_HC_gq)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ANS)
+         rnlo = ans(0)
+c
+         M2_C_gq=pref*CF*((1d0-x)+2d0*x/(1d0-x))*rnlo
+         if(ia.eq.isec) M2_SC_gq=pref*CF*2d0*x/(1d0-x)*rnlo
+c
+c        compute soft-collinear limit of sector function, eq. (C.53)
+         call get_sig2(xsb,alpha_mod_bar,nexternal-1)
+         map1=real_labels(csec,ia,ib)
+         map2=real_labels(dsec,ia,ib)
+         call get_wbar_nlo(map1,map2)
+         M2_SC_gq=M2_SC_gq*wbar_nlo
+c
+c        compute collinear limit of sector function, eq. (C.52)
+         call get_sig2(xs,alpha_mod,nexternal)
+         call get_wc_nlo(ia,ib,ksec,ir)
+         M2_C_gq=M2_C_gq*wc_nlo*wbar_nlo
       endif
 c
-c     call Real
-      call %(proc_prefix_HC_gq)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ANS)
-      rnlo = ans(0)
-c
-      M2_C_gq=CF*((1d0-x)+2d0*x/(1d0-x))*rnlo
-      if(ia.eq.isec) M2_SC_gq=CF*2d0*x/(1d0-x)*rnlo
-c
-c     compute soft-collinear limit of sector function, eq. (C.53)
-      call get_sig2(xsb,alpha_mod_bar,nexternal-1)
-      map1=real_labels(csec,ia,ib)
-      map2=real_labels(dsec,ia,ib)
-      call get_wbar_nlo(map1,map2)
-      M2_SC_gq=M2_SC_gq*wbar_nlo
-c
-c     compute collinear limit of sector function, eq. (C.52)
-      call get_sig2(xs,alpha_mod,nexternal)
-      call get_wc_nlo(ia,ib,ksec,ir)
-      M2_C_gq=M2_C_gq*wc_nlo*wbar_nlo
-c
 c     include prefactors
-      M2_C_gq = M2_C_gq*dble(%(proc_prefix_HC_gq)s_den)/dble(%(proc_prefix_rr)s_den)*%(proc_prefix_rr)s_fl_factor*pref/sab*xj*extra
-      M2_SC_gq = M2_SC_gq*dble(%(proc_prefix_HC_gq)s_den)/dble(%(proc_prefix_rr)s_den)*%(proc_prefix_rr)s_fl_factor*pref/sab*xj*extra
+      M2_C_gq = M2_C_gq*dble(%(proc_prefix_HC_gq)s_den)/dble(%(proc_prefix_rr)s_den)*%(proc_prefix_rr)s_fl_factor/sab*xj*extra
+      M2_SC_gq = M2_SC_gq*dble(%(proc_prefix_HC_gq)s_den)/dble(%(proc_prefix_rr)s_den)*%(proc_prefix_rr)s_fl_factor/sab*xj*extra
       M2_HC_gq = M2_C_gq-M2_SC_gq
 c
       if(test_sector_function) then

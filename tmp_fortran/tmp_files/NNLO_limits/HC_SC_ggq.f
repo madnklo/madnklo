@@ -84,9 +84,14 @@ c     overall kernel prefix
 c     renormalisation scale and prefactor: set right before each matrix
 c     element below, on the remapped kinematics passed to it
 c
-c     compute wc_nlo
-      call get_sig2(xs,alpha_mod,nexternal)
-      call get_wc_nlo(i,j,k,r)
+c     include sector function
+c     (wc_nlo = 1 for 4p sectors, as in M2_HC_gq)
+      if(lsec.ne.0) then
+         wc_nlo = 1d0
+      else
+         call get_sig2(xs,alpha_mod,nexternal)
+         call get_wc_nlo(i,j,k,r)
+      endif
 c
 c     invariant quantities
       sij = xs(i,j)

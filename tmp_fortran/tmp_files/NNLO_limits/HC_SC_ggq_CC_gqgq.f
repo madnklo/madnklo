@@ -117,8 +117,10 @@ c     collinear and soft-collinear soft-collinear double-collinear kernels
       M2_C_SC_ggq_CC_gqgq  = 2d0*CF*Ek_lr*Pijr/sij*blo(0)
       M2_SC_SC_ggq_CC_gqgq = 4d0*CF**2*Ei_jr*Ek_lr*blo(0)
 c
-c     include sector function todo
-      M2_C_SC_ggq_CC_gqgq = M2_C_SC_ggq_CC_gqgq
+c     include sector functions
+c     (wc_nlo = 1 for 4p sectors, as in M2_HC_gq, due to filtering)
+      wc_nlo = 1d0
+      M2_C_SC_ggq_CC_gqgq = M2_C_SC_ggq_CC_gqgq*wc_nlo
 c
 c     include correct multiplicity and flavour factors
       M2_C_SC_ggq_CC_gqgq = M2_C_SC_ggq_CC_gqgq*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
@@ -129,11 +131,11 @@ c     include correct multiplicity and flavour factors
       M2_SC_SC_ggq_CC_gqgq = M2_SC_SC_ggq_CC_gqgq*pref*xj*extra
       M2_HC_SC_ggq_CC_gqgq = M2_C_SC_ggq_CC_gqgq - M2_SC_SC_ggq_CC_gqgq
 c
-C       if(test_sector_function)then
-C         M2_HC_SC_ggq_CC_gqgq =  - 1d0
-C         M2_C_SC_ggq_CC_gqgq =
-C         M2_SC_SC_ggq_CC_gqgq = 1d0
-C       endif
+      if(test_sector_function)then
+        M2_HC_SC_ggq_CC_gqgq = wc_nlo - 1d0
+        M2_C_SC_ggq_CC_gqgq = wc_nlo
+        M2_SC_SC_ggq_CC_gqgq = 1d0
+      endif
 c
       call ct_log('KC_SC_CC               ',M2_C_SC_ggq_CC_gqgq)
       call ct_log('KS_C_SC_CC             ',M2_SC_SC_ggq_CC_gqgq)

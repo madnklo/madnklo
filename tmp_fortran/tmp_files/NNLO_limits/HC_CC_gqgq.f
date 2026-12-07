@@ -15,7 +15,7 @@ c     C(i,j) C(i,j,k,l) kernel times WC_CC - S(i) C(i,j) C(i,j,k,l) kernel times
       integer jh,kh,lh,jb,kb,kq
       double precision pref,M2_C_CC_gqgq,M2_SC_CC_gqgq,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra
       double precision p(0:3,nexternal),xs(nexternal,nexternal)
-      double precision pb(0:3,nexternal-1)
+      double precision pb(0:3,nexternal-1),xsb(nexternal-1,nexternal-1)
       double precision pbb(0:3,nexternal-2),xsbb(nexternal-2,nexternal-2)
       double precision sij,sir,sjr,zi,zj,skl,skr,slr,zk,zl,xkl,xjcs1,xjcs2
       double precision blo(0:nsqso_born),Pijr,Pklr,Ei_jr,dot
@@ -129,9 +129,15 @@ c     collinear double-collinear and soft-collinear double-collinear kernels
       M2_C_CC_gqgq  = Pijr/sij*Pklr/skl*blo(0)
       M2_SC_CC_gqgq = 2d0*CF*Ei_jr*Pklr/skl*blo(0)
 c
-c     include sector functions todo
-      M2_C_CC_gqgq  = M2_C_CC_gqgq
-      M2_SC_CC_gqgq = M2_SC_CC_gqgq
+c     include sector function
+c     (wc_nlo = 1 for 4p sectors, as in M2_HC_gq, due to filtering)
+      call invariants_from_p(pb,nexternal-1,xsb,ierr)
+      if(ierr.eq.1)goto 999
+      call get_sig2(xsb,alpha_mod_bar,nexternal-1)
+      call get_wcbar_nlo(kh,lh,jh)
+      wc_nlo = 1d0
+      M2_C_CC_gqgq  = M2_C_CC_gqgq*wc_nlo*wcbar_nlo
+      M2_SC_CC_gqgq = M2_SC_CC_gqgq*wcbar_nlo
 c
 c     include correct multiplicity and flavour factors
       M2_C_CC_gqgq = M2_C_CC_gqgq*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
@@ -142,11 +148,11 @@ c     include correct multiplicity and flavour factors
       M2_SC_CC_gqgq = M2_SC_CC_gqgq*pref*xj*extra
       M2_HC_CC_gqgq = M2_C_CC_gqgq - M2_SC_CC_gqgq
 c
-C       if(test_sector_function)then
-C         M2_HC_CC_gqgq =
-C         M2_C_CC_gqgq =
-C         M2_SC_CC_gqgq =
-C       endif
+      if(test_sector_function)then
+        M2_HC_CC_gqgq = wc_nlo*wcbar_nlo - wcbar_nlo
+        M2_C_CC_gqgq = wc_nlo*wcbar_nlo
+        M2_SC_CC_gqgq = wcbar_nlo
+      endif
 c
       call ct_log('KC_CC                  ',M2_C_CC_gqgq)
       call ct_log('KS_C_CC                ',M2_SC_CC_gqgq)

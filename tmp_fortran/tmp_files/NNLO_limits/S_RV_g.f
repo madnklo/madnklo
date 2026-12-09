@@ -340,6 +340,7 @@ c     safety check
                write(77,*)'Inaccuracy 1 in M2_S_RV_g',sil,sim
                goto 999
             endif
+            delta_s=0d0
             eik0 =  slm/sil/sim
 c
             lb=mapped_labels(l,i,l)
@@ -423,35 +424,29 @@ c
                   delta_s(-1) = delta_s(-1)-eik0*1d0/2d0*dlog(spq/sbpq)*quadblo_pqlm
                   delta_s(0) = delta_s(0) + eik0*1d0/4d0*dlog(spq/sbpq)**2*quadblo_pqlm
 c
-                  M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
-                  M2tmp(-2:0) = M2tmp(-2:0)*xj
-                  res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
-c
-c     plot
-                  wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan
-                  wgtpl = wgtpl*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
-c     if(doplot)call histo_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgtpl)
-                  wgts=wgtpl
-                  if(doplot)call analysis_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgts)
-c
                enddo
             enddo
+            M2tmp = alphas/(2d0*pi)*delta_s*xj
+            res_delta = res_delta + pref*M2tmp*WS_NLO*extra
+            wgts = -pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan *dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
+            if(doplot)call analysis_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgts)
 c
+ 778        delta_s=0d0
             lb=mapped_labels(l,i,m)
             mb=mapped_labels(m,i,m)
 c
 c     renormalisation scale for the remapped kinematics xpb_ml
- 778        call set_mur_from_momenta(xpb_ml,nexternal-1,underlying_leg_pdgs)
+            call set_mur_from_momenta(xpb_ml,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
             pref=-8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_ml,hel,alphas,ANS)
             ccBLO_ml = %(proc_prefix_S_RV_g)s_GET_CCBLO(lb,mb)
-            if(docut(xpb_lm,nexternal-1,underlying_leg_pdgs,0)) cycle
+            if(docut(xpb_ml,nexternal-1,underlying_leg_pdgs,0)) cycle
 c
             delta_s(-2) = delta_s(-2) - EIK0*2d0*C_l*ccBLO_ml
             delta_s(-1) = delta_s(-1) - EIK0*ccBLO_ml*(4d0*C_l+gamma_hc_l)
 c
-            M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
+            M2TMP(-2:0) = alphas/2d0/pi*delta_s(-2:0)
             M2tmp(-2:0)=M2tmp(-2:0)*xj
             res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
 c
@@ -460,7 +455,7 @@ c     plot
             wgtpl = wgtpl*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
 c     if(doplot)call histo_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgtpl)
             wgts=wgtpl
-            if(doplot)call analysis_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgts)
+            if(doplot)call analysis_fill(xpb_ml,xsb_ml,nexternal-1,underlying_leg_pdgs,wgts)
          enddo
 c     Sum over (k,c) ---> (l,k)
          do k=1,nexternal

@@ -247,6 +247,8 @@ c           if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
             ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,kb)
             if(k.eq.k1_parent)then
                JhcKKRpp=JhcK1
+            elseif(k1_parent.ne.0.and.k.eq.j)then
+               call get_Jhc(k, snlo(k,k1_parent), JhcKKRpp)
             else
                call get_Jhc(k, snlo(k,i), JhcKKRpp)
             endif

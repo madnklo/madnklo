@@ -103,7 +103,7 @@ c
           db = mapped_labels(d,i,c)
           CALL PHASE_SPACE_CS_INV(I,C,D,P,PB,NEXTERNAL,LEG_PDGS_%(NNLO_RV_proc_str)s,XJCS1,MAPPED_LABELS(:,I,C))
           IF(DOCUT(PB,NEXTERNAL-1,UNDERLYING_LEG_PDGS,0))CYCLE
-          CALL EPEM_UUX_ME_ACCESSOR_HOOK(PB,HEL,ALPHAS,ANS)
+          call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(PB,HEL,ALPHAS,ANS)
 
           BLO = ANS(0)
 c

@@ -24,7 +24,7 @@ c     DOUBLE_POLE = I12NNLO(-2)
       double precision sNLO(nexternal,nexternal),sLO(nexternal-1,nexternal-1)
       double precision I12NNLO(-2:0),pref
       double precision Is(-2:0),Ic(-2:0),Isc(-2:0)
-      double precision blo,ccblo,quadblo
+      double precision blo,blo_icd,ccblo,quadblo
       double precision Pgq,Pgq_sc,Ei_cd,Ei_ck,Ei_cr
       double precision C_l(nexternal),Cb_l
       double precision rho_ij_l,rhob_ij_l,rho_ji_l,rhob_ji_l
@@ -112,7 +112,7 @@ c
           IF(DOCUT(PB,NEXTERNAL-1,UNDERLYING_LEG_PDGS,0))CYCLE
           call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(PB,HEL,ALPHAS,ANS)
 
-          BLO = ANS(0)
+          blo_icd = ans(0)
 c
           do e=1,nexternal
             if(.not.isnloqcdparton(e)) cycle
@@ -122,7 +122,7 @@ c
                if(f.eq.i.or.f.eq.e) cycle
 c
                if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-                 quadblo = 2d0 * Cf**2 * blo
+                 quadblo = 2d0 * Cf**2 * blo_icd
                else
                  write(77,*)'ee -> >2j is not implemented yet'
                  goto 999
@@ -135,7 +135,7 @@ c
              if(e.eq.i.or.e.eq.d) cycle
 c
              if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-               quadblo = 2d0 * Cf**2 * blo
+               quadblo = 2d0 * Cf**2 * blo_icd
              else
                write(77,*)'ee -> >2j is not implemented yet'
                goto 999

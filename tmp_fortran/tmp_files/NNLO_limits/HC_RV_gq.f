@@ -375,8 +375,8 @@ c       mapping [irj]
         delta_C(-1) = delta_C(-1) - alphas*pref * Pij_r/sij * rho_ji*ccblo * (ljc-ljcr)
         delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * rho_ji*ccblo * (ljc2-ljcr2)
         if(i.eq.isec) then
-          delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljr-ljcr)
-          delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljr2-ljcr2)
+          delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljc-ljcr)
+          delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljc2-ljcr2)
         endif
       enddo
 

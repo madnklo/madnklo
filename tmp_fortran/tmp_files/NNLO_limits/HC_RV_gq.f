@@ -409,28 +409,23 @@ c       mapping [ijrp]
 
 
       if(i.eq.isec) then
-        call phase_space_CS_inv(i,j,r,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
-        if(xjCS.eq.0d0) goto 999
-        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 21
-        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
-        call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
-        call getJhc(j, sjr, JhcJ)
-        alphas=alphas_current
-        pref=8d0*pi*alphas
-        delta_SC = delta_SC + alphas*pref * Ei_jr * JhcJ * ans(0)
-
-         call phase_space_CS_inv(i,r,j,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
-        if(xjCS.eq.0d0) goto 999
- 21     if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 22
-        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
-        call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
-        call getJhc(j, sjr, JhcJ)
-        alphas=alphas_current
-        pref=8d0*pi*alphas
-        delta_SC = - delta_SC + (2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
+c       J_hc overlap in Delta_SC: + mapping [ijr], - mapping [irj]
+        do k=1,2
+          if(k.eq.1)call phase_space_CS_inv(i,j,r,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+          if(k.eq.2)call phase_space_CS_inv(i,r,j,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+          if(xjCS.eq.0d0) goto 999
+          if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) cycle
+          call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
+          alphas=alphas_current
+          pref=8d0*pi*alphas
+          call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+c         full J^j_hc(s_jr) of Eq. (E.9), alpha_s/2pi included (normalisation of Eq. (4.49))
+          call getJhc(j, sjr, JhcJ)
+          delta_SC = delta_SC + (3-2*k)*(2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
+        enddo
       endif
 
- 22   ret = (delta_C-delta_SC) / (2d0*pi)
+      ret = (delta_C-delta_SC) / (2d0*pi)
       ret = ret * dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)
       ret = ret * %(proc_prefix_real)s_fl_factor*xj*extra
 

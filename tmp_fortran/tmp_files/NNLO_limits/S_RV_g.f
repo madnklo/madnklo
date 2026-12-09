@@ -55,12 +55,6 @@ c     external
       integer v_returncode
       integer v_nsquaredso_loop
       real*8 , allocatable :: v_prec_found(:)
-c     TODO: fix hard-coded ncolorcorr
-      integer ncolorcorrelators
-      parameter (ncolorcorrelators=4)
-      integer color_correlators_to_consider(0:ncolorcorrelators)
-      real*8 color_correlated_evals(ncolorcorrelators, 0:3,0:nsquaredso)
-      common/v_ml5_1_1_color_correlations/color_correlators_to_consider,color_correlated_evals
       double precision pmass(nexternal)
       include 'pmass.inc'
 c
@@ -151,7 +145,6 @@ c     renormalisation scale for the remapped kinematics xpb
             call %(V_long_proc_prefix)ssloopmatrix_thres(xpb,v_matelem,-1.0d0,v_prec_found,v_returncode)
             VNLO(-2:0) = [(V_MATELEM(i,0), i=3,1,-1)]
             call %(V_long_proc_prefix)sget_ccvnlo(mb,lb,ccvnlo)
-            color_correlated_evals = 0d0
 c
 c     eikonals
             EIK0     =  SLM/(SIL*SIM) - ML2/SIL**2 - MM2/SIM**2

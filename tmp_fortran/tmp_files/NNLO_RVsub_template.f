@@ -181,6 +181,9 @@ c     12-unresolved integrated counterterm
          write(77,*)'ierr failure: RV',ierr,ich,failure_stage
          goto 999
       endif
+
+      I12NNLO = I12NNLO * xjac * %(NNLO_RV_proc_str)sfl_factor
+      
 c
 c     test coefficients of epsilon poles
       if(ntested.lt.ntest)then

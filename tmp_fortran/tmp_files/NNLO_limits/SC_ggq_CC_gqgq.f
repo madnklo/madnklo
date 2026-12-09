@@ -117,7 +117,7 @@ c     Note: Q_kl is zero for gq
       M2tmp = 2d0*CF*Ei_jr*Pklr/skl*blo(0)
 c
 c     include soft-collinear double-collinear sector function
-      call get_signnlo(xs,nexternal)
+      call get_sig2(xs,1d0,nexternal)
       if(i.eq.asec)then
 c        ikl
          call get_w_mutual(p,nexternal,pbb(:,jb),pbb(:,kb))

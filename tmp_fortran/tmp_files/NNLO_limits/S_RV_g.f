@@ -21,7 +21,7 @@ c     it returns 0 if i is not a gluon
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,ccBLO,triBLO,VNLO(-2:0),ccVNLO(-2:0),extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sil,sim,slm,ml2,mm2,siq,smq,z,x
+      double precision sil,sim,slm,ml2,mm2,siq,smq
       double precision eik0,eik1(-2:0),eik2(-2:0)
       double precision res_delta(-2:0)
 c     set logical doplot
@@ -232,7 +232,7 @@ c     it returns 0 if i is not a gluon
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,ccBLO,triBLO,quadBLO(-2:0),extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sil,sim,slm,ml2,mm2,z,x
+      double precision sil,sim,slm,ml2,mm2
       double precision eik0,eik1(-2:0),eik2(-2:0)
 c     set logical doplot
       logical doplot

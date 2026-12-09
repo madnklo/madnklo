@@ -202,14 +202,14 @@ c     set logical doplot
       integer %(proc_prefix_real)s_fl_factor
       common/%(proc_prefix_real)s_flavour_factor/%(proc_prefix_real)s_fl_factor
       integer %(proc_prefix_real)s_den
-     common/%(proc_prefix_real)s_iden/%(proc_prefix_real)s_den
+      common/%(proc_prefix_real)s_iden/%(proc_prefix_real)s_den
       integer %(proc_prefix_HC_RV_gq)s_den
       common/%(proc_prefix_HC_RV_gq)s_iden/%(proc_prefix_HC_RV_gq)s_den
       integer isec,jsec,ksec,lsec,iref
       common/csecindices/isec,jsec,ksec,lsec,iref
       integer underlying_leg_pdgs(nexternal-1)
       common/c_U_PDGs/underlying_leg_pdgs
-      logical isnloqcdparton(nexternal)
+      include 'colored_partons.inc'
       double precision pmass(nexternal)
       include 'pmass.inc'
 c     initialise

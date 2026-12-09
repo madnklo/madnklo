@@ -184,6 +184,9 @@ c     for sector (ia,ib)
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
       double precision sij,sir,sjr,x,Pij_r,Pij_rp,Ei_jr,JhcJ(-2:0)
+      double precision sirr,sjrr,xrr,Pij_rr,Ei_jrr,sgn
+      integer rr,m,rv_rprime,kpar
+      double precision hc0k
       double precision sic,sjc,scd,sbcd,sid,sjd,sbic,sbjc,sbir,sbjr
       double precision lcd,lcd2,lic,lic2,ljc,ljc2
       double precision ljr,ljr2,licr,licr2,ljcr,ljcr2
@@ -384,27 +387,50 @@ c     compute collinear limit of sector function
       call get_wc_nlo(i,j,r)
       delta_C = delta_C * wc_nlo
 
+c     Recoiler differences in the last lines of Eqs. (5.20) and (5.22):
+c       Delta_C  += (gamma_k/eps+phi_k) [P_ij(r)/s_ij B(ijr) W_c(r) - P_ij(r')/s_ij B(ijr') W_c(r')]
+c       Delta_SC += 2 C_fj (gamma_k/eps+phi_k) [E_jr B(ijr) - E_jr' B(ijr')]
+c     with r' = rv_rprime(i,j,k,r), shared with I12 (Eqs. (4.48)-(4.49)).
+c     They vanish identically when r' = r, e.g. for e+e- -> 2 jets with the K1 package.
  13   do k=1,nexternal
         if(.not.isNLOQCDparton(k))cycle
         if(k.eq.i.or.k.eq.j) cycle
-
-c       mapping [ijrp]
-        if(nexternal.eq.5)cycle ! no rprime for 2 jets
-        call phase_space_CS_inv(i,j,rp,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
-        if(xjCS.eq.0d0) goto 999
-        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) cycle
-        call invariants_from_p(xpb,nexternal-1,xsb,ierr)
-        if(ierr.eq.1) goto 999
-        call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
-        alphas=alphas_current
-        pref=8d0*pi*alphas
-
-        delta_C(-1) = delta_C(-1) ! no rprime for 2 jets
-        delta_C( 0) = delta_C( 0) ! no rprime for 2 jets
-        if(i.eq.isec) then
-          delta_SC(-1) = delta_SC(-1) ! no rprime for 2 jets
-          delta_SC( 0) = delta_SC( 0) ! no rprime for 2 jets
+        rp = rv_rprime(i,j,k,r,leg_pdgs)
+        if(rp.eq.k)then
+c         no reference particle: only the K1 package (massless final-state quark parent)
+          call rv_k1_hc(i,j,xs,kpar,hc0k,ierr)
+          if(ierr.ne.0.or.kpar.ne.k)then
+            write(77,*)'DELTA_HC_RV_gq: no reference particle and no K1 integral for',i,j,k
+            goto 999
+          endif
         endif
+        if(rp.eq.r) cycle
+        do m=1,2
+          if(m.eq.1) rr = r
+          if(m.eq.2) rr = rp
+          sgn = dble(3-2*m)
+          sirr = xs(i,rr)
+          sjrr = xs(j,rr)
+          if(sij.le.0d0.or.sirr.le.0d0.or.sjrr.le.0d0) goto 999
+          xrr = sjrr/(sirr+sjrr)
+          Pij_rr = CF * (2d0*xrr/(1d0-xrr)+(1d0-xrr))
+          Ei_jrr = C_l(j) * 2d0 * sjrr/sij/sirr
+          call phase_space_CS_inv(i,j,rr,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+          if(xjCS.eq.0d0) goto 999
+          if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) cycle
+          call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
+          alphas=alphas_current
+          pref=8d0*pi*alphas
+          call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+          call get_wc_nlo(i,j,rr)
+          delta_C(-1) = delta_C(-1) + sgn*alphas*pref * Pij_rr/sij * ans(0) * wc_nlo * gamma_hc_l(k)
+          delta_C( 0) = delta_C( 0) + sgn*alphas*pref * Pij_rr/sij * ans(0) * wc_nlo * phi_hc_l(k)
+          if(i.eq.isec) then
+            delta_SC(-1) = delta_SC(-1) + sgn*alphas*pref * Ei_jrr * ans(0) * gamma_hc_l(k)
+            delta_SC( 0) = delta_SC( 0) + sgn*alphas*pref * Ei_jrr * ans(0) * phi_hc_l(k)
+          endif
+        enddo
+        call get_wc_nlo(i,j,r)
       enddo
 
 

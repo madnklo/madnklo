@@ -47,7 +47,9 @@ c     so read it only right after the mapped_born call of its own Born.
       double precision JsIC(-2:0),JsID(-2:0),JsJC(-2:0),JsCD(-2:0)
       double precision JsDE(-2:0),JsEF(-2:0)
       double precision JhcIIR(-2:0),JhcIIRp(-2:0)
-      double precision JhcJJR(-2:0),JhcKKRpp(-2:0)
+      double precision JhcJJR(-2:0),JhcKKRpp(-2:0),JhcRp(-2:0)
+      double precision Pgq_rr,Pgq_sc_rr,x_rr
+      integer rr,rv_rprime,rv_ref2
       double precision pmass(nexternal)
       include 'pmass.inc'
 c
@@ -191,11 +193,20 @@ c
         enddo
       enddo
 c
-      sir = snlo(i,r)
       do k=1,nexternal
         if(.not.isnloqcdparton(k)) cycle
         if(k.eq.i) cycle
 c
+c       r = r_ik of Eq. (4.47), same rule as Delta_S (Eq. (5.19)); no r_ik: no c,d terms
+        r = rv_ref2(i,k,leg_PDGS_%(NNLO_RV_proc_str)s)
+        if(r.eq.0) r = k
+        sir = snlo(i,r)
+c       r'' = r_ijk of Eq. (4.47) (r_ij for k = j); k itself selects the K1 integral
+        rpp = rv_rprime(i,j,k,iref0,leg_PDGS_%(NNLO_RV_proc_str)s)
+        if(rpp.eq.k.and.k.ne.k1_parent)then
+          write(77,*)'I12_RV: no reference particle and no K1 integral for',i,j,k
+          goto 999
+        endif
         sik = snlo(i,k)
 c
           do c=1,nexternal
@@ -234,17 +245,15 @@ c
               call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
               if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
               call mapped_born(cb,db)
-              call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
+              call jhc_rpp()
               Is = Is - JhcKKRpp * Ei_cd * ccblo
             enddo
 c
-c     TODO: needs rpp in initial state for 2jets
-            if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)goto 11
             if(c.eq.r)goto 11
             call phase_space_CS_inv(i,c,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 11
             call mapped_born(cb,rb)
-            call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
+            call jhc_rpp()
             Is = Is - JhcKKRpp * 2d0 * Ei_cr * ccblo
 c
 c     TODO: needs rpp in initial state for 2jets
@@ -253,13 +262,7 @@ c           if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
  11         call phase_space_CS_inv(i,c,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
             call mapped_born(cb,kb)
-            if(k.eq.k1_parent)then
-               JhcKKRpp=JhcK1
-            elseif(k1_parent.ne.0.and.k.eq.j)then
-               call get_Jhc(k, snlo(k,k1_parent), JhcKKRpp)
-            else
-               call get_Jhc(k, snlo(k,i), JhcKKRpp)
-            endif
+            call jhc_rpp()
             Is = Is - JhcKKRpp * 2d0 * Ei_ck * ccblo
          enddo
       enddo
@@ -374,9 +377,6 @@ c
       Isc = Isc / (-C_l(j))
       Isc = Isc + JhcIIR * blo
 c
-      if(k1_parent.eq.0.and.size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-        write(77,*)'r prime contribution missing'
-      endif
 c
       sij=snlo(i,j)
       sir=snlo(i,r)
@@ -391,9 +391,33 @@ c
       
       Isc =  pref * Pgq_sc/sij * Isc * 1d0
 
-c     Integrated K1 mapping times the remaining CS counterterm.
-      Ic = Ic + pref*Pgq/sij*blo*Wc_nlo*JhcK1
-      Isc = Isc + pref*Pgq_sc/sij*blo*JhcK1
+c     r' terms of Eqs. (4.48)-(4.49): for k /= i,j
+c       + P_ij(r')/s_ij J_hc^k(s_kr') B(ijr') W_c(r') and + 2 C_fj E_jr' J_hc^k(s_kr') B(ijr'),
+c     r' = rv_rprime(i,j,k,r), shared with Delta_C and Delta_SC in HC_RV_gq.f. Without a
+c     reference particle r' = k and J_hc^k is the integrated K1 kernel (Documentation/cijkl_note).
+      do k=1,nexternal
+        if(.not.isnloqcdparton(k)) cycle
+        if(k.eq.i.or.k.eq.j) cycle
+        rr = rv_rprime(i,j,k,r,leg_PDGS_%(NNLO_RV_proc_str)s)
+        if(rr.eq.k.and.k.ne.k1_parent)then
+          write(77,*)'I12_RV: no reference particle and no K1 integral for',i,j,k
+          goto 999
+        endif
+        call phase_space_CS_inv(i,j,rr,p,pb,nexternal,leg_PDGS_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+        if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
+        call mapped_born()
+        if(rr.eq.k)then
+          JhcRp=JhcK1
+        else
+          call get_Jhc(k, snlo(k,rr), JhcRp)
+        endif
+        x_rr = snlo(j,rr)/(snlo(i,rr)+snlo(j,rr))
+        Pgq_rr = Cf*(2d0*x_rr/(1d0-x_rr) + (1d0-x_rr))
+        Pgq_sc_rr = Cf*(2d0*x_rr/(1d0-x_rr))
+        call get_wc_nlo(isec,jsec,rr)
+        Ic = Ic + pref*Pgq_rr/sij*blo*Wc_nlo*JhcRp
+        Isc = Isc + pref*Pgq_sc_rr/sij*blo*JhcRp
+      enddo
 c
 c     FINAL RESULT: eq. (4.46)
 c
@@ -412,6 +436,14 @@ c
       return
 
       contains
+      subroutine jhc_rpp()
+c     J_hc^k(s_kr'') of Eq. (4.47); the K1 integral when r'' = k.
+      if(rpp.eq.k)then
+         JhcKKRpp=JhcK1
+      else
+         call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
+      endif
+      end subroutine jhc_rpp
       subroutine mapped_born(first,second)
       integer, optional :: first,second
       double precision weight
@@ -473,6 +505,63 @@ C     eq. (E.9) of 2212.11190v2
       Jhc       = alphas/2d0/pi * Jhc
       return
       END
+
+      integer function rv_ref2(i,k,pdgs)
+c     r_ik of Eq. (A.14): same rule as recoiler_function.get_recoiler with i,k
+c     excluded; 0 if no coloured parton other than i,k exists.
+      implicit none
+      include 'nexternal.inc'
+      include 'colored_partons.inc'
+      integer i,k,pdgs(nexternal),l
+      rv_ref2 = 0
+      do l=1,2
+         if(.not.isNLOQCDparton(l).or.l.eq.i.or.l.eq.k)cycle
+         rv_ref2 = l
+         return
+      enddo
+      do l=3,nexternal
+         if(.not.isNLOQCDparton(l).or.l.eq.i.or.l.eq.k)cycle
+         if(rv_ref2.eq.0)then
+            rv_ref2 = l
+         elseif(pdgs(l).lt.pdgs(rv_ref2))then
+            rv_ref2 = l
+         endif
+      enddo
+      end
+
+      integer function rv_rprime(i,j,k,r,pdgs)
+c     Reference particle r_ijk (Eq. (A.14) of 2212.11190v2) for the r' and r'' terms of the
+c     RV counterterms: Delta_C, Delta_SC (Eqs. (5.20), (5.22)) and I12 (Eqs. (4.47)-(4.49)).
+c     - k = i or k = j: the triple degenerates to the pair, r_ij = r.
+c     - otherwise the rule of recoiler_function.get_recoiler, excluding i, j, k: the
+c       coloured initial-state parton with the lowest label, else the coloured
+c       final-state parton with the lowest PDG code (lowest label on ties).
+c     - if there is none (three coloured final-state partons, e.g. e+e- -> 2 jets), the
+c       paper defines no r_ijk; return k, the parent of the integrated pair, which is
+c       the inner recoiler of the K1 mutual-recoil package (Documentation/cijkl_note.tex).
+c     The same rule must be used for r_ijk(l) in RR; this is not checked here.
+      implicit none
+      include 'nexternal.inc'
+      include 'colored_partons.inc'
+      integer i,j,k,r,pdgs(nexternal),l
+      rv_rprime = r
+      if(k.eq.i.or.k.eq.j) return
+      rv_rprime = 0
+      do l=1,2
+         if(.not.isNLOQCDparton(l).or.l.eq.i.or.l.eq.j.or.l.eq.k)cycle
+         rv_rprime = l
+         return
+      enddo
+      do l=3,nexternal
+         if(.not.isNLOQCDparton(l).or.l.eq.i.or.l.eq.j.or.l.eq.k)cycle
+         if(rv_rprime.eq.0)then
+            rv_rprime = l
+         elseif(pdgs(l).lt.pdgs(rv_rprime))then
+            rv_rprime = l
+         endif
+      enddo
+      if(rv_rprime.eq.0) rv_rprime = k
+      end
 
       subroutine rv_k1_hc(i,j,xs,parent,hc0,ierr)
 c     Finite coefficient of J_hc^q(s) rho(s_ij/s), without alpha_s/(2 pi).

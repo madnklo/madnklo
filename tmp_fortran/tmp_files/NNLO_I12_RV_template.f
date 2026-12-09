@@ -22,7 +22,7 @@ c     DOUBLE_POLE = I12NNLO(-2)
 c     JhcK1 is state: mapped_born resets it to the scale of the Born it evaluates,
 c     so read it only right after the mapped_born call of its own Born.
       double precision hc0,JhcK1(-2:0),real_mu,primary_mu
-      logical mapped_scale
+      logical mapped_scale,primary_pass
       double precision p(0:3,nexternal),pb(0:3,nexternal-1),xjcs1
       double precision sNLO(nexternal,nexternal),sLO(nexternal-1,nexternal-1)
       double precision I12NNLO(-2:0),pref
@@ -115,16 +115,20 @@ c
           cb = mapped_labels(c,i,c)
           db = mapped_labels(d,i,c)
           CALL PHASE_SPACE_CS_INV(I,C,D,P,PB,NEXTERNAL,LEG_PDGS_%(NNLO_RV_proc_str)s,XJCS1,MAPPED_LABELS(:,I,C))
-          IF(DOCUT(PB,NEXTERNAL-1,UNDERLYING_LEG_PDGS,0))CYCLE
-          call mapped_born()
-
-          blo_icd = blo
-          primary_mu = mur_current
+c         A cut on (i,c,d) removes only the primary terms below; the exchanged
+c         term uses the (i,d,c) Born and its own cut, as in DELTA_S_RV_g.
+          primary_pass=.not.docut(pb,nexternal-1,underlying_leg_pdgs,0)
+          if(primary_pass)then
+            call mapped_born()
+            blo_icd = blo
+            primary_mu = mur_current
+          endif
 c
           do e=1,nexternal
             if(.not.isnloqcdparton(e)) cycle
             if(e.eq.i) cycle
 c           The preceding spectator may have evaluated the exchanged Born.
+            if(primary_pass)then
             if(mapped_scale)call set_mur(primary_mu)
             do f=1,nexternal
                if(.not.isnloqcdparton(f)) cycle
@@ -141,7 +145,9 @@ c
                Is = Is + Ei_cd * JsEF * quadblo/2d0
              enddo
 c
+            endif
              if(e.eq.i.or.e.eq.d) cycle
+             if(primary_pass)then
 c
              if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
                quadblo = 2d0 * Cf**2 * blo_icd
@@ -152,6 +158,7 @@ c
              endif
              call get_Js(snlo(d,e), JsDE)
              Is = Is + Ei_cd * JsDE * quadblo
+             endif
 c
              cb = mapped_labels(c,i,d)
              db = mapped_labels(d,i,d)

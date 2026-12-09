@@ -340,6 +340,7 @@ c     safety check
                write(77,*)'Inaccuracy 1 in M2_S_RV_g',sil,sim
                goto 999
             endif
+            delta_s=0d0
             eik0 =  slm/sil/sim
 c
             lb=mapped_labels(l,i,l)
@@ -423,35 +424,29 @@ c
                   delta_s(-1) = delta_s(-1)-eik0*1d0/2d0*dlog(spq/sbpq)*quadblo_pqlm
                   delta_s(0) = delta_s(0) + eik0*1d0/4d0*dlog(spq/sbpq)**2*quadblo_pqlm
 c
-                  M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
-                  M2tmp(-2:0) = M2tmp(-2:0)*xj
-                  res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
-c
-c     plot
-                  wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan
-                  wgtpl = wgtpl*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
-c     if(doplot)call histo_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgtpl)
-                  wgts=wgtpl
-                  if(doplot)call analysis_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgts)
-c
                enddo
             enddo
+            M2tmp = alphas/(2d0*pi)*delta_s*xj
+            res_delta = res_delta + pref*M2tmp*WS_NLO*extra
+            wgts = -pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan *dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
+            if(doplot)call analysis_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgts)
 c
+ 778        delta_s=0d0
             lb=mapped_labels(l,i,m)
             mb=mapped_labels(m,i,m)
 c
 c     renormalisation scale for the remapped kinematics xpb_ml
- 778        call set_mur_from_momenta(xpb_ml,nexternal-1,underlying_leg_pdgs)
+            call set_mur_from_momenta(xpb_ml,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
             pref=-8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_ml,hel,alphas,ANS)
             ccBLO_ml = %(proc_prefix_S_RV_g)s_GET_CCBLO(lb,mb)
-            if(docut(xpb_lm,nexternal-1,underlying_leg_pdgs,0)) cycle
+            if(docut(xpb_ml,nexternal-1,underlying_leg_pdgs,0)) cycle
 c
             delta_s(-2) = delta_s(-2) - EIK0*2d0*C_l*ccBLO_ml
             delta_s(-1) = delta_s(-1) - EIK0*ccBLO_ml*(4d0*C_l+gamma_hc_l)
 c
-            M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
+            M2TMP(-2:0) = alphas/2d0/pi*delta_s(-2:0)
             M2tmp(-2:0)=M2tmp(-2:0)*xj
             res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
 c
@@ -460,63 +455,10 @@ c     plot
             wgtpl = wgtpl*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
 c     if(doplot)call histo_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgtpl)
             wgts=wgtpl
-            if(doplot)call analysis_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wgts)
+            if(doplot)call analysis_fill(xpb_ml,xsb_ml,nexternal-1,underlying_leg_pdgs,wgts)
          enddo
-c     Sum over (k,c) ---> (l,k)
-         do k=1,nexternal
-            if(.not.isNLOQCDparton(k))cycle
-            if(k.eq.i) cycle
-            if(k.eq.l) cycle
-            if(k.eq.iref) cycle
-c     Build  B_lm^{(irk)}
-            call phase_space_CS_inv(i,iref,k,xp,xpb_rk,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,iref))
-            if(xjCS.eq.0d0)goto 999
-            call invariants_from_p(xpb_rk,nexternal-1,xsb_rk,ierr)
-            if(ierr.eq.1)goto 999
-c     Build  B_lm^{(ikr)}
-            call phase_space_CS_inv(i,k,iref,xp,xpb_kr,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,k))
-            if(xjCS.eq.0d0)goto 999
-            call invariants_from_p(xpb_kr,nexternal-1,xsb_kr,ierr)
-            if(ierr.eq.1)goto 999
-c     possible cuts
-c     invariant quantities
-            sik=xs(i,k)
-            sir=xs(i,iref)
-            skr=xs(k,iref)
-c     safety check
-            if(sik*sir.le.0d0)then
-              write(77,*)'Inaccuracy 2 in M2_S_RV_g',sik,sir
-              goto 999
-            endif
-c     call colour-connected B^{(icr)} and B^{(irc)}
-            kb=mapped_labels(k,i,iref)
-            rb=mapped_labels(iref,i,iref)
-c     renormalisation scale for the remapped kinematics xpb_kr
-            call set_mur_from_momenta(xpb_kr,nexternal-1,underlying_leg_pdgs)
-            alphas=alphas_current
-            pref=-8d0*pi*alphas
-            call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_kr,hel,alphas,ANS)
-            ccBLO_kr =%(proc_prefix_S_RV_g)s_GET_CCBLO(kb,rb)
-c
-            kb=mapped_labels(k,i,k)
-            rb=mapped_labels(iref,i,k)
-c     renormalisation scale for the remapped kinematics xpb_kr
-            call set_mur_from_momenta(xpb_kr,nexternal-1,underlying_leg_pdgs)
-            alphas=alphas_current
-            pref=-8d0*pi*alphas
-            call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_rk,hel,alphas,ANS)
-            ccBLO_rk = %(proc_prefix_S_RV_g)s_GET_CCBLO(rb,kb)
-c     eikonals
-            eik_kr =  skr/(sik*sir)
-            if(docut(xpb_kr,nexternal-1,underlying_leg_pdgs,0)) goto 779
-            M2TMP_KR = M2TMP_KR+ EIK_KR*gamma_hc_l*ccBLO_kr
- 779        if(docut(xpb_rk,nexternal-1,underlying_leg_pdgs,0)) cycle
-            M2TMP_KR = M2TMP_KR - EIK_KR*gamma_hc_l*ccBLO_rk
-
-            M2tmp(-1) = M2tmp(-1) + alphas/2d0/pi*pref*WS_NLO*extra*M2TMP_kr
-            M2TMP_KR = M2TMP_KR*xj
-            res_delta(-1) = res_delta(-1) + M2tmp(-1)
-         enddo
+c     Last line of Eq. (5.19): not implemented yet. It vanishes for three coloured
+c     partons, where no c outside {i,k,r_ik} exists.
       enddo
 
 c     apply flavour factor

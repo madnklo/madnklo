@@ -457,61 +457,8 @@ c     if(doplot)call histo_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wg
             wgts=wgtpl
             if(doplot)call analysis_fill(xpb_ml,xsb_ml,nexternal-1,underlying_leg_pdgs,wgts)
          enddo
-c     Sum over (k,c) ---> (l,k)
-         do k=1,nexternal
-            if(.not.isNLOQCDparton(k))cycle
-            if(k.eq.i) cycle
-            if(k.eq.l) cycle
-            if(k.eq.iref) cycle
-c     Build  B_lm^{(irk)}
-            call phase_space_CS_inv(i,iref,k,xp,xpb_rk,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,iref))
-            if(xjCS.eq.0d0)goto 999
-            call invariants_from_p(xpb_rk,nexternal-1,xsb_rk,ierr)
-            if(ierr.eq.1)goto 999
-c     Build  B_lm^{(ikr)}
-            call phase_space_CS_inv(i,k,iref,xp,xpb_kr,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,k))
-            if(xjCS.eq.0d0)goto 999
-            call invariants_from_p(xpb_kr,nexternal-1,xsb_kr,ierr)
-            if(ierr.eq.1)goto 999
-c     possible cuts
-c     invariant quantities
-            sik=xs(i,k)
-            sir=xs(i,iref)
-            skr=xs(k,iref)
-c     safety check
-            if(sik*sir.le.0d0)then
-              write(77,*)'Inaccuracy 2 in M2_S_RV_g',sik,sir
-              goto 999
-            endif
-c     call colour-connected B^{(icr)} and B^{(irc)}
-            kb=mapped_labels(k,i,iref)
-            rb=mapped_labels(iref,i,iref)
-c     renormalisation scale for the remapped kinematics xpb_kr
-            call set_mur_from_momenta(xpb_kr,nexternal-1,underlying_leg_pdgs)
-            alphas=alphas_current
-            pref=-8d0*pi*alphas
-            call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_kr,hel,alphas,ANS)
-            ccBLO_kr =%(proc_prefix_S_RV_g)s_GET_CCBLO(kb,rb)
-c
-            kb=mapped_labels(k,i,k)
-            rb=mapped_labels(iref,i,k)
-c     renormalisation scale for the remapped kinematics xpb_kr
-            call set_mur_from_momenta(xpb_kr,nexternal-1,underlying_leg_pdgs)
-            alphas=alphas_current
-            pref=-8d0*pi*alphas
-            call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_rk,hel,alphas,ANS)
-            ccBLO_rk = %(proc_prefix_S_RV_g)s_GET_CCBLO(rb,kb)
-c     eikonals
-            eik_kr =  skr/(sik*sir)
-            if(docut(xpb_kr,nexternal-1,underlying_leg_pdgs,0)) goto 779
-            M2TMP_KR = M2TMP_KR+ EIK_KR*gamma_hc_l*ccBLO_kr
- 779        if(docut(xpb_rk,nexternal-1,underlying_leg_pdgs,0)) cycle
-            M2TMP_KR = M2TMP_KR - EIK_KR*gamma_hc_l*ccBLO_rk
-
-            M2tmp(-1) = M2tmp(-1) + alphas/2d0/pi*pref*WS_NLO*extra*M2TMP_kr
-            M2TMP_KR = M2TMP_KR*xj
-            res_delta(-1) = res_delta(-1) + M2tmp(-1)
-         enddo
+c     Last line of Eq. (5.19): not implemented yet. It vanishes for three coloured
+c     partons, where no c outside {i,k,r_ik} exists.
       enddo
 
 c     apply flavour factor

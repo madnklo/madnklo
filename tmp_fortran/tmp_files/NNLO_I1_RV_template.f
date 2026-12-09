@@ -49,7 +49,7 @@ c     renormalisation scale for the kinematics of this integrated counterterm
 
 c     TODO: only eps poles (indep. of kinematics)
       sigma_c = 2d0*cf+ca
-      call epem_guux_me_accessor_hook(p,hel,alphas,ans)
+      call %(NLO_proc_str)sME_ACCESSOR_HOOK(p,hel,alphas,ans)
       rnlo = ans(0)
       i1nnlo(-2) = i1nnlo(-2) + sigma_c * rnlo
 
@@ -62,8 +62,7 @@ c     TODO: only eps poles (indep. of kinematics)
           if(.not.isnloqcdparton(j))cycle
           if(j.eq.i)cycle
           if(pmass(i).eq.0d0.and.pmass(j).eq.0d0)then
-            call epem_guux_me_accessor_hook(p,hel,alphas,ans)
-            ccrnlo = epem_guux_get_ccblo(i,j)
+            ccrnlo = %(NLO_proc_str)sGET_CCBLO(i,j)
             lij = log(snlo(i,j)/mur_current**2)
             i1nnlo(-1) = i1nnlo(-1) + lij*ccrnlo
           endif

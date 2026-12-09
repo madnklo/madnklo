@@ -13,6 +13,8 @@ c     DOUBLE_POLE = I1NNLO(-2)
       INCLUDE 'virtual_recoilers.inc'
       INCLUDE 'leg_PDGs_%(NLO_process)s.inc'
       INCLUDE 'colored_partons.inc'
+      integer k1_parent
+      double precision hc0
       integer i,j,k,r,iref1(nexternal),ierr
       double precision p(0:3,nexternal)
       double precision sNLO(nexternal,nexternal),sLO(nexternal-1,nexternal-1)
@@ -69,6 +71,11 @@ c     TODO: only eps poles (indep. of kinematics)
         enddo
       enddo
 
+c     The sector weight W_ij is applied to RV+I1 by the caller.
+c     The universal single pole above already includes this quark parent.
+      call rv_k1_hc(isec,jsec,sNLO,k1_parent,hc0,ierr)
+      if(ierr.ne.0)return
+      if(k1_parent.ne.0) I1NNLO(0)=I1NNLO(0)+hc0*rnlo
       I1NNLO=pref*I1NNLO
 
 c

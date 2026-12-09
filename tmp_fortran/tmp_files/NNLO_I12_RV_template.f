@@ -18,7 +18,8 @@ c     DOUBLE_POLE = I12NNLO(-2)
       INCLUDE 'rv_mapped_labels_common.inc'
       integer i,j,k,r,c,d,e,f,rp,rpp
       integer cb,db,rb,jb,kb
-      integer ierr
+      integer ierr,k1_parent
+      double precision hc0,JhcK1(-2:0)
       double precision p(0:3,nexternal),pb(0:3,nexternal-1),xjcs1
       double precision sNLO(nexternal,nexternal),sLO(nexternal-1,nexternal-1)
       double precision I12NNLO(-2:0),pref
@@ -67,6 +68,12 @@ c
       i = isec
       j = jsec
 c
+      ierr=0
+      call rv_k1_hc(i,j,sNLO,k1_parent,hc0,ierr)
+      if(ierr.ne.0)return
+      JhcK1=0d0
+      JhcK1(-1)=alphas/(2d0*pi)*gamma_hc_q
+      JhcK1(0)=alphas/(2d0*pi)*hc0
       Is = 0d0
       Ic = 0d0
       Isc = 0d0
@@ -238,7 +245,11 @@ c           if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
             call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
             blo = ans(0)
             ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,kb)
-            call get_Jhc(k, snlo(k,i), JhcKKRpp)  ! should be snlo(k,rpp)
+            if(k.eq.k1_parent)then
+               JhcKKRpp=JhcK1
+            else
+               call get_Jhc(k, snlo(k,i), JhcKKRpp)
+            endif
             Is = Is - JhcKKRpp * 2d0 * Ei_ck * ccblo
          enddo
       enddo
@@ -363,8 +374,7 @@ c
       Isc = Isc / (-C_l(j))
       Isc = Isc + JhcIIR * blo
 c
-      if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-        write(77,*)'ee -> >2j is not implemented yet'
+      if(k1_parent.eq.0.and.size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
         write(77,*)'r prime contribution missing'
       endif
 c
@@ -381,14 +391,9 @@ c
       
       Isc =  pref * Pgq_sc/sij * Isc * 1d0
 
-c     The rprime mapping needs to be implemented
-c     Since in the limit the recoiler dependence vanishes
-c     the following is the expression of the term containing
-c     the rprime dependence, evaluated with r rather than rprime.
-c     Only to test poles cancellation
-      Ic(-1) = Ic(-1)  +  pref*Pgq/sij*alphas/2d0/pi*gamma_hc_q*blo*Wc_nlo
-      Isc(-1) = Isc(-1) + pref*Pgq_sc/sij*alphas/2d0/pi*gamma_hc_q*blo
-c      
+c     Integrated K1 mapping times the remaining CS counterterm.
+      Ic = Ic + pref*Pgq/sij*blo*Wc_nlo*JhcK1
+      Isc = Isc + pref*Pgq_sc/sij*blo*JhcK1
 c
 c     FINAL RESULT: eq. (4.46)
 c
@@ -449,3 +454,49 @@ C     eq. (E.9) of 2212.11190v2
       Jhc       = alphas/2d0/pi * Jhc
       return
       END
+
+      subroutine rv_k1_hc(i,j,xs,parent,hc0,ierr)
+c     Finite coefficient of J_hc^q(s) rho(s_ij/s), without alpha_s/(2 pi).
+c     i,j label the surviving gluon-quark sector after integrating K1.
+      implicit none
+      include 'nexternal.inc'
+      include 'coupl.inc'
+      include 'math.inc'
+      include 'colored_partons.inc'
+      include 'leg_PDGs_%(NNLO_RV_proc_str)s.inc'
+      integer i,j,parent,ierr,k
+      double precision xs(nexternal,nexternal),hc0,a,b,s,v,u,vlog
+      double precision pmass(nexternal)
+      include 'pmass.inc'
+      parent=0
+      hc0=0d0
+      ierr=0
+      if(any(isNLOQCDparton(1:2)).or.count(isNLOQCDparton).ne.3)return
+      if(i.le.2.or.j.le.2.or.i.eq.j)return
+      if(leg_PDGS_%(NNLO_RV_proc_str)s(i).ne.21.or.abs(leg_PDGS_%(NNLO_RV_proc_str)s(j)).gt.6)return
+      do k=3,nexternal
+         if(isNLOQCDparton(k).and.k.ne.i.and.k.ne.j)exit
+      enddo
+      if(k.gt.nexternal)return
+      if(leg_PDGS_%(NNLO_RV_proc_str)s(k).ne.-leg_PDGS_%(NNLO_RV_proc_str)s(j))return
+      if(any(pmass([i,j,k]).ne.0d0))return
+      a=xs(i,j)
+      b=xs(i,k)+xs(j,k)
+      if(a.lt.0d0.or.b.le.0d0.or.mur_current.le.0d0)then
+         ierr=1
+         return
+      endif
+      s=a+b
+      v=a/s
+      u=b/s
+      vlog=0d0
+      if(v.gt.0d0)then
+         if(u.lt.1d-7)then
+            vlog=-1d0+u/2d0
+         else
+            vlog=v*log(v)/u
+         endif
+      endif
+      parent=k
+      hc0=phi_hc_q-gamma_hc_q*(log(s/mur_current**2)+vlog+2d0*log(u))
+      end

@@ -49,7 +49,7 @@ c     so read it only right after the mapped_born call of its own Born.
       double precision JhcIIR(-2:0),JhcIIRp(-2:0)
       double precision JhcJJR(-2:0),JhcKKRpp(-2:0),JhcRp(-2:0)
       double precision Pgq_rr,Pgq_sc_rr,x_rr
-      integer rr,rv_rprime
+      integer rr,rv_rprime,rv_ref2
       double precision pmass(nexternal)
       include 'pmass.inc'
 c
@@ -193,11 +193,14 @@ c
         enddo
       enddo
 c
-      sir = snlo(i,r)
       do k=1,nexternal
         if(.not.isnloqcdparton(k)) cycle
         if(k.eq.i) cycle
 c
+c       r = r_ik of Eq. (4.47), same rule as Delta_S (Eq. (5.19)); no r_ik: no c,d terms
+        r = rv_ref2(i,k,leg_PDGS_%(NNLO_RV_proc_str)s)
+        if(r.eq.0) r = k
+        sir = snlo(i,r)
 c       r'' = r_ijk of Eq. (4.47) (r_ij for k = j); k itself selects the K1 integral
         rpp = rv_rprime(i,j,k,iref0,leg_PDGS_%(NNLO_RV_proc_str)s)
         if(rpp.eq.k.and.k.ne.k1_parent)then
@@ -246,8 +249,6 @@ c
               Is = Is - JhcKKRpp * Ei_cd * ccblo
             enddo
 c
-c     TODO: needs rpp in initial state for 2jets
-            if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)goto 11
             if(c.eq.r)goto 11
             call phase_space_CS_inv(i,c,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 11
@@ -504,6 +505,29 @@ C     eq. (E.9) of 2212.11190v2
       Jhc       = alphas/2d0/pi * Jhc
       return
       END
+
+      integer function rv_ref2(i,k,pdgs)
+c     r_ik of Eq. (A.14): same rule as recoiler_function.get_recoiler with i,k
+c     excluded; 0 if no coloured parton other than i,k exists.
+      implicit none
+      include 'nexternal.inc'
+      include 'colored_partons.inc'
+      integer i,k,pdgs(nexternal),l
+      rv_ref2 = 0
+      do l=1,2
+         if(.not.isNLOQCDparton(l).or.l.eq.i.or.l.eq.k)cycle
+         rv_ref2 = l
+         return
+      enddo
+      do l=3,nexternal
+         if(.not.isNLOQCDparton(l).or.l.eq.i.or.l.eq.k)cycle
+         if(rv_ref2.eq.0)then
+            rv_ref2 = l
+         elseif(pdgs(l).lt.pdgs(rv_ref2))then
+            rv_ref2 = l
+         endif
+      enddo
+      end
 
       integer function rv_rprime(i,j,k,r,pdgs)
 c     Reference particle r_ijk (Eq. (A.14) of 2212.11190v2) for the r' and r'' terms of the

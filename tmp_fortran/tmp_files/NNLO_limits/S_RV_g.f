@@ -278,6 +278,8 @@ c     with (c,d) ---> (l,m)
       double precision mk2,mr2
       DOUBLE PRECISION PMASS(NEXTERNAL)
       double precision M2TMP_KR,EIK_KR
+      integer rik,c,cb,m2,rv_ref2
+      double precision sic,scr,eik_cr,gamma_k
       include 'pmass.inc'
 c
 c     initialise
@@ -457,8 +459,57 @@ c     if(doplot)call histo_fill(xpb_lm,xsb_lm,nexternal-1,underlying_leg_pdgs,wg
             wgts=wgtpl
             if(doplot)call analysis_fill(xpb_ml,xsb_ml,nexternal-1,underlying_leg_pdgs,wgts)
          enddo
-c     Last line of Eq. (5.19): not implemented yet. It vanishes for three coloured
-c     partons, where no c outside {i,k,r_ik} exists.
+c     Last line of Eq. (5.19), paper k -> l, paper c -> c:
+c       - (as/2pi) N1 sum_{c/=i,l,r} E^(i)_cr gamma_l/eps (B(irc)_cr - B(icr)_cr), r = r_il.
+c     With no c outside {i,l,r_il} (three coloured partons) the c loop is empty.
+c     TODO: this branch runs only with four or more coloured partons and is not
+c     tested. Its overall sign, the normalisation N1 and the choice r = r_ik (also
+c     used for the soft part of I12) follow from reading Eq. (5.19). Check them with
+c     a local pole test on such a process, which first needs the quadrupole Borns
+c     above (quadblo_pqlm, 'ee -> >2j is not implemented yet').
+         rik = rv_ref2(i,l,leg_pdgs)
+         if(rik.eq.0) cycle
+         if(leg_pdgs(l).ne.0.and.abs(leg_pdgs(l)).le.6)then
+            gamma_k = gamma_hc_q
+         elseif(leg_pdgs(l).eq.21)then
+            gamma_k = gamma_hc_g
+         else
+            write(77,*)'Wrong flavour in DELTA_S_RV_g',l,leg_pdgs(l)
+            goto 999
+         endif
+         do c=1,nexternal
+            if(.not.isNLOQCDparton(c))cycle
+            if(c.eq.i.or.c.eq.l.or.c.eq.rik)cycle
+            sic = xs(i,c)
+            sir = xs(i,rik)
+            scr = xs(c,rik)
+            if(sic*sir.le.0d0)then
+               write(77,*)'Inaccuracy 2 in M2_S_RV_g',sic,sir
+               goto 999
+            endif
+            eik_cr = scr/(sic*sir)
+            do m2=1,2
+c              m2=1: + B(irc) on CS map (i,r,c);  m2=2: - B(icr) on CS map (i,c,r)
+               if(m2.eq.1)then
+                  call phase_space_CS_inv(i,rik,c,xp,xpb_rk,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,rik))
+                  cb = mapped_labels(c,i,rik)
+                  rb = mapped_labels(rik,i,rik)
+               else
+                  call phase_space_CS_inv(i,c,rik,xp,xpb_rk,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,c))
+                  cb = mapped_labels(c,i,c)
+                  rb = mapped_labels(rik,i,c)
+               endif
+               if(xjCS.eq.0d0)goto 999
+               if(docut(xpb_rk,nexternal-1,underlying_leg_pdgs,0))cycle
+               call set_mur_from_momenta(xpb_rk,nexternal-1,underlying_leg_pdgs)
+               alphas = alphas_current
+               pref = -8d0*pi*alphas
+               call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_rk,hel,alphas,ANS)
+               ccBLO = %(proc_prefix_S_RV_g)s_GET_CCBLO(cb,rb)
+               M2tmp(-1) = dble(3-2*m2)*gamma_k*eik_cr*ccBLO
+               res_delta(-1) = res_delta(-1) + pref*alphas/(2d0*pi)*M2tmp(-1)*WS_NLO*extra*xj
+            enddo
+         enddo
       enddo
 
 c     apply flavour factor

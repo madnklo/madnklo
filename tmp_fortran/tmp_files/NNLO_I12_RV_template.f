@@ -18,12 +18,16 @@ c     DOUBLE_POLE = I12NNLO(-2)
       INCLUDE 'rv_mapped_labels_common.inc'
       integer i,j,k,r,c,d,e,f,rp,rpp
       integer cb,db,rb,jb,kb
-      integer ierr
+      integer ierr,k1_parent
+c     JhcK1 is state: mapped_born resets it to the scale of the Born it evaluates,
+c     so read it only right after the mapped_born call of its own Born.
+      double precision hc0,JhcK1(-2:0),real_mu,primary_mu
+      logical mapped_scale
       double precision p(0:3,nexternal),pb(0:3,nexternal-1),xjcs1
       double precision sNLO(nexternal,nexternal),sLO(nexternal-1,nexternal-1)
       double precision I12NNLO(-2:0),pref
       double precision Is(-2:0),Ic(-2:0),Isc(-2:0)
-      double precision blo,ccblo,quadblo
+      double precision blo,blo_icd,ccblo,quadblo
       double precision Pgq,Pgq_sc,Ei_cd,Ei_ck,Ei_cr
       double precision C_l(nexternal),Cb_l
       double precision rho_ij_l,rhob_ij_l,rho_ji_l,rhob_ji_l
@@ -48,10 +52,8 @@ c     DOUBLE_POLE = I12NNLO(-2)
       include 'pmass.inc'
 c
 c     initialise
-c     renormalisation scale: taken from the input (n+1)-body momenta p.
-c     TODO: once the mapping to xpb is implemented here, set the scale
-c     from xpb right before the matrix-element calls instead.
       call set_mur_from_momenta(p,nexternal,leg_pdgs_%(proc_prefix_real)s)
+      real_mu=mur_current
       alphas=alphas_current
       pref=8d0*pi*alphas
 
@@ -67,6 +69,17 @@ c
       i = isec
       j = jsec
 c
+      ierr=0
+      call rv_k1_hc(i,j,sNLO,k1_parent,hc0,ierr)
+      if(ierr.ne.0)return
+c     TODO: with a dynamic scale the local KRV kernels set mu_R on each mapped Born.
+c     Only the K1 channel follows them here; for every other process I12 keeps the
+c     real-event scale, and the KRV+I12 poles then cancel only for a fixed scale.
+c     Extend mapped_scale to all channels (or hold the real scale in the kernels).
+      mapped_scale=k1_parent.ne.0.and..not.fixed_ren_scale
+      JhcK1=0d0
+      JhcK1(-1)=alphas/(2d0*pi)*gamma_hc_q
+      JhcK1(0)=alphas/(2d0*pi)*hc0
       Is = 0d0
       Ic = 0d0
       Isc = 0d0
@@ -103,19 +116,22 @@ c
           db = mapped_labels(d,i,c)
           CALL PHASE_SPACE_CS_INV(I,C,D,P,PB,NEXTERNAL,LEG_PDGS_%(NNLO_RV_proc_str)s,XJCS1,MAPPED_LABELS(:,I,C))
           IF(DOCUT(PB,NEXTERNAL-1,UNDERLYING_LEG_PDGS,0))CYCLE
-          call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(PB,HEL,ALPHAS,ANS)
+          call mapped_born()
 
-          BLO = ANS(0)
+          blo_icd = blo
+          primary_mu = mur_current
 c
           do e=1,nexternal
             if(.not.isnloqcdparton(e)) cycle
             if(e.eq.i) cycle
+c           The preceding spectator may have evaluated the exchanged Born.
+            if(mapped_scale)call set_mur(primary_mu)
             do f=1,nexternal
                if(.not.isnloqcdparton(f)) cycle
                if(f.eq.i.or.f.eq.e) cycle
 c
                if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-                 quadblo = 2d0 * Cf**2 * blo
+                 quadblo = 2d0 * Cf**2 * blo_icd
                else
                  write(77,*)'ee -> >2j is not implemented yet'
                  goto 999
@@ -128,7 +144,7 @@ c
              if(e.eq.i.or.e.eq.d) cycle
 c
              if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-               quadblo = 2d0 * Cf**2 * blo
+               quadblo = 2d0 * Cf**2 * blo_icd
              else
                write(77,*)'ee -> >2j is not implemented yet'
                goto 999
@@ -142,9 +158,7 @@ c
 c
              call phase_space_CS_inv(i,d,c,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,d))
              if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
-             call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-             blo = ans(0)
-             ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,db)
+             call mapped_born(cb,db)
 c
              if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
                quadblo = 2d0 * Cf**2 * blo
@@ -159,9 +173,7 @@ c
 c
           call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
-          call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-          blo = ans(0)
-          ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,db)
+          call mapped_born(cb,db)
 c
           call get_Js(snlo(i,c), JsIC)
           call get_Js(snlo(i,d), JsID)
@@ -214,8 +226,7 @@ c
 c
               call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
               if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
-              call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-              ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,db)
+              call mapped_born(cb,db)
               call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
               Is = Is - JhcKKRpp * Ei_cd * ccblo
             enddo
@@ -225,8 +236,7 @@ c     TODO: needs rpp in initial state for 2jets
             if(c.eq.r)goto 11
             call phase_space_CS_inv(i,c,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 11
-            call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-            ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,rb)
+            call mapped_born(cb,rb)
             call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
             Is = Is - JhcKKRpp * 2d0 * Ei_cr * ccblo
 c
@@ -235,10 +245,14 @@ c           temporary fix for checking I1-I12 at eps^-2 and eps^-1
 c           if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
  11         call phase_space_CS_inv(i,c,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
-            call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-            blo = ans(0)
-            ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,kb)
-            call get_Jhc(k, snlo(k,i), JhcKKRpp)  ! should be snlo(k,rpp)
+            call mapped_born(cb,kb)
+            if(k.eq.k1_parent)then
+               JhcKKRpp=JhcK1
+            elseif(k1_parent.ne.0.and.k.eq.j)then
+               call get_Jhc(k, snlo(k,k1_parent), JhcKKRpp)
+            else
+               call get_Jhc(k, snlo(k,i), JhcKKRpp)
+            endif
             Is = Is - JhcKKRpp * 2d0 * Ei_ck * ccblo
          enddo
       enddo
@@ -283,9 +297,7 @@ c
 c
         call phase_space_CS_inv(j,r,i,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
         if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 20
-        call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-        blo = ans(0)
-        ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(jb,cb)
+        call mapped_born(jb,cb)
         call get_Js(snlo(i,c),JsIC)
         Ic = Ic + rho_ij_l * JsIC * ccblo
         Isc = Isc + Ca * JsIC * ccblo
@@ -296,9 +308,7 @@ c
 c
  20     call phase_space_CS_inv(i,r,j,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
         if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
-        call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-        blo = ans(0)
-        ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(jb,cb)
+        call mapped_born(jb,cb)
         call get_Js(snlo(j,c), JsJC)
         Ic = Ic + rho_ji_l * JsJC * ccblo
         Isc = Isc + (2d0*C_l(j)-Ca) * JsJC * ccblo
@@ -310,8 +320,7 @@ c
 c
       call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 21
-      call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-      blo = ans(0)
+      call mapped_born()
       call get_Js(snlo(i,j), JsIJ)
       Ic = Ic + Cb_l * rhob_ij_l * JsIJ * blo
       Isc = Isc - C_l(j) * Ca * JsIJ * blo
@@ -322,16 +331,14 @@ c
 c
  21   call phase_space_CS_inv(j,r,i,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 22
-      call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-      blo = ans(0)
+      call mapped_born()
       call get_Js(snlo(i,r), JsIR)
       Ic = Ic + Cb_l * rho_ij_l * JsIR * blo
       Isc = Isc + Ca * C_l(j) * JsIR * blo
 c
  22   call phase_space_CS_inv(i,r,j,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 23
-      call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-      blo = ans(0)
+      call mapped_born()
       call get_Js(snlo(j,r), JsJR)
       Ic = Ic + Cb_l * rho_ji_l * JsJR * blo
       Isc = Isc + (2d0*C_l(j)-Ca) * C_l(j) * JsJR * blo
@@ -340,22 +347,19 @@ c
 c
  23   call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 24
-      call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-      blo = ans(0)
+      call mapped_born()
       call get_Js(snlo(i,r), JsIR)
       Ic = Ic - Cb_l * rho_ij_l * JsIR * blo
 c
  24   call phase_space_CS_inv(j,i,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 25
-      call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-      blo = ans(0)
+      call mapped_born()
       call get_Js(snlo(j,r), JsJR)
       Ic = Ic - Cb_l * rho_ji_l * JsJR * blo
 c
  25   call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_pdgs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 999
-      call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-      blo = ans(0)
+      call mapped_born()
       call get_Jhc(i, snlo(i,r), JhcIIR)
       call get_Jhc(j, snlo(j,r), JhcJJR)
       Ic = Ic - (JhcIIR+JhcJJR) * blo
@@ -363,8 +367,7 @@ c
       Isc = Isc / (-C_l(j))
       Isc = Isc + JhcIIR * blo
 c
-      if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-        write(77,*)'ee -> >2j is not implemented yet'
+      if(k1_parent.eq.0.and.size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
         write(77,*)'r prime contribution missing'
       endif
 c
@@ -381,14 +384,9 @@ c
       
       Isc =  pref * Pgq_sc/sij * Isc * 1d0
 
-c     The rprime mapping needs to be implemented
-c     Since in the limit the recoiler dependence vanishes
-c     the following is the expression of the term containing
-c     the rprime dependence, evaluated with r rather than rprime.
-c     Only to test poles cancellation
-      Ic(-1) = Ic(-1)  +  pref*Pgq/sij*alphas/2d0/pi*gamma_hc_q*blo*Wc_nlo
-      Isc(-1) = Isc(-1) + pref*Pgq_sc/sij*alphas/2d0/pi*gamma_hc_q*blo
-c      
+c     Integrated K1 mapping times the remaining CS counterterm.
+      Ic = Ic + pref*Pgq/sij*blo*Wc_nlo*JhcK1
+      Isc = Isc + pref*Pgq_sc/sij*blo*JhcK1
 c
 c     FINAL RESULT: eq. (4.46)
 c
@@ -401,9 +399,28 @@ c
          goto 999
       endif
 
-      return
+      goto 900
  999  ierr=1
+ 900  if(mapped_scale)call set_mur(real_mu)
       return
+
+      contains
+      subroutine mapped_born(first,second)
+      integer, optional :: first,second
+      double precision weight
+      weight=1d0
+      if(mapped_scale)then
+         call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
+c        The final prefactor already contains the real-point coupling.
+         weight=alphas_current/alphas
+c        Transport the logarithm in the K1 coefficient to this scale.
+         JhcK1(-1)=alphas_current/(2d0*pi)*gamma_hc_q
+         JhcK1(0)=alphas_current/(2d0*pi)*hc0+2d0*log(mur_current/real_mu)*JhcK1(-1)
+      endif
+      call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas_current,ans)
+      blo=weight*ans(0)
+      if(present(first))ccblo=weight*%(proc_prefix_S_RV_g)s_get_ccblo(first,second)
+      end subroutine mapped_born
       end
 
 
@@ -449,3 +466,49 @@ C     eq. (E.9) of 2212.11190v2
       Jhc       = alphas/2d0/pi * Jhc
       return
       END
+
+      subroutine rv_k1_hc(i,j,xs,parent,hc0,ierr)
+c     Finite coefficient of J_hc^q(s) rho(s_ij/s), without alpha_s/(2 pi).
+c     i,j label the surviving gluon-quark sector after integrating K1.
+      implicit none
+      include 'nexternal.inc'
+      include 'coupl.inc'
+      include 'math.inc'
+      include 'colored_partons.inc'
+      include 'leg_PDGs_%(NNLO_RV_proc_str)s.inc'
+      integer i,j,parent,ierr,k
+      double precision xs(nexternal,nexternal),hc0,a,b,s,v,u,vlog
+      double precision pmass(nexternal)
+      include 'pmass.inc'
+      parent=0
+      hc0=0d0
+      ierr=0
+      if(any(isNLOQCDparton(1:2)).or.count(isNLOQCDparton).ne.3)return
+      if(i.le.2.or.j.le.2.or.i.eq.j)return
+      if(leg_PDGS_%(NNLO_RV_proc_str)s(i).ne.21.or.abs(leg_PDGS_%(NNLO_RV_proc_str)s(j)).gt.6)return
+      do k=3,nexternal
+         if(isNLOQCDparton(k).and.k.ne.i.and.k.ne.j)exit
+      enddo
+      if(k.gt.nexternal)return
+      if(leg_PDGS_%(NNLO_RV_proc_str)s(k).ne.-leg_PDGS_%(NNLO_RV_proc_str)s(j))return
+      if(any(pmass([i,j,k]).ne.0d0))return
+      a=xs(i,j)
+      b=xs(i,k)+xs(j,k)
+      if(a.lt.0d0.or.b.le.0d0.or.mur_current.le.0d0)then
+         ierr=1
+         return
+      endif
+      s=a+b
+      v=a/s
+      u=b/s
+      vlog=0d0
+      if(v.gt.0d0)then
+         if(u.lt.1d-7)then
+            vlog=-1d0+u/2d0
+         else
+            vlog=v*log(v)/u
+         endif
+      endif
+      parent=k
+      hc0=phi_hc_q-gamma_hc_q*(log(s/mur_current**2)+vlog+2d0*log(u))
+      end

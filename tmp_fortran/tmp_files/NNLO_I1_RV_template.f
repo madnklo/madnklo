@@ -13,6 +13,8 @@ c     DOUBLE_POLE = I1NNLO(-2)
       INCLUDE 'virtual_recoilers.inc'
       INCLUDE 'leg_PDGs_%(NLO_process)s.inc'
       INCLUDE 'colored_partons.inc'
+      integer k1_parent
+      double precision hc0
       integer i,j,k,r,iref1(nexternal),ierr
       double precision p(0:3,nexternal)
       double precision sNLO(nexternal,nexternal),sLO(nexternal-1,nexternal-1)
@@ -56,6 +58,9 @@ c     TODO: only eps poles (indep. of kinematics)
       sigma_gamma = 2d0*gamma_q+gamma_g
       i1nnlo(-1) = i1nnlo(-1) + sigma_gamma*rnlo
 
+      call rv_k1_hc(isec,jsec,sNLO,k1_parent,hc0,ierr)
+      if(ierr.ne.0)return
+
       do i=1,nexternal
         if(.not.isnloqcdparton(i))cycle
         do j=1,nexternal
@@ -63,13 +68,39 @@ c     TODO: only eps poles (indep. of kinematics)
           if(j.eq.i)cycle
           if(pmass(i).eq.0d0.and.pmass(j).eq.0d0)then
             ccrnlo = %(NLO_proc_str)sGET_CCBLO(i,j)
+            if(k1_parent.ne.0)then
+               call get_Js(snlo(i,j),I1S)
+               I1NNLOS(0)=I1NNLOS(0)-I1S(0)*ccrnlo
+            endif
             lij = log(snlo(i,j)/mur_current**2)
             i1nnlo(-1) = i1nnlo(-1) + lij*ccrnlo
           endif
         enddo
       enddo
 
+c     The sector weight W_ij is applied to RV+I1 by the caller.
+c     The universal single pole above already includes this quark parent.
       I1NNLO=pref*I1NNLO
+      if(k1_parent.ne.0)then
+c        Eq. (4.40): Js and Jhc include alpha_s/(2 pi); hc0 does not.
+c        Reference partons. In RV sector (isec,jsec) the hard-collinear terms of isec
+c        and jsec are the integrals of the RR K1 terms of the three-parton sectors
+c        (topologies ijjk, ijkj). Their recoiler is get_recoiler with the sector triple
+c        excluded, i.e. the fourth RR parton, which becomes k1_parent after the
+c        integration. Hence s(isec,k1_parent) and s(jsec,k1_parent), and not the r_a of
+c        Eq. (A.14) applied to the RV partons (these differ for the gluon in sector
+c        (5,4)). The parent k1_parent gets the integrated K1 package of the four-parton
+c        sectors instead: hc0, eq:intK1 of Documentation/cijkl_note.tex.
+c        TODO: this finite part is not tested yet; the RV pole tests cover only its
+c        poles. Compare it with a numerical integral of the RR K1 counterterms, and
+c        revisit the reference partons if the RR recoiler rule or the K1 package
+c        changes. It also assumes exactly three coloured RV partons.
+         I1NNLO(0)=I1NNLOS(0)+pref*hc0*rnlo
+         call get_Jhc(isec,snlo(isec,k1_parent),I1S)
+         I1NNLO(0)=I1NNLO(0)+I1S(0)*rnlo
+         call get_Jhc(jsec,snlo(jsec,k1_parent),I1S)
+         I1NNLO(0)=I1NNLO(0)+I1S(0)*rnlo
+      endif
 
 c
 c     recoilers

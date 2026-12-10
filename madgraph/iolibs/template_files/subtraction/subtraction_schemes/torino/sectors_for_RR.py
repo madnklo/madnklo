@@ -2039,6 +2039,7 @@ c       %s
             # Loop on K1 cts
             # Recall that all_4p_K1_ct = [Si, HCij]
             ct_list = []
+            n_ext = max(index for sector in all_4p_sector_list for index in sector)
             for j in range(0, len(all_4p_K1_ct[i])):
                 if all_4p_K1_ct[i][j] ==  0:
                     continue
@@ -2048,12 +2049,12 @@ c       %s
                     list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
                     os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                 elif j == 1: # HC_ij
-                    if (max(isec,jsec,ksec,lsec) > 6): # more than 2 jets in the final state
+                    if (n_ext > 6): # more than 2 jets in the final state
                         list_str_M2_K1.append('K%s=K%s+M2_%s(%s,iref,xs,xp,xsb,xpb,wgt,xj,nitRR,1d0,wgt_chan,ierr)\n'
                                               % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
                         list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
                         os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
-                    elif (max(isec,jsec,ksec,lsec) == 6): # exactly 2 jets in the final state
+                    elif (n_ext == 6): # exactly 2 jets in the final state
                         list_str_M2_K1.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,nitRR,1d0,wgt_chan,ierr)\n'
                                               % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
                         list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')

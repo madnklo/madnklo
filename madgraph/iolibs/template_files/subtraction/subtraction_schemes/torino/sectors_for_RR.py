@@ -2047,11 +2047,17 @@ c       %s
                                        % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
                     list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
                     os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
-                elif j == 1: # C_ij
-                    list_str_M2_K1.append('K%s=K%s+M2_%s(%s,iref,xs,xp,xsb,xpb,wgt,xj,nitRR,1d0,wgt_chan,ierr)\n'
-                                       % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
-                    list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                elif j == 1: # HC_ij
+                    if (max(isec,jsec,ksec,lsec) > 6): # more than 2 jets in the final state
+                        list_str_M2_K1.append('K%s=K%s+M2_%s(%s,iref,xs,xp,xsb,xpb,wgt,xj,nitRR,1d0,wgt_chan,ierr)\n'
+                                              % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
+                        list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
+                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                    elif (max(isec,jsec,ksec,lsec) == 6): # exactly 2 jets in the final state
+                        list_str_M2_K1.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,nitRR,1d0,wgt_chan,ierr)\n'
+                                              % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
+                        list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
+                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '_2j.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
 
                 # Extract underlying real string
                 self.get_uproc_str('Real', uB_all_4p_K1_ct[i][j], all_4p_K1_ct[i][j], dirpathR_head, replace_dict_limits,

@@ -45,6 +45,7 @@ c     DOUBLE_POLE = I12NNLO(-2)
       double precision JhcIIR(-2:0),JhcIIRp(-2:0)
       double precision JhcJJR(-2:0),JhcKKRpp(-2:0)
       double precision pmass(nexternal)
+      DOUBLE PRECISION BLO_ICD, BLO_IDC, BLO_ICK
       include 'pmass.inc'
 c
 c     initialise
@@ -72,6 +73,9 @@ c
       Isc = 0d0
       I12nnlo = 0d0
       blo = 0d0
+      BLO_ICD = 0d0
+      BLO_IDC = 0d0
+      BLO_ICK = 0d0
       ccblo = 0d0
       quadblo = 0d0
 c
@@ -105,7 +109,7 @@ c
           IF(DOCUT(PB,NEXTERNAL-1,UNDERLYING_LEG_PDGS,0))CYCLE
           CALL EPEM_UUX_ME_ACCESSOR_HOOK(PB,HEL,ALPHAS,ANS)
 
-          BLO = ANS(0)
+          BLO_ICD = ANS(0)
 c
           do e=1,nexternal
             if(.not.isnloqcdparton(e)) cycle
@@ -115,7 +119,7 @@ c
                if(f.eq.i.or.f.eq.e) cycle
 c
                if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-                 quadblo = 2d0 * Cf**2 * blo
+                 quadblo = 2d0 * Cf**2 * blo_icd
                else
                  write(77,*)'ee -> >2j is not implemented yet'
                  goto 999
@@ -128,7 +132,7 @@ c
              if(e.eq.i.or.e.eq.d) cycle
 c
              if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-               quadblo = 2d0 * Cf**2 * blo
+               quadblo = 2d0 * Cf**2 * blo_icd
              else
                write(77,*)'ee -> >2j is not implemented yet'
                goto 999
@@ -137,17 +141,18 @@ c
              call get_Js(snlo(d,e), JsDE)
              Is = Is + Ei_cd * JsDE * quadblo
 c
-             cb = mapped_labels(c,i,d)
-             db = mapped_labels(d,i,d)
+             
 c
              call phase_space_CS_inv(i,d,c,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,d))
              if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
              call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-             blo = ans(0)
+             cb = mapped_labels(c,i,d)
+             db = mapped_labels(d,i,d)
+             blo_idc = ans(0)
              ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,db)
 c
              if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-               quadblo = 2d0 * Cf**2 * blo
+               quadblo = 2d0 * Cf**2 * blo_idc
              else
                write(77,*)'ee -> >2j is not implemented yet'
                goto 999
@@ -160,7 +165,8 @@ c
           call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
           call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-          blo = ans(0)
+          cb = mapped_labels(c,i,c)
+          db = mapped_labels(d,i,c)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,db)
 c
           call get_Js(snlo(i,c), JsIC)

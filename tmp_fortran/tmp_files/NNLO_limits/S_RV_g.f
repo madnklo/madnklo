@@ -320,6 +320,8 @@ c     eikonal double sum
             if(.not.isNLOQCDparton(m))cycle
             if(m.eq.i)cycle
             if(m.eq.l)cycle
+
+            DELTA_S = 0d0
 c
 c     Build B_lm^{(ilm)} and B_lm^{(iml)}
 c     The structure is such that we have
@@ -369,8 +371,8 @@ c     renormalisation scale for the remapped kinematics xpb_lm
             ccBLO_lm =%(proc_prefix_S_RV_g)s_GET_CCBLO(lb,mb)
             if(docut(xpb_lm,nexternal-1,underlying_leg_pdgs,0)) goto 778
 c
-            delta_s(-2) = delta_s(-2) + eik0*2d0*C_l*ccBLO_lm
-            delta_s(-1) = delta_s(-1) + eik0*ccBLO_lm*(4d0*C_l+gamma_hc_l)
+            delta_s(-2) = delta_s(-2) -ALPHAS/2d0/PI*PREF*eik0*2d0*C_l*ccBLO_lm
+            delta_s(-1) = delta_s(-1) -ALPHAS/2d0/PI*PREF*eik0*ccBLO_lm*(4d0*C_l+gamma_hc_l)
 c
 c     Sum over (e) ---> (t)
             do t=1,nexternal
@@ -430,9 +432,9 @@ c
                   delta_s(-1) = delta_s(-1)-eik0*1d0/2d0*dlog(spq/sbpq)*quadblo_pqlm
                   delta_s(0) = delta_s(0) + eik0*1d0/4d0*dlog(spq/sbpq)**2*quadblo_pqlm
 c
-                  M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
-                  M2tmp(-2:0) = M2tmp(-2:0)*xj
-                  res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
+                  M2TMP(-1:0) = M2TMP(-1:0) + alphas/2d0/pi*delta_s(-1:0)
+                  M2tmp(-1:0) = M2tmp(-1:0)*xj
+                  res_delta(-1:0)=res_delta(-1:0)+pref*M2tmp(-1:0)*WS_NLO*extra
 c
 c     plot
                   wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan
@@ -444,23 +446,22 @@ c
                enddo
             enddo
 c
-            lb=mapped_labels(l,i,m)
-            mb=mapped_labels(m,i,m)
+
 c
 c     renormalisation scale for the remapped kinematics xpb_ml
  778        call set_mur_from_momenta(xpb_ml,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
             pref=-8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_ml,hel,alphas,ANS)
+            lb=mapped_labels(l,i,m)
+            mb=mapped_labels(m,i,m)
             ccBLO_ml = %(proc_prefix_S_RV_g)s_GET_CCBLO(lb,mb)
-            if(docut(xpb_lm,nexternal-1,underlying_leg_pdgs,0)) cycle
+            if(docut(xpb_ml,nexternal-1,underlying_leg_pdgs,0)) goto 781
 c
-            delta_s(-2) = delta_s(-2) - EIK0*2d0*C_l*ccBLO_ml
-            delta_s(-1) = delta_s(-1) - EIK0*ccBLO_ml*(4d0*C_l+gamma_hc_l)
+            delta_s(-2) = delta_s(-2) + ALPHAS/2d0/PI*PREF*EIK0*2d0*C_l*ccBLO_ml
+            delta_s(-1) = delta_s(-1) + ALPHAS/2d0/PI*PREF*EIK0*ccBLO_ml*(4d0*C_l+gamma_hc_l)
 c
-            M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
-            M2tmp(-2:0)=M2tmp(-2:0)*xj
-            res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
+ 781        res_delta(-2:0)=res_delta(-2:0)+delta_s(-2:0)*xj*WS_NLO*extra
 c
 c     plot
             wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan

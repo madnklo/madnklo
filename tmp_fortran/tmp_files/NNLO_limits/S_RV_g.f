@@ -21,7 +21,7 @@ c     it returns 0 if i is not a gluon
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,ccBLO,triBLO,VNLO(-2:0),ccVNLO(-2:0),extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sil,sim,slm,ml2,mm2,siq,smq,z,x
+      double precision sil,sim,slm,ml2,mm2,siq,smq
       double precision eik0,eik1(-2:0),eik2(-2:0)
       double precision res_delta(-2:0)
 c     set logical doplot
@@ -55,12 +55,6 @@ c     external
       integer v_returncode
       integer v_nsquaredso_loop
       real*8 , allocatable :: v_prec_found(:)
-c     TODO: fix hard-coded ncolorcorr
-      integer ncolorcorrelators
-      parameter (ncolorcorrelators=4)
-      integer color_correlators_to_consider(0:ncolorcorrelators)
-      real*8 color_correlated_evals(ncolorcorrelators, 0:3,0:nsquaredso)
-      common/v_ml5_1_1_color_correlations/color_correlators_to_consider,color_correlated_evals
       double precision pmass(nexternal)
       include 'pmass.inc'
 c
@@ -151,7 +145,6 @@ c     renormalisation scale for the remapped kinematics xpb
             call %(V_long_proc_prefix)ssloopmatrix_thres(xpb,v_matelem,-1.0d0,v_prec_found,v_returncode)
             VNLO(-2:0) = [(V_MATELEM(i,0), i=3,1,-1)]
             call %(V_long_proc_prefix)sget_ccvnlo(mb,lb,ccvnlo)
-            color_correlated_evals = 0d0
 c
 c     eikonals
             EIK0     =  SLM/(SIL*SIM) - ML2/SIL**2 - MM2/SIM**2
@@ -201,7 +194,7 @@ c
       enddo
 c
 c     apply flavour factor
-      ret(-2:0) = ret(-2:0)*DBLE(EPEM_UUX_DEN)/DBLE(EPEM_GUUX_DEN)*%(proc_prefix_real)s_fl_factor
+      ret(-2:0) = ret(-2:0)*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
 c
 c     sanity check
       if(abs(ret(0)).ge.huge(1d0).or.isnan(ret(0)))then
@@ -239,7 +232,7 @@ c     it returns 0 if i is not a gluon
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,ccBLO,triBLO,quadBLO(-2:0),extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sil,sim,slm,ml2,mm2,z,x
+      double precision sil,sim,slm,ml2,mm2
       double precision eik0,eik1(-2:0),eik2(-2:0)
 c     set logical doplot
       logical doplot

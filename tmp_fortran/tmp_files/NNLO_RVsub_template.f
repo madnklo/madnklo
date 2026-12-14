@@ -69,6 +69,8 @@ c
 c     call initialisation function
       if(firsttime)then
          call initialise_sector()
+         call set_mur_from_momenta(p,nexternal,leg_pdgs)
+         call %(NNLO_RV_proc_str)sme_accessor_hook(p,hel,alphas_current,ans)
          firsttime=.false.
       endif
 c
@@ -121,9 +123,6 @@ c     real sector function
       call get_W_NLO(isec,jsec)
 c
 c     possible cuts
-      call set_mur_from_momenta(p,nexternal,leg_pdgs)
-      alphas=alphas_current
-      call %(NNLO_RV_proc_str)sme_accessor_hook(p,hel,alphas,ans)
       real_cut=docut(p,nexternal,leg_pdgs,1)
       if(real_cut)goto 555
 c
@@ -138,6 +137,8 @@ c     real virtual
 c
 c     renormalisation scale for the (n+1)-body kinematics
 c     (set_mur also updates MU_R and the couplings used by MadLoop)
+      call set_mur_from_momenta(p,nexternal,leg_pdgs)
+      alphas=alphas_current
       CALL %(long_proc_prefix)sSLOOPMATRIX_THRES(P,MATELEM,-1.0D0,PREC_FOUND,RETURNCODE)
       RVNNLO(-2:0) = [(MATELEM(i,0), i=3,1,-1)]
       do i=-2,0
@@ -186,7 +187,7 @@ c     12-unresolved integrated counterterm
       endif
 
       I12NNLO = I12NNLO * xjac * %(NNLO_RV_proc_str)sfl_factor
-      
+
 c
 c     test coefficients of epsilon poles
       if(ntested.lt.ntest)then

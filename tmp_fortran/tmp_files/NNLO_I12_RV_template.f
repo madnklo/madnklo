@@ -23,7 +23,7 @@ c     DOUBLE_POLE = I12NNLO(-2)
       double precision sNLO(nexternal,nexternal),sLO(nexternal-1,nexternal-1)
       double precision I12NNLO(-2:0),pref
       double precision Is(-2:0),Ic(-2:0),Isc(-2:0)
-      double precision blo,ccblo,quadblo
+      double precision blo,blo_icd,blo_idc,ccblo,quadblo
       double precision Pgq,Pgq_sc,Ei_cd,Ei_ck,Ei_cr
       double precision C_l(nexternal),Cb_l
       double precision rho_ij_l,rhob_ij_l,rho_ji_l,rhob_ji_l
@@ -45,7 +45,6 @@ c     DOUBLE_POLE = I12NNLO(-2)
       double precision JhcIIR(-2:0),JhcIIRp(-2:0)
       double precision JhcJJR(-2:0),JhcKKRpp(-2:0)
       double precision pmass(nexternal)
-      DOUBLE PRECISION BLO_ICD, BLO_IDC, BLO_ICK
       include 'pmass.inc'
 c
 c     initialise
@@ -72,12 +71,6 @@ c
       Ic = 0d0
       Isc = 0d0
       I12nnlo = 0d0
-      blo = 0d0
-      BLO_ICD = 0d0
-      BLO_IDC = 0d0
-      BLO_ICK = 0d0
-      ccblo = 0d0
-      quadblo = 0d0
 c
 c     SOFT PART OF I^(12), eq. (4.47)
 c
@@ -105,11 +98,13 @@ c
 c
           cb = mapped_labels(c,i,c)
           db = mapped_labels(d,i,c)
-          CALL PHASE_SPACE_CS_INV(I,C,D,P,PB,NEXTERNAL,LEG_PDGS_%(NNLO_RV_proc_str)s,XJCS1,MAPPED_LABELS(:,I,C))
-          IF(DOCUT(PB,NEXTERNAL-1,UNDERLYING_LEG_PDGS,0))CYCLE
-          call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(PB,HEL,ALPHAS,ANS)
-
-          BLO_ICD = ANS(0)
+          call phase_space_cs_inv(i,c,d,p,pb,nexternal,leg_pdgs_%(NNLO_RV_proc_str)s,xjcs1,mapped_labels(:,i,c))
+          if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
+          call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
+          alphas=alphas_current
+          pref=8d0*pi*alphas
+          call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
+          blo_icd = ans(0)
 c
           do e=1,nexternal
             if(.not.isnloqcdparton(e)) cycle
@@ -126,11 +121,10 @@ c
                  !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,f)
                endif
                call get_Js(snlo(e,f), JsEF)
-               Is = Is + Ei_cd * JsEF * quadblo/2d0
+               Is = Is + pref * Ei_cd * JsEF * quadblo/2d0
              enddo
 c
              if(e.eq.i.or.e.eq.d) cycle
-c
              if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
                quadblo = 2d0 * Cf**2 * blo_icd
              else
@@ -139,17 +133,15 @@ c
                !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,d)
              endif
              call get_Js(snlo(d,e), JsDE)
-             Is = Is + Ei_cd * JsDE * quadblo
-c
-             
+             Is = Is + pref * Ei_cd * JsDE * quadblo
 c
              call phase_space_CS_inv(i,d,c,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,d))
              if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
+             call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
+             alphas=alphas_current
+             pref=8d0*pi*alphas
              call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-             cb = mapped_labels(c,i,d)
-             db = mapped_labels(d,i,d)
              blo_idc = ans(0)
-             ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,db)
 c
              if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
                quadblo = 2d0 * Cf**2 * blo_idc
@@ -159,11 +151,14 @@ c
                !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,d)
              endif
              call get_Js(snlo(d,e), JsDE)
-             Is = Is - Ei_cd * JsDE * quadblo
+             Is = Is - pref * Ei_cd * JsDE * quadblo
           enddo
 c
           call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
+          call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
+          alphas=alphas_current
+          pref=8d0*pi*alphas
           call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
           cb = mapped_labels(c,i,c)
           db = mapped_labels(d,i,c)
@@ -173,8 +168,8 @@ c
           call get_Js(snlo(i,d), JsID)
           call get_Js(snlo(c,d), JsCD)
           call get_Jhc(i, snlo(i,rp), JhcIIRp)
-          Is = Is - Ei_cd * Ca * (JsIC+JsID-JsCD) * ccblo
-          Is = Is - Ei_cd * JhcIIRp * ccblo
+          Is = Is - pref * Ei_cd * Ca * (JsIC+JsID-JsCD) * ccblo
+          Is = Is - pref * Ei_cd * JhcIIRp * ccblo
         enddo
       enddo
 c
@@ -182,74 +177,80 @@ c
       do k=1,nexternal
         if(.not.isnloqcdparton(k)) cycle
         if(k.eq.i) cycle
-c
         sik = snlo(i,k)
 c
-          do c=1,nexternal
-            if(.not.isnloqcdparton(c)) cycle
-            if(c.eq.i.or.c.eq.k) cycle
+        do c=1,nexternal
+          if(.not.isnloqcdparton(c)) cycle
+          if(c.eq.i.or.c.eq.k) cycle
+          cb = mapped_labels(c,i,c)
+          rb = mapped_labels(r,i,c)
+          kb = mapped_labels(k,i,c)
 c
-            cb = mapped_labels(c,i,c)
-            rb = mapped_labels(r,i,c)
-            kb = mapped_labels(k,i,c)
+          sck = snlo(c,k)
+          scr = snlo(c,r)
+          sic = snlo(i,c)
+          if(sic*sir*sik.le.0d0)then
+            write(77,*)'Inaccuracy 1 in I12_RV', sic,sir,sik
+            goto 999
+          endif
+          Ei_cr = scr / sic / sir
+          Ei_ck = sck / sic / sik
 c
-            sck = snlo(c,k)
-            scr = snlo(c,r)
-            sic = snlo(i,c)
-            if(sic*sir*sik.le.0d0)then
-              write(77,*)'Inaccuracy 1 in I12_RV', sic,sir,sik
+          do d=1,nexternal
+            if(c.eq.r) cycle
+            if(.not.isnloqcdparton(d)) cycle
+            if(d.eq.i.or.d.eq.c.or.d.eq.k.or.d.eq.r) cycle
+            db = mapped_labels(d,i,c)
+c
+            scd = snlo(c,d)
+            sid = snlo(i,d)
+            if(sic*sid.le.0d0)then
+              write(77,*)'Inaccuracy 1 in I12_RV', sic,sid
               goto 999
             endif
-            Ei_cr = scr / sic / sir
-            Ei_ck = sck / sic / sik
+            Ei_cd = scd / sic / sid
 c
-            do d=1,nexternal
-              if(c.eq.r) cycle
-              if(.not.isnloqcdparton(d)) cycle
-              if(d.eq.i.or.d.eq.c.or.d.eq.k.or.d.eq.r) cycle
-c
-              db = mapped_labels(d,i,c)
-c
-              scd = snlo(c,d)
-              sid = snlo(i,d)
-              if(sic*sid.le.0d0)then
-                 write(77,*)'Inaccuracy 1 in I12_RV', sic,sid
-                 goto 999
-              endif
-              Ei_cd = scd / sic / sid
-c
-              call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
-              if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
-              call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-              ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,db)
-              call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
-              Is = Is - JhcKKRpp * Ei_cd * ccblo
-            enddo
-c
-c     TODO: needs rpp in initial state for 2jets
-            if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)goto 11
-            if(c.eq.r)goto 11
-            call phase_space_CS_inv(i,c,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
-            if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 11
-            call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-            ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,rb)
-            call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
-            Is = Is - JhcKKRpp * 2d0 * Ei_cr * ccblo
-c
-c     TODO: needs rpp in initial state for 2jets
-c           temporary fix for checking I1-I12 at eps^-2 and eps^-1
-c           if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
- 11         call phase_space_CS_inv(i,c,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+            call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
+            call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
+            alphas=alphas_current
+            pref=8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-            blo = ans(0)
-            ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,kb)
-            call get_Jhc(k, snlo(k,i), JhcKKRpp)  ! should be snlo(k,rpp)
-            Is = Is - JhcKKRpp * 2d0 * Ei_ck * ccblo
-         enddo
+            ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,db)
+            call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
+            Is = Is - pref * JhcKKRpp * Ei_cd * ccblo
+          enddo
+c
+c         TODO: needs rpp in initial state for 2jets
+          if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)goto 11
+          if(c.eq.r)goto 11
+          call phase_space_CS_inv(i,c,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+          if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 11
+          call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
+          alphas=alphas_current
+          pref=8d0*pi*alphas
+          call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
+          ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,rb)
+          call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
+          Is = Is - pref * JhcKKRpp * 2d0 * Ei_cr * ccblo
+c
+c         TODO: needs rpp in initial state for 2jets
+c         temporary fix for checking I1-I12 at eps^-2 and eps^-1
+c         if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
+ 11       call phase_space_CS_inv(i,c,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+          if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
+          call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
+          alphas=alphas_current
+          pref=8d0*pi*alphas
+          call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
+          blo = ans(0)
+          ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,kb)
+          call get_Jhc(k, snlo(k,i), JhcKKRpp) ! should be snlo(k,rpp)
+          Is = Is - pref * JhcKKRpp * 2d0 * Ei_ck * ccblo
+        enddo
       enddo
 c
-      Is = pref * Is
+      Is = Is
 c
 c     COLLINEAR + SOFT-COLLINEAR PART OF I^(12), eq. (4.48-49), with i=g, j=q
 c
@@ -384,7 +385,7 @@ c
       call get_wc_nlo(isec,jsec,r)
       Ic  = -pref * Pgq/sij * Ic * Wc_nlo
 
-      
+
       Isc =  pref * Pgq_sc/sij * Isc * 1d0
 
 c     The rprime mapping needs to be implemented
@@ -394,7 +395,7 @@ c     the rprime dependence, evaluated with r rather than rprime.
 c     Only to test poles cancellation
       Ic(-1) = Ic(-1)  +  pref*Pgq/sij*alphas/2d0/pi*gamma_hc_q*blo*Wc_nlo
       Isc(-1) = Isc(-1) + pref*Pgq_sc/sij*alphas/2d0/pi*gamma_hc_q*blo
-c      
+c
 c
 c     FINAL RESULT: eq. (4.46)
 c

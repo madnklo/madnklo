@@ -116,7 +116,7 @@ c
                if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
                  quadblo = 2d0 * Cf**2 * blo_icd
                else
-                 write(77,*)'ee -> >2j is not implemented yet'
+                 write(*,*)'ee -> >2j is not implemented yet'
                  goto 999
                  !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,f)
                endif
@@ -128,30 +128,12 @@ c
              if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
                quadblo = 2d0 * Cf**2 * blo_icd
              else
-               write(77,*)'ee -> >2j is not implemented yet'
+               write(*,*)'ee -> >2j is not implemented yet'
                goto 999
                !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,d)
              endif
              call get_Js(snlo(d,e), JsDE)
              Is = Is + pref * Ei_cd * JsDE * quadblo
-c
-             call phase_space_CS_inv(i,d,c,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,d))
-             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
-             call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
-             alphas=alphas_current
-             pref=8d0*pi*alphas
-             call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
-             blo_idc = ans(0)
-c
-             if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-               quadblo = 2d0 * Cf**2 * blo_idc
-             else
-               write(77,*)'ee -> >2j is not implemented yet'
-               goto 999
-               !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,d)
-             endif
-             call get_Js(snlo(d,e), JsDE)
-             Is = Is - pref * Ei_cd * JsDE * quadblo
           enddo
 c
           call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
@@ -250,6 +232,50 @@ c         if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
         enddo
       enddo
 c
+c     mapping [idc]
+      do c=1,nexternal
+        if(.not.isnloqcdparton(c)) cycle
+        if(c.eq.i) cycle
+        do d=1,nexternal
+          if(.not.isnloqcdparton(d)) cycle
+          if(d.eq.i.or.d.eq.c) cycle
+c
+          scd = snlo(c,d)
+          sic = snlo(i,c)
+          sid = snlo(i,d)
+          if(sic*sid.le.0d0)then
+            write(77,*)'Inaccuracy 1 in I12_RV', sic, sid
+            goto 999
+          endif
+          Ei_cd = scd / sic / sid
+c
+          cb = mapped_labels(c,i,c)
+          db = mapped_labels(d,i,c)
+          do e=1,nexternal
+            if(.not.isnloqcdparton(e)) cycle
+            if(e.eq.i.or.e.eq.d) cycle
+c
+            call phase_space_CS_inv(i,d,c,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,d))
+            if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
+            call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
+            alphas=alphas_current
+            pref=8d0*pi*alphas
+            call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
+            blo_idc = ans(0)
+c
+            if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
+              quadblo = 2d0 * Cf**2 * blo_idc
+            else
+              write(77,*)'ee -> >2j is not implemented yet'
+              goto 999
+              !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,d)
+            endif
+            call get_Js(snlo(d,e), JsDE)
+            Is = Is - pref * Ei_cd * JsDE * quadblo
+          enddo
+        enddo
+      enddo
+c
       Is = Is
 c
 c     COLLINEAR + SOFT-COLLINEAR PART OF I^(12), eq. (4.48-49), with i=g, j=q
@@ -275,15 +301,15 @@ c
       rhob_ij_l = (Cb_l - C_l(i) - C_l(j)) / Cb_l
       rho_ji_l = (Cb_l + C_l(j) - C_l(i)) / Cb_l
       rhob_ji_l = (Cb_l - C_l(j) - C_l(i)) / Cb_l
-
 c
       do c=1,nexternal
         if(.not.isnloqcdparton(c)) cycle
         if(c.eq.i.or.c.eq.j) cycle
         do d=1,nexternal
-          if(.not.isnloqcdparton(d)) cycle
+         if(.not.isnloqcdparton(d)) cycle
           if(d.eq.i.or.d.eq.j.or.d.eq.c) cycle
           write(77,*)'ee -> >2j is not implemented yet'
+          goto 999
         enddo
 c
         cb = mapped_labels(c,i,j)
@@ -296,10 +322,10 @@ c
         call get_Js(snlo(i,c),JsIC)
         Ic = Ic + rho_ij_l * JsIC * ccblo
         Isc = Isc + Ca * JsIC * ccblo
-        if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-          write(77,*)'ee -> >2j is not implemented yet'
-          write(77,*)'cal B contribution for i=q, j=qx missing'
-        endif
+c        if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
+c          write(77,*)'ee -> >2j is not implemented yet'
+c          write(77,*)'cal B contribution for i=q, j=qx missing'
+c        endif
 c
  20     call phase_space_CS_inv(i,r,j,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
         if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
@@ -309,10 +335,10 @@ c
         call get_Js(snlo(j,c), JsJC)
         Ic = Ic + rho_ji_l * JsJC * ccblo
         Isc = Isc + (2d0*C_l(j)-Ca) * JsJC * ccblo
-        if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-          write(77,*)'ee -> >2j is not implemented yet'
-          write(77,*)'cal B contribution for i=q, j=qx missing'
-        endif
+c        if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
+c          write(77,*)'ee -> >2j is not implemented yet'
+c          write(77,*)'cal B contribution for i=q, j=qx missing'
+c        endif
       enddo
 c
       call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
@@ -370,10 +396,10 @@ c
       Isc = Isc / (-C_l(j))
       Isc = Isc + JhcIIR * blo
 c
-      if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
-        write(77,*)'ee -> >2j is not implemented yet'
-        write(77,*)'r prime contribution missing'
-      endif
+c      if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
+c        write(77,*)'ee -> >2j is not implemented yet'
+c        write(77,*)'r prime contribution missing'
+c      endif
 c
       sij=snlo(i,j)
       sir=snlo(i,r)
@@ -384,8 +410,6 @@ c
 c
       call get_wc_nlo(isec,jsec,r)
       Ic  = -pref * Pgq/sij * Ic * Wc_nlo
-
-
       Isc =  pref * Pgq_sc/sij * Isc * 1d0
 
 c     The rprime mapping needs to be implemented
@@ -396,12 +420,10 @@ c     Only to test poles cancellation
       Ic(-1) = Ic(-1)  +  pref*Pgq/sij*alphas/2d0/pi*gamma_hc_q*blo*Wc_nlo
       Isc(-1) = Isc(-1) + pref*Pgq_sc/sij*alphas/2d0/pi*gamma_hc_q*blo
 c
-c
 c     FINAL RESULT: eq. (4.46)
 c
       call get_ws_nlo(isec,jsec)
       I12NNLO = Is*Ws_nlo + Ic - Isc
-c
 c
       if(abs(I12NNLO(0)).ge.huge(1d0).or.isnan(I12NNLO(0)))then
          write(77,*)'Exception caught in int_counter_I12_NNLO',I12NNLO(0)

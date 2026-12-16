@@ -390,6 +390,8 @@ c         mapping [iml]
           endif
           eik_kr = skr/(sik*sir)
 
+          if(size(leg_pdgs).le.5)goto 777
+c         TODO: 3rd line of (5.19) absent for ee->2j
 c         mapping [irk]
           call phase_space_CS_inv(i,iref,k,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,iref))
           if(xjCS.eq.0d0)goto 999
@@ -403,6 +405,7 @@ c         mapping [irk]
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(kb,rb)
           delta_s(-1) = delta_s(-1) - pref*eik_kr*gamma_hc_l*ccblo
 
+c         mapping [ikr]
  12       call phase_space_CS_inv(i,k,iref,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,k))
           if(xjCS.eq.0d0)goto 999
           if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 12
@@ -417,7 +420,7 @@ c         mapping [irk]
         enddo
       enddo
 
-      res_delta = delta_s * ws_nlo
+ 777  res_delta = delta_s * ws_nlo
       res_delta = res_delta * xj*extra* %(proc_prefix_real)s_fl_factor
 c
 c     sanity check

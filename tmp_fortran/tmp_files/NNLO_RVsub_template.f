@@ -18,6 +18,7 @@ c     (n+1)-body NNLO integrand for vegas
       parameter(ntest=20)
       integer ntested
       save ntested
+      data ntested/0/
       double precision sNLO(nexternal,nexternal)
       double precision sLO(nexternal-1,nexternal-1)
       double precision RVNNLO(-2:0),KRVNNLO(-2:0)
@@ -35,7 +36,7 @@ c     TODO: understand x(mxdim) definition by Vegas
       common/comich/ich
       common/cfailure_count/nfail
       common/cfailure_stage/failure_stage
-      logical docut
+      logical docut,real_cut
       integer iU,iS,iB,iA
       common/cNLOmaplabels/iU,iS,iB,iA
       integer isec,jsec,ksec,lsec,iref
@@ -68,13 +69,15 @@ c
 c     call initialisation function
       if(firsttime)then
          call initialise_sector()
-         call %(NNLO_RV_proc_str)sme_accessor_hook(p,hel,alphas,ans)
+         call set_mur_from_momenta(p,nexternal,leg_pdgs)
+         call %(NNLO_RV_proc_str)sme_accessor_hook(p,hel,alphas_current,ans)
          firsttime=.false.
       endif
 c
 c     initialise
       int_real_virtual_%(isec)d_%(jsec)d=0d0
       WGT_CHAN=1d0
+      int_rv_i1=0d0
 c
 c     phase-space tests (for double pole, single pole, finite part)
       if(ntested.lt.ntest)then
@@ -115,8 +118,13 @@ c
 c     tiny technical phase-space cut to avoid fluctuations
       if(dotechcut(snlo,nexternal,tiny1)) goto 999
 c
+c     real sector function
+      call get_sig2(snlo,nexternal)
+      call get_W_NLO(isec,jsec)
+c
 c     possible cuts
-      if(docut(p,nexternal,leg_pdgs,1))goto 555
+      real_cut=docut(p,nexternal,leg_pdgs,1)
+      if(real_cut)goto 555
 c
 c     real virtual
       if (init) then
@@ -140,10 +148,6 @@ c     (set_mur also updates MU_R and the couplings used by MadLoop)
             goto 999
          endif
       enddo
-c
-c     real sector function
-      call get_sig2(snlo,nexternal)
-      call get_W_NLO(isec,jsec)
 c
 c     1-unresolved integrated counterterm
       call int_counter_I1_NNLO_%(isec)d_%(jsec)d(p,sNLO,sLO,I1NNLO,ierr)
@@ -181,15 +185,20 @@ c     12-unresolved integrated counterterm
          write(77,*)'ierr failure: RV',ierr,ich,failure_stage
          goto 999
       endif
+
+      I12NNLO = I12NNLO * xjac * %(NNLO_RV_proc_str)sfl_factor
+
 c
 c     test coefficients of epsilon poles
       if(ntested.lt.ntest)then
          ntested=ntested+1
          write(50,*)
          write(50,*)'Testing point # ', ntested
+         if(.not.real_cut)then
          write(50,*)'Double pole RV, I1, sum', RVNNLO(-2), I1NNLO(-2), RVNNLO(-2)+I1NNLO(-2)
          write(50,*)'Single pole RV, I1, sum', RVNNLO(-1), I1NNLO(-1), RVNNLO(-1)+I1NNLO(-1)
          write(50,*)
+         endif
          write(50,*)'Double pole KRV, I12, sum', KRVNNLO(-2), I12NNLO(-2), KRVNNLO(-2)+I12NNLO(-2)
          write(50,*)'Single pole KRV, I12, sum', KRVNNLO(-1), I12NNLO(-1), KRVNNLO(-1)+I12NNLO(-1)
          write(50,*)

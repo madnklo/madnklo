@@ -21,7 +21,7 @@ c     it returns 0 if i is not a gluon
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,ccBLO,triBLO,VNLO(-2:0),ccVNLO(-2:0),extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sil,sim,slm,ml2,mm2,siq,smq,z,x
+      double precision sil,sim,slm,ml2,mm2,siq,smq
       double precision eik0,eik1(-2:0),eik2(-2:0)
       double precision res_delta(-2:0)
 c     set logical doplot
@@ -55,12 +55,6 @@ c     external
       integer v_returncode
       integer v_nsquaredso_loop
       real*8 , allocatable :: v_prec_found(:)
-c     TODO: fix hard-coded ncolorcorr
-      integer ncolorcorrelators
-      parameter (ncolorcorrelators=4)
-      integer color_correlators_to_consider(0:ncolorcorrelators)
-      real*8 color_correlated_evals(ncolorcorrelators, 0:3,0:nsquaredso)
-      common/v_ml5_1_1_color_correlations/color_correlators_to_consider,color_correlated_evals
       double precision pmass(nexternal)
       include 'pmass.inc'
 c
@@ -151,7 +145,6 @@ c     renormalisation scale for the remapped kinematics xpb
             call %(V_long_proc_prefix)ssloopmatrix_thres(xpb,v_matelem,-1.0d0,v_prec_found,v_returncode)
             VNLO(-2:0) = [(V_MATELEM(i,0), i=3,1,-1)]
             call %(V_long_proc_prefix)sget_ccvnlo(mb,lb,ccvnlo)
-            color_correlated_evals = 0d0
 c
 c     eikonals
             EIK0     =  SLM/(SIL*SIM) - ML2/SIL**2 - MM2/SIM**2
@@ -201,7 +194,7 @@ c
       enddo
 c
 c     apply flavour factor
-      ret(-2:0) = ret(-2:0)*DBLE(EPEM_UUX_DEN)/DBLE(EPEM_GUUX_DEN)*%(proc_prefix_real)s_fl_factor
+      ret(-2:0) = ret(-2:0)*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
 c
 c     sanity check
       if(abs(ret(0)).ge.huge(1d0).or.isnan(ret(0)))then
@@ -239,7 +232,7 @@ c     it returns 0 if i is not a gluon
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,ccBLO,triBLO,quadBLO(-2:0),extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
-      double precision sil,sim,slm,ml2,mm2,z,x
+      double precision sil,sim,slm,ml2,mm2
       double precision eik0,eik1(-2:0),eik2(-2:0)
 c     set logical doplot
       logical doplot
@@ -320,6 +313,8 @@ c     eikonal double sum
             if(.not.isNLOQCDparton(m))cycle
             if(m.eq.i)cycle
             if(m.eq.l)cycle
+
+            DELTA_S = 0d0
 c
 c     Build B_lm^{(ilm)} and B_lm^{(iml)}
 c     The structure is such that we have
@@ -369,8 +364,8 @@ c     renormalisation scale for the remapped kinematics xpb_lm
             ccBLO_lm =%(proc_prefix_S_RV_g)s_GET_CCBLO(lb,mb)
             if(docut(xpb_lm,nexternal-1,underlying_leg_pdgs,0)) goto 778
 c
-            delta_s(-2) = delta_s(-2) + eik0*2d0*C_l*ccBLO_lm
-            delta_s(-1) = delta_s(-1) + eik0*ccBLO_lm*(4d0*C_l+gamma_hc_l)
+            delta_s(-2) = delta_s(-2) -ALPHAS/2d0/PI*PREF*eik0*2d0*C_l*ccBLO_lm
+            delta_s(-1) = delta_s(-1) -ALPHAS/2d0/PI*PREF*eik0*ccBLO_lm*(4d0*C_l+gamma_hc_l)
 c
 c     Sum over (e) ---> (t)
             do t=1,nexternal
@@ -430,9 +425,9 @@ c
                   delta_s(-1) = delta_s(-1)-eik0*1d0/2d0*dlog(spq/sbpq)*quadblo_pqlm
                   delta_s(0) = delta_s(0) + eik0*1d0/4d0*dlog(spq/sbpq)**2*quadblo_pqlm
 c
-                  M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
-                  M2tmp(-2:0) = M2tmp(-2:0)*xj
-                  res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
+                  M2TMP(-1:0) = M2TMP(-1:0) + alphas/2d0/pi*delta_s(-1:0)
+                  M2tmp(-1:0) = M2tmp(-1:0)*xj
+                  res_delta(-1:0)=res_delta(-1:0)+pref*M2tmp(-1:0)*WS_NLO*extra
 c
 c     plot
                   wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan
@@ -444,23 +439,22 @@ c
                enddo
             enddo
 c
-            lb=mapped_labels(l,i,m)
-            mb=mapped_labels(m,i,m)
+
 c
 c     renormalisation scale for the remapped kinematics xpb_ml
  778        call set_mur_from_momenta(xpb_ml,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
             pref=-8d0*pi*alphas
             call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb_ml,hel,alphas,ANS)
+            lb=mapped_labels(l,i,m)
+            mb=mapped_labels(m,i,m)
             ccBLO_ml = %(proc_prefix_S_RV_g)s_GET_CCBLO(lb,mb)
-            if(docut(xpb_lm,nexternal-1,underlying_leg_pdgs,0)) cycle
+            if(docut(xpb_ml,nexternal-1,underlying_leg_pdgs,0)) goto 781
 c
-            delta_s(-2) = delta_s(-2) - EIK0*2d0*C_l*ccBLO_ml
-            delta_s(-1) = delta_s(-1) - EIK0*ccBLO_ml*(4d0*C_l+gamma_hc_l)
+            delta_s(-2) = delta_s(-2) + ALPHAS/2d0/PI*PREF*EIK0*2d0*C_l*ccBLO_ml
+            delta_s(-1) = delta_s(-1) + ALPHAS/2d0/PI*PREF*EIK0*ccBLO_ml*(4d0*C_l+gamma_hc_l)
 c
-            M2TMP(-2:0) = M2TMP(-2:0) + alphas/2d0/pi*delta_s(-2:0)
-            M2tmp(-2:0)=M2tmp(-2:0)*xj
-            res_delta(-2:0)=res_delta(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
+ 781        res_delta(-2:0)=res_delta(-2:0)+delta_s(-2:0)*xj*WS_NLO*extra
 c
 c     plot
             wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan

@@ -14,7 +14,7 @@ c     i, j is a g-g pair, k is a q (or qb)
       include 'nsqso_born.inc'
       include 'input.inc'
       include 'run.inc'
-      integer i,j,k,r,a,b,m,ierr,nit
+      integer i,j,k,r,rr,a,b,m,ierr,nit
       integer ib,ab,bb,rb,mb,bbb,mbb
       double precision M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1),xsbb(nexternal-2,nexternal-2)
@@ -62,10 +62,14 @@ c     initialise
       damp=1d0
 c
 c     check sector topology
-      if(bsec.ne.csec.and.bsec.ne.dsec) then
+      if(bsec.ne.csec.and.bsec.ne.dsec.and.lsec.eq.0) then
         write (*,*) 'Wrong topology in M2_S_SC_ggq',asec,bsec,csec,dsec
         stop 1
       endif
+c
+c     TODO: maybe this can be fixed already in sectors_for_RR? -y
+      rr = r
+      if(lsec.ne.0) rr = jsec
 c
 c     check flavour match
       flavourmatch_ijjk = leg_PDGs(i).eq.leg_PDGs(j).and.abs(leg_PDGs(k)).le.5.and.leg_PDGs(i).ne.leg_PDGs(k)
@@ -107,7 +111,7 @@ c     fill mapped labels
 c
       ab = real_labels(a,i,a)
       bb = real_labels(b,i,a)
-      rb = real_labels(r,i,a)
+      rb = real_labels(rr,i,a)
       bbb = Born_labels(bb,bb,ab)
 c
 c     eikonal sum

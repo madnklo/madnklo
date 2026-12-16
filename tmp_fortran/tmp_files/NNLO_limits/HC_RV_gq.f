@@ -51,12 +51,6 @@ c     set logical doplot
       integer v_returncode
       integer v_nsquaredso_loop
       real*8 , allocatable :: v_prec_found(:)
-c     TODO: fix hard-coded ncolorcorr
-      integer ncolorcorrelators
-      parameter (ncolorcorrelators=4)
-      integer color_correlators_to_consider(0:ncolorcorrelators)
-      real*8 color_correlated_evals(ncolorcorrelators, 0:3,0:nsquaredso)
-      common/v_ml5_1_1_color_correlations/color_correlators_to_consider,color_correlated_evals
       double precision pmass(nexternal)
       include 'pmass.inc'
 c
@@ -120,7 +114,6 @@ c     call Born
       BLO = ANS(0)
       call %(V_long_proc_prefix)ssloopmatrix_thres(xpb,v_matelem,-1.0d0,v_prec_found,v_returncode)
       VNLO(-2:0) = [(V_MATELEM(i,0), i=3,1,-1)]
-      color_correlated_evals = 0d0
 c
 c     In the following equation the x variable is related to the quark energy
       M2_C_gq_0=BLO*CF*((1d0-x)+2d0*x/(1d0-x))
@@ -209,14 +202,14 @@ c     set logical doplot
       integer %(proc_prefix_real)s_fl_factor
       common/%(proc_prefix_real)s_flavour_factor/%(proc_prefix_real)s_fl_factor
       integer %(proc_prefix_real)s_den
-     common/%(proc_prefix_real)s_iden/%(proc_prefix_real)s_den
+      common/%(proc_prefix_real)s_iden/%(proc_prefix_real)s_den
       integer %(proc_prefix_HC_RV_gq)s_den
       common/%(proc_prefix_HC_RV_gq)s_iden/%(proc_prefix_HC_RV_gq)s_den
       integer isec,jsec,ksec,lsec,iref
       common/csecindices/isec,jsec,ksec,lsec,iref
       integer underlying_leg_pdgs(nexternal-1)
       common/c_U_PDGs/underlying_leg_pdgs
-      logical isnloqcdparton(nexternal)
+      include 'colored_partons.inc'
       double precision pmass(nexternal)
       include 'pmass.inc'
 c     initialise
@@ -384,8 +377,8 @@ c       mapping [irj]
         delta_C(-1) = delta_C(-1) - alphas*pref * Pij_r/sij * rho_ji*ccblo * (ljc-ljcr)
         delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * rho_ji*ccblo * (ljc2-ljcr2)
         if(i.eq.isec) then
-          delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljr-ljcr)
-          delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljr2-ljcr2)
+          delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljc-ljcr)
+          delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljc2-ljcr2)
         endif
       enddo
 
@@ -416,27 +409,27 @@ c       mapping [ijrp]
         endif
       enddo
 
-
+c     mapping [ijr] - mapping [irj]
       if(i.eq.isec) then
         call phase_space_CS_inv(i,j,r,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
         if(xjCS.eq.0d0) goto 999
         if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 21
-        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
         call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
         call getJhc(j, sjr, JhcJ)
         alphas=alphas_current
         pref=8d0*pi*alphas
-        delta_SC = delta_SC + alphas*pref * Ei_jr * JhcJ * ans(0)
+        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+        delta_SC = delta_SC + (2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
 
-         call phase_space_CS_inv(i,r,j,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
+ 21     call phase_space_CS_inv(i,r,j,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
         if(xjCS.eq.0d0) goto 999
- 21     if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 22
-        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 22
         call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
         call getJhc(j, sjr, JhcJ)
         alphas=alphas_current
         pref=8d0*pi*alphas
-        delta_SC = - delta_SC + (2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
+        call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
+        delta_SC = delta_SC - (2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
       endif
 
  22   ret = (delta_C-delta_SC) / (2d0*pi)

@@ -12,10 +12,10 @@ c     collinear limit C_(ia,ib) * Wcollinear  - S_(ia)C_(ia,ib) * Wsoftcollinear
       include 'leg_PDGs.inc'
       include 'input.inc'
       include 'run.inc'
-      integer ia,ib,ir,ierr,nit,parent_leg
+      integer ia,ib,ir,ierr,nit
       double precision pref,M2_SC_gq,M2_C_gq,wgt,wgts(1),wgtpl,wgt_chan,xj,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
-      double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),kt(0:3)
+      double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
       double precision sab,sar,sbr,x,damp
       double precision rnlo,ans(0:nsqso_born)
       integer, parameter :: hel = - 1
@@ -60,20 +60,15 @@ c     checks
          stop
       endif
 c
-c     possible cuts
-      if(docut(xpb,nexternal-1,real_leg_pdgs,1))return
-c
-c     overall kernel prefix
-c     renormalisation scale for the (mapped) kinematics of the matrix element
-      call set_mur_from_momenta(xpb,nexternal-1,real_leg_pdgs)
-      alphas=alphas_current
-      pref=8d0*pi*alphas
-c
 c     fill mapped labels (ijr)
       call fill_real_mapped_labels(ia,ib,leg_pdgs,real_leg_pdgs)
 c
 c     invariant quantities
       sab=xs(ia,ib)
+c
+c     possible cuts
+      if(docut(xpb,nexternal-1,real_leg_pdgs,1))return
+c
       sar=xs(ia,ir)
       sbr=xs(ib,ir)
       x=sbr/(sar+sbr)
@@ -84,12 +79,18 @@ c     safety check
          goto 999
       endif
 c
+c     overall kernel prefix
+c     renormalisation scale for the (mapped) kinematics of the matrix element
+      call set_mur_from_momenta(xpb,nexternal-1,real_leg_pdgs)
+      alphas=alphas_current
+      pref=8d0*pi*alphas
+c
 c     call Real
       call %(proc_prefix_HC_gq)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ANS)
       rnlo = ans(0)
 c
-      M2_C_gq=CF*((1d0-x)+2d0*x/(1d0-x))*rnlo
-      if(ia.eq.isec) M2_SC_gq=CF*2d0*x/(1d0-x)*rnlo
+      M2_C_gq=pref*CF*((1d0-x)+2d0*x/(1d0-x))*rnlo
+      if(ia.eq.isec) M2_SC_gq=pref*CF*2d0*x/(1d0-x)*rnlo
 c
 c     compute soft-collinear limit of sector function, eq. (C.53)
       call get_sig2(xsb,alpha_mod_bar,nexternal-1)
@@ -104,8 +105,8 @@ c     compute collinear limit of sector function, eq. (C.52)
       M2_C_gq=M2_C_gq*wc_nlo*wbar_nlo
 c
 c     include prefactors
-      M2_C_gq = M2_C_gq*dble(%(proc_prefix_HC_gq)s_den)/dble(%(proc_prefix_rr)s_den)*%(proc_prefix_rr)s_fl_factor*pref/sab*xj*extra
-      M2_SC_gq = M2_SC_gq*dble(%(proc_prefix_HC_gq)s_den)/dble(%(proc_prefix_rr)s_den)*%(proc_prefix_rr)s_fl_factor*pref/sab*xj*extra
+      M2_C_gq = M2_C_gq*dble(%(proc_prefix_HC_gq)s_den)/dble(%(proc_prefix_rr)s_den)*%(proc_prefix_rr)s_fl_factor/sab*xj*extra
+      M2_SC_gq = M2_SC_gq*dble(%(proc_prefix_HC_gq)s_den)/dble(%(proc_prefix_rr)s_den)*%(proc_prefix_rr)s_fl_factor/sab*xj*extra
       M2_HC_gq = M2_C_gq-M2_SC_gq
 c
       if(test_sector_function) then

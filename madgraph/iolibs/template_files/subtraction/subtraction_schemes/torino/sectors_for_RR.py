@@ -1927,7 +1927,7 @@ c       %s
         K2_4p_indices = ['isec,ksec', 'isec,ksec,lsec,jsec', 'ksec,isec,jsec,lsec', 'isec,ksec,lsec,jsec', 'ksec,isec,jsec,lsec', \
                          'isec,jsec,ksec,lsec', 'isec,jsec,ksec,lsec', 'isec,jsec,ksec,lsec', 'ksec,lsec,isec,jsec']
         K12_4p_indices = ['isec,ksec', 'isec,ksec,lsec', 'isec,ksec,lsec', \
-                          'ksec,isec,jsec', 'isec,jsec,ksec,lsec', 'ksec,lsec,isec,jsec']
+                          'ksec,isec,jsec', 'isec,jsec,ksec,lsec', 'isec,jsec,ksec,lsec']
 
         for i in range(0,len(all_4p_sector_list)):
             list_str_defK1 = []
@@ -2039,6 +2039,16 @@ c       %s
             # Loop on K1 cts
             # Recall that all_4p_K1_ct = [Si, HCij]
             ct_list = []
+            n_ext = max(index for sector in all_4p_sector_list for index in sector)
+            # 4p kernels that need the mutual recoiler: with exactly 2 jets in the final state
+            # another template (2j-only signature) is used instead of the general limit
+            kernels_2j_mutual = ['CC_gqgq', 'SS_gg_CC_gqgq', 'SC_ggq_CC_gqgq',
+                                 'HC_SC_ggq', 'HC_CC_gqgq', 'HC_SC_ggq_CC_gqgq']
+            def is_2j_kernel(name):
+                return (n_ext == 6 and name in kernels_2j_mutual)
+            def ct_tmp_file(name):
+                suffix = '_2j' if is_2j_kernel(name) else ''
+                return NNLO_IR_limits_tmp_path + name + suffix + '.f'
             for j in range(0, len(all_4p_K1_ct[i])):
                 if all_4p_K1_ct[i][j] ==  0:
                     continue
@@ -2047,11 +2057,17 @@ c       %s
                                        % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
                     list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
                     os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
-                elif j == 1: # C_ij
-                    list_str_M2_K1.append('K%s=K%s+M2_%s(%s,iref,xs,xp,xsb,xpb,wgt,xj,nitRR,1d0,wgt_chan,ierr)\n'
-                                       % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
-                    list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                elif j == 1: # HC_ij
+                    if (n_ext > 6): # more than 2 jets in the final state
+                        list_str_M2_K1.append('K%s=K%s+M2_%s(%s,iref,xs,xp,xsb,xpb,wgt,xj,nitRR,1d0,wgt_chan,ierr)\n'
+                                              % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
+                        list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
+                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                    elif (n_ext == 6): # exactly 2 jets in the final state
+                        list_str_M2_K1.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,nitRR,1d0,wgt_chan,ierr)\n'
+                                              % (all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j].split("_")[0], all_4p_K1_ct[i][j], K1_4p_indices[j]))
+                        list_str_M2_K1.append('if(ierr.eq.1)goto 999\n')
+                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K1_ct[i][j] + '_2j.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
 
                 # Extract underlying real string
                 self.get_uproc_str('Real', uB_all_4p_K1_ct[i][j], all_4p_K1_ct[i][j], dirpathR_head, replace_dict_limits,
@@ -2083,7 +2099,7 @@ c       KCC = CC_ijkl (1 + SS_ik - SC_ikl - SC_kij)"""
                     list_str_M2_K2.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                            % ('SS', 'SS', all_4p_K2_ct[i][j], K2_4p_indices[j]))
                     list_str_M2_K2.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K2_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                    os.system('cat ' + ct_tmp_file(all_4p_K2_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                     K2_sector_lists['SS'][tuple(sorted((isec,ksec)))].append(all_4p_sector_list[i])
                 elif j == 1: # + SC_ikl
                     list_str_M2_K2.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
@@ -2091,7 +2107,7 @@ c       KCC = CC_ijkl (1 + SS_ik - SC_ikl - SC_kij)"""
                     list_str_M2_K2.append('if(ierr.eq.1)goto 999\n')
                     if (write_SC): # just one call to the kernel is needed
                         write_SC = False
-                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K2_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                        os.system('cat ' + ct_tmp_file(all_4p_K2_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                     K2_sector_lists['SC'][(isec,min(ksec,lsec),max(ksec,lsec))].append(all_4p_sector_list[i])
                 elif j == 2: # + SC_kij
                     list_str_M2_K2.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
@@ -2099,7 +2115,7 @@ c       KCC = CC_ijkl (1 + SS_ik - SC_ikl - SC_kij)"""
                     list_str_M2_K2.append('if(ierr.eq.1)goto 999\n')
                     if (write_SC): # just one call to the kernel is needed
                         write_SC = False
-                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K2_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                        os.system('cat ' + ct_tmp_file(all_4p_K2_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                     K2_sector_lists['SC'][(ksec,min(isec,jsec),max(isec,jsec))].append(all_4p_sector_list[i])
                 elif j == 3: # - SS_ik SC_ikl
                     list_str_M2_K2.append('K%s=K%s-M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
@@ -2107,7 +2123,7 @@ c       KCC = CC_ijkl (1 + SS_ik - SC_ikl - SC_kij)"""
                     list_str_M2_K2.append('if(ierr.eq.1)goto 999\n')
                     if (write_SS_SC): # just one call to the kernel is needed
                         write_SS_SC = False
-                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K2_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                        os.system('cat ' + ct_tmp_file(all_4p_K2_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                     K2_sector_lists['SS_SC'][(isec,ksec,lsec)].append(all_4p_sector_list[i])
                 elif j == 4: # - SS_ik SC_kij
                     list_str_M2_K2.append('K%s=K%s-M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
@@ -2115,13 +2131,13 @@ c       KCC = CC_ijkl (1 + SS_ik - SC_ikl - SC_kij)"""
                     list_str_M2_K2.append('if(ierr.eq.1)goto 999\n')
                     if (write_SS_SC): # just one call to the kernel is needed
                         write_SS_SC = False
-                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K2_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                        os.system('cat ' + ct_tmp_file(all_4p_K2_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                     K2_sector_lists['SS_SC'][(ksec,isec,jsec)].append(all_4p_sector_list[i])
                 elif j == 5: # + CC_ijkl
                     list_str_M2_K2.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                            % ('CC', 'CC', all_4p_K2_ct[i][j], K2_4p_indices[j]))
                     list_str_M2_K2.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K2_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                    os.system('cat ' + ct_tmp_file(all_4p_K2_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                     K2_sector_lists['CCCC'][min((min(isec,jsec),max(isec,jsec)),(min(ksec,lsec),max(ksec,lsec)))[0], \
                                             min((min(isec,jsec),max(isec,jsec)),(min(ksec,lsec),max(ksec,lsec)))[1], \
                                             max((min(isec,jsec),max(isec,jsec)),(min(ksec,lsec),max(ksec,lsec)))[0], \
@@ -2131,7 +2147,7 @@ c       KCC = CC_ijkl (1 + SS_ik - SC_ikl - SC_kij)"""
                     list_str_M2_K2.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                            % ('CC', 'CC', all_4p_K2_ct[i][j], K2_4p_indices[j]))
                     list_str_M2_K2.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K2_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                    os.system('cat ' + ct_tmp_file(all_4p_K2_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                     K2_sector_lists['SS_CCCC'][min((min(isec,jsec),max(isec,jsec)),(min(ksec,lsec),max(ksec,lsec)))[0], \
                                                min((min(isec,jsec),max(isec,jsec)),(min(ksec,lsec),max(ksec,lsec)))[1], \
                                                max((min(isec,jsec),max(isec,jsec)),(min(ksec,lsec),max(ksec,lsec)))[0], \
@@ -2143,7 +2159,7 @@ c       KCC = CC_ijkl (1 + SS_ik - SC_ikl - SC_kij)"""
                     list_str_M2_K2.append('if(ierr.eq.1)goto 999\n')
                     if (write_SC_CC): # just one call to the kernel is needed
                         write_SC_CC = False
-                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K2_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                        os.system('cat ' + ct_tmp_file(all_4p_K2_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                     K2_sector_lists['SC_CCCC'][(isec,jsec,min(ksec,lsec),max(ksec,lsec))].append(all_4p_sector_list[i])
                 elif j == 8: # - SC_kij CC_ijkl
                     list_str_M2_K2.append('K%s=K%s-M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
@@ -2151,7 +2167,7 @@ c       KCC = CC_ijkl (1 + SS_ik - SC_ikl - SC_kij)"""
                     list_str_M2_K2.append('if(ierr.eq.1)goto 999\n')
                     if (write_SC_CC): # just one call to the kernel is needed
                         write_SC_CC = False
-                        os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K2_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                        os.system('cat ' + ct_tmp_file(all_4p_K2_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                     K2_sector_lists['SC_CCCC'][(ksec,lsec,min(isec,jsec),max(isec,jsec))].append(all_4p_sector_list[i])
                 # Extract underlying Born string
                 self.get_uproc_str('Born', uB_all_4p_K2_ct[i][j], all_4p_K2_ct[i][j], dirpathB_head, replace_dict_limits,
@@ -2182,32 +2198,33 @@ c       KHC_CC = C_ij (1-S_i) CC_ijkl (1 - SC_kij)"""
                     list_str_M2_K12.append('K%s=K%s+M2_%s(%s,iref,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                        % ('S_SS', 'S_SS', all_4p_K12_ct[i][j], K12_4p_indices[j]))
                     list_str_M2_K12.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K12_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                    os.system('cat ' + ct_tmp_file(all_4p_K12_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                 elif j == 1:  # + S_i SC_ikl
                     list_str_M2_K12.append('K%s=K%s+M2_%s(%s,iref,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                        % ('S_SC', 'S_SC', all_4p_K12_ct[i][j], K12_4p_indices[j]))
                     list_str_M2_K12.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K12_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                    os.system('cat ' + ct_tmp_file(all_4p_K12_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
                 elif j == 2:  # - S_i SS_ik SC_ikl
                     list_str_M2_K12.append('K%s=K%s-M2_%s(%s,iref,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                        % ('S_SC', 'S_SC', all_4p_K12_ct[i][j], K12_4p_indices[j]))
                     list_str_M2_K12.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K12_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
-                elif j == 3:  # + HC_ij SC_kij
-                    list_str_M2_K12.append('K%s=K%s+M2_%s(%s,iref,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
-                                       % ('HC_SC', 'HC_SC', all_4p_K12_ct[i][j], K12_4p_indices[j]))
+                    os.system('cat ' + ct_tmp_file(all_4p_K12_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                elif j == 3:  # + HC_ij SC_kij (2j mutual recoiler, no iref)
+                    list_str_M2_K12.append('K%s=K%s+M2_%s(%s%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
+                                       % ('HC_SC', 'HC_SC', all_4p_K12_ct[i][j], K12_4p_indices[j],
+                                          '' if is_2j_kernel(all_4p_K12_ct[i][j]) else ',iref'))
                     list_str_M2_K12.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K12_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
-                elif j == 4:  # + HC_ij CC_ijkl
-                    list_str_M2_K12.append('K%s=K%s+M2_%s(%s,iref,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
+                    os.system('cat ' + ct_tmp_file(all_4p_K12_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                elif j == 4:  # + HC_ij CC_ijkl TODO check - y
+                    list_str_M2_K12.append('K%s=K%s+M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                        % ('HC_CC', 'HC_CC', all_4p_K12_ct[i][j], K12_4p_indices[j]))
                     list_str_M2_K12.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K12_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
-                elif j == 5:  # - HC_ij SC_kij CC_ijkl
-                    list_str_M2_K12.append('K%s=K%s-M2_%s(%s,iref,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
+                    os.system('cat ' + ct_tmp_file(all_4p_K12_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                elif j == 5:  # - HC_ij SC_kij CC_ijkl TODO: check - y
+                    list_str_M2_K12.append('K%s=K%s-M2_%s(%s,xs,xp,wgt,xj,xjB,nitRR,1d0,wgt_chan,ierr)\n'
                                        % ('HC_CC', 'HC_CC', all_4p_K12_ct[i][j], K12_4p_indices[j]))
                     list_str_M2_K12.append('if(ierr.eq.1)goto 999\n')
-                    os.system('cat ' + NNLO_IR_limits_tmp_path + all_4p_K12_ct[i][j] + '.f >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
+                    os.system('cat ' + ct_tmp_file(all_4p_K12_ct[i][j]) + ' >> ' + NNLO_IR_limits_tmp_path + 'IR_tmp.f')
 
                 if all_4p_K12_ct[i][j] not in ct_list:
                     ct_list.append(all_4p_K12_ct[i][j])

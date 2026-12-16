@@ -270,8 +270,6 @@ c
       jb = mapped_labels(j,i,j)
       rb = mapped_labels(r,i,j)
 
-c     TODO: move mappings outside loops?
-
       do c=1,nexternal
         if(.not.isNLOQCDparton(c))cycle
         if(c.eq.i.or.c.eq.j) cycle
@@ -322,11 +320,15 @@ c       mapping [ijr]
         ccblo = %(proc_prefix_HC_RV_gq)s_get_ccblo(jb,cb)
         delta_C(-1) = delta_C(-1) + alphas*pref * Pij_r/sij * 2d0*ccblo * ljc
         delta_C( 0) = delta_C( 0) - alphas*pref * Pij_r/sij * 2d0*ccblo * ljc2
-        delta_C(-1) = delta_C(-1) + alphas*pref * Pij_r/sij * ans(0) * gamma_hc_l(c)
-        delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * ans(0) * phi_hc_l(c)
+        !the following terms vanish with their r' counterpart for ee->2j
+        !delta_C(-1) = delta_C(-1) + alphas*pref * Pij_r/sij * ans(0) * gamma_hc_l(c)
+        !delta_C( 0) = delta_C( 0) + alphas*pref * Pij_r/sij * ans(0) * phi_hc_l(c)
         if(i.eq.isec) then
           delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * 2d0*ccblo * (ljr-ljc)
           delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * 2d0*ccblo * (ljr2-ljc2)
+          !the following terms vanish with their r' counterpart for ee->2j
+          !delta_C(-1) = delta_C(-1) + alphas*pref * Ei_jr * ans(0) * gamma_hc_l(c)
+          !delta_C( 0) = delta_C( 0) + alphas*pref * Ei_jr * ans(0) * phi_hc_l(c)
         endif
 
 c       mapping [jri]

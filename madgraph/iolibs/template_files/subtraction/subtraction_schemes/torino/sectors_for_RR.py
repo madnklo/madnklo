@@ -1813,11 +1813,20 @@ c       %s
 
             replace_dict_double_real['mapping_str'] = mapping_str
 
+            # The sources of the sector (NNLO_K, NNLO_RRsub, driver_RR, testRR,
+            # NNLO_IR_limits) go to the sub-folder sector_<i>_<j>_<k>_<l> of the
+            # P* directory, where the executable is linked and run (as at NLO,
+            # see write_makefile_RR_file)
+            if label == 'ijjk':
+                secpath = self.sector_dir(dirpath, isec, jsec, jsec, ksec)
+            elif label == 'ijkj':
+                secpath = self.sector_dir(dirpath, isec, jsec, ksec, jsec)
+
             # write NNLO_K
             if label == 'ijjk':
-                filename = pjoin(dirpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
+                filename = pjoin(secpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
             elif label == 'ijkj':
-                filename = pjoin(dirpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
+                filename = pjoin(secpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_K_template.f")).read()
             file = file % replace_dict_ct
             writer(filename).writelines(file)
@@ -1852,9 +1861,9 @@ c       %s
 
             filename = []
             if label == 'ijjk':
-                filename = pjoin(dirpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
+                filename = pjoin(secpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
             elif label == 'ijkj':
-                filename = pjoin(dirpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
+                filename = pjoin(secpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_RRsub_template.f")).read()
             file = file % replace_dict_double_real
             writer(filename).writelines(file)
@@ -1862,23 +1871,23 @@ c       %s
             # write driver_RR
             UBgraphs = overall_sector_info[i]['Born_str']
             if label == 'ijjk':
-                self.write_driver_npt_template(writer, dirpath, dirmadnklo, i , isec, jsec, jsec, ksec, UBgraphs)
+                self.write_driver_npt_template(writer, secpath, dirmadnklo, i , isec, jsec, jsec, ksec, UBgraphs)
             elif label == 'ijkj':
-                self.write_driver_npt_template(writer, dirpath, dirmadnklo, i , isec, jsec, ksec, jsec, UBgraphs)
+                self.write_driver_npt_template(writer, secpath, dirmadnklo, i , isec, jsec, ksec, jsec, UBgraphs)
 
             # write test_RR
             if label == 'ijjk':
-                self.write_testRR_template_file(writer, dirpath, dirmadnklo, defining_process,
+                self.write_testRR_template_file(writer, secpath, dirmadnklo, defining_process,
                                    i, isec, jsec, jsec, ksec, all_3p_K1_ct, all_3p_K2_ct)
             elif label == 'ijkj':
-                self.write_testRR_template_file(writer, dirpath, dirmadnklo, defining_process,
+                self.write_testRR_template_file(writer, secpath, dirmadnklo, defining_process,
                                    i, isec, jsec, ksec, jsec, all_3p_K1_ct, all_3p_K2_ct)
 
             # write NNLO_IR_limits
             if label == 'ijjk':
-                filename = pjoin(dirpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
+                filename = pjoin(secpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
             elif label == 'ijkj':
-                filename = pjoin(dirpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
+                filename = pjoin(secpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
             file = open(NNLO_IR_limits_tmp_path + 'IR_tmp.f').read()
             file = file % replace_dict_limits
             writer(filename).writelines(file)
@@ -2257,8 +2266,11 @@ c       %s
 
             replace_dict_double_real['mapping_str'] = mapping_str
 
+            # sources of the sector in its sub-folder, as for the 3-parton sectors
+            secpath = self.sector_dir(dirpath, isec, jsec, ksec, lsec)
+
             # write NNLO_K
-            filename = pjoin(dirpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
+            filename = pjoin(secpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_K_template.f")).read()
             file = file % replace_dict_ct
             writer(filename).writelines(file)
@@ -2292,21 +2304,21 @@ c       %s
                     os.symlink(dirmadnklo + '/Template/Fortran_tmp/src_to_common/dummy_multich.f', dirpath + '/dummy_multich.f')
 
             filename = []
-            filename = pjoin(dirpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
+            filename = pjoin(secpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_RRsub_template.f")).read()
             file = file % replace_dict_double_real
             writer(filename).writelines(file)
 
             # write driver_RR
             UBgraphs = overall_sector_info[i+len(all_3p_sector_list)]['Born_str']
-            self.write_driver_npt_template(writer, dirpath, dirmadnklo, i , isec, jsec, ksec, lsec, UBgraphs)
+            self.write_driver_npt_template(writer, secpath, dirmadnklo, i , isec, jsec, ksec, lsec, UBgraphs)
 
             # write test_RR
-            self.write_testRR_template_file(writer, dirpath, dirmadnklo, defining_process,
+            self.write_testRR_template_file(writer, secpath, dirmadnklo, defining_process,
                                    i, isec, jsec, ksec, lsec, all_4p_K1_ct, all_4p_K2_ct)
 
             # write NNLO_IR_limits
-            filename = pjoin(dirpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
+            filename = pjoin(secpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
             #file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NLO_IR_limits_tmp.f")).read()
             file = open(NNLO_IR_limits_tmp_path + 'IR_tmp.f').read()
             file = file % replace_dict_limits
@@ -3535,6 +3547,8 @@ c     soft-collinear limit
         proc_str = ''
         files_str = ''
         sector_str = ''
+        sector_rule_str = ''
+        phony_str = '.PHONY:'
         all_str = 'all: libs'
         proc_str += """PROC_FILES= get_UnderlyingProc_PDGs.o matrix_%s.o""" % defining_process.shell_string(
             schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)
@@ -3585,12 +3599,25 @@ c     soft-collinear limit
             files_str += 'NNLO_K_%d_%d_%d_%d.o ' % (isec, jsec, c3p, d3p)
             files_str += '$(PROC_FILES) $(COMMON_FILES)\n'
             all_str += ' sector_%d_%d_%d_%d' % (isec, jsec, c3p, d3p)
+            # The sources of the sector are in sector_<i>_<j>_<k>_<l>/ (objects in
+            # $(OBJ), as the shared ones), and so is the executable; the target
+            # sector_<i>_<j>_<k>_<l> (phony, as the folder has the same name)
+            # builds it (as at NLO, see sectors.py)
+            sec = self.sector_name(isec, jsec, c3p, d3p)
+            phony_str += ' %s %s_libs' % (sec, sec)
+            sector_rule_str += """
+%%.o: %s/%%.f $(INCLUDE)
+\t$(DEFAULT_F_COMPILER) -c $(FFLAGS) $(FDEBUG) -o $(OBJ)/$@ $<
+""" % sec
             sector_str += """
-sector_%d_%d_%d_%d_libs: libs sector_%d_%d_%d_%d
+%s_libs: libs %s
 
-sector_%d_%d_%d_%d: $(FILES_%d_%d_%d_%d)
+%s: %s/%s
+
+%s/%s: $(FILES_%d_%d_%d_%d)
 \t$(DEFAULT_F_COMPILER) $(patsubst %%,$(OBJ)/%%,$(FILES_%d_%d_%d_%d)) $(LIBS) $(LIBSC) -o $@
-""" %(isec, jsec, c3p, d3p, isec, jsec, c3p, d3p, isec, jsec, c3p, d3p, isec, jsec, c3p, d3p, isec, jsec, c3p, d3p)
+""" % (sec, sec, sec, sec, sec, sec, sec, isec, jsec, c3p, d3p, isec, jsec, c3p, d3p)
+            self.write_sector_makefile(dirpath, isec, jsec, c3p, d3p)
 
         object_str = """
 %.o: %.f $(INCLUDE)
@@ -3607,9 +3634,9 @@ sector_%d_%d_%d_%d: $(FILES_%d_%d_%d_%d)
 
 %.o: $(PATH_TO_USR_FILES)/%.cc
 \t$(DEFAULT_CPP_COMPILER) -c $(CFLAGS) $(CDEBUG) $< -o $(OBJ)/$@ $(INC)
-"""
+""" + sector_rule_str
         replace_dict['object_str'] = object_str
-        replace_dict['sector_str'] = sector_str
+        replace_dict['sector_str'] = phony_str + '\n' + sector_str
         replace_dict['all_str'] = all_str
         replace_dict['files_str'] = files_str
 

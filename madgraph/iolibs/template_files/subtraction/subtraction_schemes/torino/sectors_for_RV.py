@@ -589,8 +589,15 @@ class SectorGeneratorRV(sectors.SectorGenerator):
             ###
 
             overall_sector_info[i]['Born_PDGs'] = getattr(PDGs_from_Born, "leg_PDGs_%s" % overall_sector_info[i]['Born_str'])
+            # The sources of the sector (NNLO_RV_IR_limits, NNLO_RVsub, driver,
+            # NNLO_KRV, NNLO_I1, NNLO_I12, testRV) go to the sub-folder
+            # sector_<isec>_<jsec> of the P* directory, where the executable is
+            # linked and run (as at NLO, see write_makefile_rv_file); MadLoop
+            # finds its resources in ../MadLoop5_resources from there
+            secpath = self.sector_dir(dirpath, isec, jsec)
+
             # write NNLO_RV_IR_limits
-            filename = pjoin(dirpath, 'NNLO_RV_IR_limits_%d_%d.f' % (isec, jsec))
+            filename = pjoin(secpath, 'NNLO_RV_IR_limits_%d_%d.f' % (isec, jsec))
             if os.path.lexists("%s/V_proc_prefix.txt" % dirpath):
                 os.remove("%s/V_proc_prefix.txt" % dirpath)
             os.symlink( "%s/proc_prefix.txt" % overall_sector_info[i]['path_to_Virt'], "%s/V_proc_prefix.txt" % dirpath )
@@ -612,34 +619,35 @@ class SectorGeneratorRV(sectors.SectorGenerator):
             replace_dict_int_real['long_proc_prefix'] = proc_RV_pref
             replace_dict_limits['NNLO_RV_proc_str'] = str(defining_process.shell_string(schannel=True,
                                                     forbid=True, main=False, pdg_order=False, print_id = False))
-            filename_int_real = pjoin(dirpath, 'NNLO_RVsub_%d_%d.f' % (isec, jsec))
+            filename_int_real = pjoin(secpath, 'NNLO_RVsub_%d_%d.f' % (isec, jsec))
             file_int_real = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_RVsub_template.f")).read()
             file_int_real = file_int_real % replace_dict_int_real
             writer(filename_int_real).writelines(file_int_real)
             UBgraphs = overall_sector_info[i]['Born_str']
-            self.write_driver_npo_rv_template(writer, dirpath, dirmadnklo, i , isec, jsec, UBgraphs)
+            self.write_driver_npo_rv_template(writer, secpath, dirmadnklo, i , isec, jsec, UBgraphs)
 
             # write NNLO_KRV
-            filename = pjoin(dirpath, 'NNLO_KRV_%d_%d.f' % (isec, jsec))
+            filename = pjoin(secpath, 'NNLO_KRV_%d_%d.f' % (isec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_KRV_template.f")).read()
             file = file % replace_dict_ct
             writer(filename).writelines(file)
 
             # write NNLO_I1
-            filename = pjoin(dirpath, 'NNLO_I1_%d_%d.f' % (isec, jsec))
+            filename = pjoin(secpath, 'NNLO_I1_%d_%d.f' % (isec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_I1_RV_template.f")).read()
             file = file % replace_dict_int_real
             writer(filename).writelines(file)
 
              # write NNLO_I12
-            filename = pjoin(dirpath, 'NNLO_I12_%d_%d.f' % (isec, jsec))
+            filename = pjoin(secpath, 'NNLO_I12_%d_%d.f' % (isec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_I12_RV_template.f")).read()
             file = file % replace_dict_limits
             writer(filename).writelines(file)
 
             # write testRV
             self.write_testRV_template_file(writer, dirpath, dirmadnklo, defining_process,
-                                                    i, isec, jsec, necessary_ct_list, mapping_str,all_sector_mass_list[i])
+                                                    i, isec, jsec, necessary_ct_list, mapping_str,all_sector_mass_list[i],
+                                                    secpath=secpath)
 
         # check on overall_sector_info length
         if len(overall_sector_info) != len(all_sector_list):
@@ -866,7 +874,10 @@ class SectorGeneratorRV(sectors.SectorGenerator):
     #===========================================================================
 
     def write_testRV_template_file(self, writer, dirpath, dirmadnklo, defining_process,
-                                        i, isec, jsec, necessary_ct_list, mapping_str,mass_list):
+                                        i, isec, jsec, necessary_ct_list, mapping_str,mass_list,
+                                        secpath=None):
+        """testRV_<isec>_<jsec>.f, written in secpath (the sector folder; default
+        dirpath, the P* directory, where proc_prefix.txt is read)"""
 
         replace_dict = {}
         replace_dict['isec'] = isec
@@ -934,7 +945,7 @@ c     spurious collinear limit
         replace_dict['mapping_str'] = mapping_str
 
         # write testRV
-        filename = pjoin(dirpath, 'testRV_%d_%d.f' %(isec,jsec) )
+        filename = pjoin(secpath if secpath else dirpath, 'testRV_%d_%d.f' %(isec,jsec) )
         file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/testRV_template.f")).read()
         file = file % replace_dict
         writer(filename).writelines(file)
@@ -1012,6 +1023,8 @@ c     spurious collinear limit
         proc_str = ''
         files_str = ''
         sector_str = ''
+        sector_rule_str = ''
+        phony_str = '.PHONY:'
         all_str = 'all: libs'
         # the RV matel is originally "loop_matrix.f" -- it is renamed "matrix_<str_proc>.f" for consistency
         os.rename("%s/RV_loop_matrix.f" % dirpath, "%s/matrix_%s.f" % (dirpath, defining_process.shell_string(
@@ -1051,12 +1064,25 @@ c     spurious collinear limit
             files_str += 'NNLO_I1_%d_%d.o ' % (isec, jsec)
             files_str += 'NNLO_I12_%d_%d.o $(PROCESS) $(PROC_FILES) $(COMMON_FILES)\n' % (isec, jsec)
             all_str += ' sector_%d_%d' % (isec, jsec)
+            # The sources of the sector are in sector_<isec>_<jsec>/ (objects in
+            # $(OBJ), as the shared ones), and so is the executable; the target
+            # sector_<isec>_<jsec> (phony, as the folder has the same name) builds
+            # it (as at NLO, see sectors.py)
+            sec = self.sector_name(isec, jsec)
+            phony_str += ' %s %s_libs' % (sec, sec)
+            sector_rule_str += """
+%%.o: %s/%%.f $(INCLUDE) | $(OBJ)/RV_polynomial.o
+\t$(DEFAULT_F_COMPILER) -c $(FFLAGS) $(FDEBUG) -o $(OBJ)/$@ $<
+""" % sec
             sector_str += """
-sector_%d_%d_libs: libs sector_%d_%d
+%s_libs: libs %s
 
-sector_%d_%d: $(FILES_%d_%d)
+%s: %s/%s
+
+%s/%s: $(FILES_%d_%d)
 \t$(DEFAULT_F_COMPILER) $(patsubst %%,$(OBJ)/%%,$(FILES_%d_%d)) $(LIBS) $(LIBSC) $(LINKLIBS) -o $@
-""" %(isec, jsec,isec, jsec,isec, jsec,isec, jsec,isec,jsec)
+""" % (sec, sec, sec, sec, sec, sec, sec, isec, jsec, isec, jsec)
+            self.write_sector_makefile(dirpath, isec, jsec)
 
         object_str = """
 %.o: %.f $(INCLUDE) | $(OBJ)/RV_polynomial.o
@@ -1070,9 +1096,9 @@ sector_%d_%d: $(FILES_%d_%d)
 
 %.o: $(PATH_TO_USR_FILES)/%.cc
 \t$(DEFAULT_CPP_COMPILER) -c $(CFLAGS) $(CDEBUG) $< -o $(OBJ)/$@ $(INC)
-"""
+""" + sector_rule_str
         replace_dict['object_str'] = object_str
-        replace_dict['sector_str'] = sector_str
+        replace_dict['sector_str'] = phony_str + '\n' + sector_str
         replace_dict['all_str'] = all_str
         replace_dict['files_str'] = files_str
 

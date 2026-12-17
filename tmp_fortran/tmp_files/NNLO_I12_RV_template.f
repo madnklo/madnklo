@@ -43,7 +43,7 @@ c     DOUBLE_POLE = I12NNLO(-2)
       double precision JsIC(-2:0),JsID(-2:0),JsJC(-2:0),JsCD(-2:0)
       double precision JsDE(-2:0),JsEF(-2:0)
       double precision JhcIIR(-2:0),JhcIIRp(-2:0)
-      double precision JhcJJR(-2:0),JhcKKRpp(-2:0)
+      double precision JhcJJR(-2:0),JhcKKRpp(-2:0),JK1hc(-2:0)
       double precision pmass(nexternal)
       include 'pmass.inc'
 c
@@ -203,7 +203,6 @@ c
             Is = Is - pref * JhcKKRpp * Ei_cd * ccblo
           enddo
 c
-c         TODO: needs rpp in initial state for 2jets
           if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)goto 11
           if(c.eq.r)goto 11
           call phase_space_CS_inv(i,c,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
@@ -216,9 +215,6 @@ c         TODO: needs rpp in initial state for 2jets
           call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
           Is = Is - pref * JhcKKRpp * 2d0 * Ei_cr * ccblo
 c
-c         TODO: needs rpp in initial state for 2jets
-c         temporary fix for checking I1-I12 at eps^-2 and eps^-1
-c         if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
  11       call phase_space_CS_inv(i,c,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
           call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
@@ -227,7 +223,20 @@ c         if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
           call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
           blo = ans(0)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,kb)
-          call get_Jhc(k, snlo(k,i), JhcKKRpp) ! should be snlo(k,rpp)
+          if(k.eq.j)then
+            if(iref1(k).eq.0)cycle
+            if(iref1(k).eq.isec.or.iref1(k).eq.jsec)cycle
+            call get_Jhc(k, snlo(k,iref1(k)), JhcKKRpp)
+          elseif(k.ne.j)then
+            if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.6)then
+              call get_JK1hc(i,j,k,snlo,JK1hc,ierr)
+              if(ierr.ne.0)return
+              JhcKKRPP = alphas/2d0/pi * JK1hc
+            else
+              write(*,*) "ee --> >2j is not implemented"
+              goto 999
+            endif
+          endif
           Is = Is - pref * JhcKKRpp * 2d0 * Ei_ck * ccblo
         enddo
       enddo
@@ -412,13 +421,26 @@ c
       Ic  = -pref * Pgq/sij * Ic * Wc_nlo
       Isc =  pref * Pgq_sc/sij * Isc * 1d0
 
-c     The rprime mapping needs to be implemented
-c     Since in the limit the recoiler dependence vanishes
-c     the following is the expression of the term containing
-c     the rprime dependence, evaluated with r rather than rprime.
-c     Only to test poles cancellation
-      Ic(-1) = Ic(-1)  +  pref*Pgq/sij*alphas/2d0/pi*gamma_hc_q*blo*Wc_nlo
-      Isc(-1) = Isc(-1) + pref*Pgq_sc/sij*alphas/2d0/pi*gamma_hc_q*blo
+c     mapping [ijr']
+      do k=1,nexternal
+        if(.not.isnloqcdparton(k)) cycle
+        if(k.ne.i.and.k.ne.j)then
+          if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.6)then
+            call phase_space_CS_inv(i,j,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+            if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
+            call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
+            blo = ans(0)
+            call get_JK1hc(i,j,k,snlo,JK1hc,ierr)
+            if(ierr.ne.0)return
+            JhcKKRPP = alphas/2d0/pi * JK1hc
+            Ic  = Ic  + pref*Pgq/sij*JhcKKRPP*blo*Wc_nlo
+            Isc = Isc + pref*Pgq_sc/sij*JhcKKRPP*blo
+          else
+            write(*,*) "ee --> >2j is not implemented"
+            goto 999
+          endif
+        endif
+      enddo
 c
 c     FINAL RESULT: eq. (4.46)
 c

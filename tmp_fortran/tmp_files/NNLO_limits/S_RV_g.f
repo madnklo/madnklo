@@ -417,10 +417,13 @@ c         mapping [ikr]
           call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ans)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(kb,rb)
           delta_s(-1) = delta_s(-1) + pref*eik_kr*gamma_hc_l*ccblo
+
+ 777      continue
+
         enddo
       enddo
 
- 777  res_delta = delta_s * ws_nlo
+      res_delta = delta_s * ws_nlo
       res_delta = res_delta * xj*extra* %(proc_prefix_real)s_fl_factor
 c
 c     sanity check

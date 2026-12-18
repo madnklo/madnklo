@@ -17,7 +17,10 @@ c     (n+2)-body NNLO integrand for vegas
       common/ciunitNLO/iunit
       integer ntested
       parameter(ntest=20)
-      save ievt,nthres,ntested
+c     number of IR-limit tests done (testRR log), also read by the
+c     driver (--test_only)
+      common/c_tests_RR/ntested
+      save ievt,nthres
       double precision int_double_real_no_cnt
       double precision sNNLO(nexternal,nexternal)
       double precision sNLO(nexternal-1,nexternal-1),sminNLO

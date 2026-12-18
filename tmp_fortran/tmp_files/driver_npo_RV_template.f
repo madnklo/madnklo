@@ -46,6 +46,15 @@ c
 c      double precision sum_err_rv_a,err_rv_a(N_MAX_CG)
       integer nwgt
       character*20 weights_info(1)
+c     test-only mode (command-line argument --test_only)
+      logical test_only
+      character*40 arg
+      integer iarg
+      double precision xtest(mxdim),wtest,ftest,ran2
+      external ran2
+      integer ntested_rv,ntest_rv
+      parameter(ntest_rv=20)
+      common/c_tests_RV/ntested_rv
       INCLUDE 'all_sector_list.inc'
 c
       nfail=0
@@ -86,6 +95,41 @@ c     phase-space dimension, same for all contributions to this folder
          region(i)=0d0
          region(i+ndim)=1d0
       enddo
+c
+c     test-only mode: './sector_%(isec)d_%(jsec)d --test_only' only runs the
+c     tests of the first points, as at the start of a normal run (IR
+c     limits of RV-KRV in testRV_%(isec)d_%(jsec)d.log, of I1-I12 in
+c     testI1_I12_%(isec)d_%(jsec)d.log, poles of RV+I1 and KRV+I12 in
+c     poles_RV_%(isec)d_%(jsec)d.log), without integration
+      test_only=.false.
+      do iarg=1,command_argument_count()
+         call get_command_argument(iarg,arg)
+         if(trim(arg).eq.'--test_only')test_only=.true.
+      enddo
+      if(test_only)then
+         open(unit=iu8,file='testRV_%(isec)d_%(jsec)d.log')
+         open(unit=iu81,file='testI1_I12_%(isec)d_%(jsec)d.log')
+         open(unit=iu0,file='poles_RV_%(isec)d_%(jsec)d.log')
+         open(unit=iu7,file='failures_RV_%(isec)d_%(jsec)d_test.log',status='replace')
+         ich=1
+         doplot=.false.
+         failure_stage='test'
+         ntested_rv=0
+         do i=1,100000
+            do j=1,ndim
+               xtest(j)=ran2(idum)
+            enddo
+            wtest=1d0
+            ftest=int_real_virtual_%(isec)d_%(jsec)d(xtest,wtest)
+            if(ntested_rv.ge.ntest_rv)exit
+         enddo
+         close(iu8)
+         close(iu81)
+         close(iu0)
+         close(iu7)
+         write(*,*)'Test only: tests written to testRV_%(isec)d_%(jsec)d.log,',' testI1_I12_%(isec)d_%(jsec)d.log, poles_RV_%(isec)d_%(jsec)d.log'
+         stop
+      endif
 c
 c     initialise histograms and open output files
 c     call histo_init
@@ -156,7 +200,7 @@ c
          write(*,*)'...done'
 c
 c     finalise histograms and output files
-      call analysis_end(1d0)
+      call analysis_end(1d0,'plot_RV_%(isec)d_%(jsec)d.dat')
       sum_err_rv = dsqrt(sum_err_rv)
 c      call histo_final('plot_RV_%(isec)d_%(jsec)d.dat',rescale_plot_RV)
 c      write(iu,*)

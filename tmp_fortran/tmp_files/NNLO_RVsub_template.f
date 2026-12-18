@@ -17,8 +17,9 @@ c     (n+1)-body NNLO integrand for vegas
       integer ntest
       parameter(ntest=20)
       integer ntested
-      save ntested
-      data ntested/0/
+c     number of tests done (testRV, testI1_I12 and poles_RV logs), also
+c     read by the driver (--test_only)
+      common/c_tests_RV/ntested
       double precision sNLO(nexternal,nexternal)
       double precision sLO(nexternal-1,nexternal-1)
       double precision RVNNLO(-2:0),KRVNNLO(-2:0)

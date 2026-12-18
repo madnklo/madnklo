@@ -46,7 +46,9 @@ C     sqrt(s)= center of mass energy
       REAL*8 BLO, pref, mu2
       integer ntested,ntest
       parameter(ntest=20)
-      save ntested
+c     number of pole tests done (test_poles_VV.log), also read by the
+c     driver (--test_only)
+      common/c_test_poles_VV/ntested
 C     
 C     GLOBAL VARIABLES
 C     

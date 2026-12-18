@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 """Collect the outputs of bin/run_all.py into one directory per run.
 
-    python3 Events/collect.py [MODE]        (MODE = B, V, R, NLOcorr, ALL; default ALL)
+    python3 Events/collect.py [MODE]        (MODE = B, V, R, NLOcorr, NLO, VV, RV, RR,
+                                             NNLOcorr, NNLO; default NLO)
 
 writes Events/run_<MODE>_<N>/ (N = 1, 2, ...: the first free number), with
   results.txt   cross sections of the contributions of MODE and of their sums
-                (V + R, B + V + R), with the renormalisation-scale variations;
-  tests.txt     summary of the test logs (V+I poles, IR limits of the sectors),
-                for the V and R contributions of MODE;
-  <X>.HwU       summed histograms, X = B, V, R, NLOcorr (V+R), NLO (B+V+R),
-                with the scale-variation weights, and <X>.gnuplot / .pdf for
-                the top combination(s) of MODE;
+                (V + R, B + V + R, VV + RV + RR, B + V + R + VV + RV + RR),
+                with the renormalisation-scale variations (not available yet
+                at NNLO);
+  tests.txt     summary of the test logs (poles of V+I, VV+I2+IRV, RV+I1,
+                KRV+I12; IR limits of the sectors of R, RV, RR), for the
+                contributions of MODE other than B;
+  <X>.HwU       summed histograms, X = B, V, R, VV, RV, RR, NLOcorr (V+R),
+                NLO (B+V+R), NNLOcorr (VV+RV+RR), NNLO (all), with the
+                scale-variation weights, and <X>.gnuplot / .pdf for the
+                combination(s) of MODE;
   sources.txt   the files used, and when the run_all.py runs finished;
   proc_card.dat, run_card.dat, param_card.dat, damping_factors.inc
-                (and MadLoopParams.dat if V is collected)   copies of the cards:
+                (and MadLoopParams.dat if V, VV or RV is collected)   copies of the cards:
                 proc_card.dat has the MG5 commands that generated the
                 output (model, process, subtraction scheme, options);
   <analysis>.f  copy of the analysis file (Common_Files/, 'analysis' in
@@ -119,18 +124,29 @@ def extract_sigma_variations(path: str) -> List[Tuple[Tuple[float, float], float
 EVENTS_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.dirname(EVENTS_DIR)
 MANIFEST = os.path.join(EVENTS_DIR, "run_manifest.json")
-TOP_PATTERNS = {"B": "LO_*", "V": "NLO_V_*", "R": "NLO_R_*"}
-NAMES = {"B": "Born", "V": "virtual", "R": "real"}
+TOP_PATTERNS = {"B": "LO_*", "V": "NLO_V_*", "R": "NLO_R_*",
+                "VV": "NNLO_VV_*", "RV": "NNLO_RV_*", "RR": "NNLO_RR_*"}
+NAMES = {"B": "Born", "V": "virtual", "R": "real",
+         "VV": "double virtual", "RV": "real-virtual", "RR": "double real"}
 # as in bin/run_all.py
 MODES = {
     "B": ["B"],
     "V": ["V"],
     "R": ["R"],
     "NLOcorr": ["V", "R"],
-    "ALL": ["B", "V", "R"],
+    "NLO": ["B", "V", "R"],
+    "VV": ["VV"],
+    "RV": ["RV"],
+    "RR": ["RR"],
+    "NNLOcorr": ["VV", "RV", "RR"],
+    "NNLO": ["B", "V", "R", "VV", "RV", "RR"],
 }
+# contributions with test logs (all but the Born)
+TESTED = ("V", "R", "VV", "RV", "RR")
 # sums of contributions: (title in results.txt, name of the histograms, parts)
-COMBINATIONS = [("B + V + R", "NLO", ("B", "V", "R")),
+COMBINATIONS = [("B + V + R + VV + RV + RR", "NNLO", ("B", "V", "R", "VV", "RV", "RR")),
+                ("VV + RV + RR", "NNLOcorr", ("VV", "RV", "RR")),
+                ("B + V + R", "NLO", ("B", "V", "R")),
                 ("V + R", "NLOcorr", ("V", "R"))]
 
 
@@ -163,7 +179,7 @@ def files_from_manifest(label, key):
 
 def p1_files(label, file_glob):
     """Files matching file_glob in the P1_* directories of label and in their
-    sector_<i>_<j> sub-folders (real emission)."""
+    sector_* sub-folders (real emission, real-virtual, double real)."""
     found = []
     for sub in ("P1_*", os.path.join("P1_*", "sector_*")):
         found += glob.glob(os.path.join(OUTPUT_DIR, TOP_PATTERNS[label], "SubProcesses", sub, file_glob))
@@ -289,9 +305,15 @@ def results_lines(labels, summaries, show_files) -> List[str]:
             err = math.sqrt(sum(summaries[p].err2_sum for p in parts))
             lines.append(f"  total sigma [pb] : {value:.12g}")
             lines.append(f"  combined err [pb]: {err:.12g}")
-            lines.extend(format_variations(
-                combine_variations(*(summaries[p] for p in parts)),
-                sum(summaries[p].matched_files for p in parts), value))
+            without = [p for p in parts if not summaries[p].variations]
+            if not without:
+                lines.extend(format_variations(
+                    combine_variations(*(summaries[p] for p in parts)),
+                    sum(summaries[p].matched_files for p in parts), value))
+            elif len(without) < len(parts):
+                # the NNLO executables do not compute scale variations yet
+                lines.append(f"  scale variations: not available (none for "
+                             f"{', '.join(without)})")
         else:
             lines.append("  not available (missing contributions)")
         lines.append("")
@@ -334,7 +356,9 @@ def without_details(lines):
 # histograms (madgraph/various/histograms.py)
 HISTOGRAMS = os.path.join(OUTPUT_DIR, "..", "madgraph", "various", "histograms.py")
 # V: also seed_*_plot_VC.dat, the I + J + C integrated separately (npoints_VC > 0)
-PLOT_GLOBS = {"B": "seed_*_plot_B.dat", "V": "seed_*_plot_V*.dat", "R": "seed_*_plot_R_*_*.dat"}
+PLOT_GLOBS = {"B": "seed_*_plot_B.dat", "V": "seed_*_plot_V*.dat", "R": "seed_*_plot_R_*_*.dat",
+              "VV": "seed_*_plot_VV.dat", "RV": "seed_*_plot_RV_*_*.dat",
+              "RR": "seed_*_plot_RR_*_*_*_*.dat"}
 
 
 def run_command(cmd, log):
@@ -345,18 +369,29 @@ def run_command(cmd, log):
         subprocess.run(cmd, check=True, stdout=f, stderr=subprocess.STDOUT)
 
 
-def run_histograms_sum(input_files, out_prefix, log):
+def run_histograms_sum(input_files, out_prefix, log, central_only=False):
     run_command([
         HISTOGRAMS,
         *input_files,
         "--sum",
         "--HwU",
         # keep the scale-variation weights ('dyn= .. muR= .. muF= ..'), which
-        # histograms.py drops by default; MG5_aMC's combine_plots_HwU does the same
-        "--keep_all_weights",
+        # histograms.py drops by default; MG5_aMC's combine_plots_HwU does the same;
+        # files with different weights can only be summed without them
+        "--central_only" if central_only else "--keep_all_weights",
         "--no_open",
         f"--out={out_prefix}",
     ], log)
+
+
+def hwu_weights(path):
+    """The column header of a HwU file ('##& xmin & xmax & central value &
+    dy & <weights>'), which lists its weights."""
+    with open(path, errors="replace") as f:
+        for line in f:
+            if line.startswith("##&"):
+                return line.strip()
+    return ""
 
 
 def run_histograms_plot(prefix, log):
@@ -402,13 +437,20 @@ def make_plots(labels, plot_files):
             else:
                 problems.append(f"{label}.HwU not produced: no {NAMES[label]} histograms")
         to_plot = []
-        for _, name, parts in reversed(COMBINATIONS):    # V + R, then B + V + R
+        # V + R, B + V + R, then VV + RV + RR, B + V + R + VV + RV + RR
+        for _, name, parts in reversed(COMBINATIONS):
             if not all(p in labels for p in parts):
                 continue
             if all(available.get(p) for p in parts):
-                run_histograms_sum([os.path.abspath(f"{p}.HwU") for p in parts], name, log)
+                # the NNLO contributions have no scale-variation weights yet
+                central_only = len({hwu_weights(f"{p}.HwU") for p in parts}) > 1
+                run_histograms_sum([os.path.abspath(f"{p}.HwU") for p in parts], name, log,
+                                   central_only)
                 created.append(f"{name}.HwU")
                 to_plot.append(name)
+                if central_only:
+                    problems.append(f"{name}.HwU: central values only (its contributions "
+                                    f"do not all have the same scale-variation weights)")
             else:
                 problems.append(f"{name}.HwU not produced: missing contributions")
         if len(labels) == 1 and available.get(labels[0]):
@@ -507,8 +549,9 @@ def main() -> None:
                     "last bin/run_all.py run of each contribution of MODE into "
                     "Events/run_<MODE>_<N>/")
     parser.add_argument(
-        "mode", nargs="?", default="ALL", choices=list(MODES),
-        help="contributions to collect: B, V, R, NLOcorr = V+R, ALL = B+V+R (default ALL)")
+        "mode", nargs="?", default="NLO", choices=list(MODES),
+        help="contributions to collect: B, V, R, NLOcorr = V+R, NLO = B+V+R, VV, RV, RR, "
+             "NNLOcorr = VV+RV+RR, NNLO = B+V+R+VV+RV+RR (default NLO)")
     parser.add_argument(
         "--out", default=None,
         help="Name of the output directory (in Events/) instead of run_<MODE>_<N>")
@@ -524,7 +567,7 @@ def main() -> None:
         help="Also list the results_*.log files used in results.txt")
     parser.add_argument(
         "--no-tests", action="store_true",
-        help="Do not write tests.txt (summary of the V+I pole and IR-limit test logs)")
+        help="Do not write tests.txt (summary of the pole and IR-limit test logs)")
     parser.add_argument(
         "--no-plots", action="store_true",
         help="Do not sum the histograms nor make the plots")
@@ -539,12 +582,12 @@ def main() -> None:
         help="tests: tolerance on the best |R-K|/|K| reached in each limit (default 1e-3)")
     args = parser.parse_args()
     labels = MODES[args.mode]
-    test_labels = [label for label in labels if label in ("V", "R")]
+    test_labels = [label for label in labels if label in TESTED]
     do_tests = bool(test_labels) and not args.no_tests
     do_results = not args.tests_only
     do_plots = do_results and not args.no_plots
     if args.tests_only and not test_labels:
-        sys.exit(f"Nothing to test in mode {args.mode} (tests exist for V and R only)")
+        sys.exit(f"Nothing to test in mode {args.mode} (no tests for the Born)")
 
     # files first (so that an unusable set stops before creating anything)
     result_logs, plot_files = {}, {}
@@ -574,7 +617,7 @@ def main() -> None:
     cards = [("proc_card.dat", "proc_card.dat"), ("proc_card_mg5.dat", "proc_card.dat"),
              ("run_card.dat", "run_card.dat"), ("param_card.dat", "param_card.dat"),
              ("damping_factors.inc", "damping_factors.inc")]
-    if "V" in labels:
+    if any(label in labels for label in ("V", "VV", "RV")):
         cards.append(("MadLoopParams.dat", "MadLoopParams.dat"))
     sources = [(os.path.join(OUTPUT_DIR, "Cards", src), dst) for src, dst in cards]
     sources.append((os.path.join(OUTPUT_DIR, "Common_Files", analysis), analysis))

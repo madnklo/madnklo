@@ -46,6 +46,15 @@ c
 c      double precision sum_err_rr_a,err_rr_a(N_MAX_CG)
       integer nwgt
       character*20 weights_info(1)
+c     test-only mode (command-line argument --test_only)
+      logical test_only
+      character*40 arg
+      integer iarg
+      double precision xtest(mxdim),wtest,ftest,ran2
+      external ran2
+      integer ntested_rr,ntest_rr
+      parameter(ntest_rr=20)
+      common/c_tests_RR/ntested_rr
       INCLUDE 'all_sector_list.inc'
 c
       nfail=0
@@ -84,6 +93,36 @@ c     phase-space dimension, same for all contributions to this folder
          region(i)=0d0
          region(i+ndim)=1d0
       enddo
+c
+c     test-only mode: './sector_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d --test_only'
+c     only runs the IR-limit tests of the first ntest_rr points passing
+c     the cuts (testRR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log), as at the start of a normal
+c     run, without integration
+      test_only=.false.
+      do iarg=1,command_argument_count()
+         call get_command_argument(iarg,arg)
+         if(trim(arg).eq.'--test_only')test_only=.true.
+      enddo
+      if(test_only)then
+         open(unit=iu8,file='testRR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log')
+         open(unit=iu7,file='failures_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d_test.log',status='replace')
+         ich=1
+         doplot=.false.
+         failure_stage='test'
+         ntested_rr=0
+         do i=1,100000
+            do j=1,ndim
+               xtest(j)=ran2(idum)
+            enddo
+            wtest=1d0
+            ftest=int_double_real_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d(xtest,wtest)
+            if(ntested_rr.ge.ntest_rr)exit
+         enddo
+         close(iu8)
+         close(iu7)
+         write(*,*)'Test only:',ntested_rr,' points with IR limits',' written to testRR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log'
+         stop
+      endif
 c
 c     initialise histograms and open output files
 c      call histo_init
@@ -151,7 +190,7 @@ c
          write(*,*)'...done'
 c
 c     finalise histograms and output files
-      call analysis_end(1d0)
+      call analysis_end(1d0,'plot_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.dat')
       sum_err_rr = dsqrt(sum_err_rr)
 c      call histo_final('plot_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.dat', rescale_plot_RR)
 c      write(iu,*)

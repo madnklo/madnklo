@@ -52,6 +52,15 @@ c
       common/abchia/rcalls
       integer nwgt
       character*20 weights_info(1)
+c     test-only mode (command-line argument --test_only)
+      logical test_only
+      character*40 arg
+      integer iarg
+      double precision xtest(mxdim),wtest,ftest,ran2
+      external ran2
+      integer ntested_vv,ntest_vv
+      parameter(ntest_vv=20)
+      common/c_test_poles_VV/ntested_vv
 c
       nfail=0
       sum_vv=0d0
@@ -89,6 +98,37 @@ c     phase-space dimension, same for all contributions to this folder
          region(i)=0d0
          region(i+ndim)=1d0
       enddo
+c
+c     test-only mode: './double_virtual --test_only' only runs the pole
+c     test of VV+I2+IRV on the first ntest_vv points passing the cuts
+c     (test_poles_VV.log), as at the start of a normal run, without
+c     integration
+      test_only=.false.
+      do iarg=1,command_argument_count()
+         call get_command_argument(iarg,arg)
+         if(trim(arg).eq.'--test_only')test_only=.true.
+      enddo
+      if(test_only)then
+         open(unit=iu2,file='test_poles_VV.log')
+         open(unit=iu7,file='failures_VV_test.log',status='replace')
+         ich=1
+         doplot=.false.
+         failure_stage='test'
+         ntested_vv=0
+         do i=1,100000
+            do j=1,ndim
+               xtest(j)=ran2(idum)
+            enddo
+            wtest=1d0
+            ftest=int_double_virtual(xtest,wtest)
+            if(ntested_vv.ge.ntest_vv)exit
+         enddo
+         close(iu2)
+         close(iu7)
+         write(*,*)'Test only:',ntested_vv,
+     &        ' points with VV+I2+IRV poles written to test_poles_VV.log'
+         stop
+      endif
 c
 c     initialise histograms and open output files
       nwgt=1

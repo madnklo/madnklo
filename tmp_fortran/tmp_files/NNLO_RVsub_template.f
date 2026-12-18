@@ -188,6 +188,10 @@ c     12-unresolved integrated counterterm
       endif
 
       I12NNLO = I12NNLO * xjac * %(NNLO_RV_proc_str)sfl_factor
+c
+c     histograms of I12: its terms, at the kinematics of their mappings,
+c     with the weight they have in the integrand
+      if(doplot)call i12_plot_fill_%(isec)d_%(jsec)d(-xjac*%(NNLO_RV_proc_str)sfl_factor*wgt*wgt_chan)
 
 c
 c     test coefficients of epsilon poles

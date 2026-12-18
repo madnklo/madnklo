@@ -17,7 +17,7 @@ c     2-jet version (4p sectors only)
       include 'run.inc'
       integer i,j,k,r,m,ierr,nit,itmp,jtmp,ktmp
       integer ib,jb,kb,mb,jbb,mbb
-      double precision M2tmp,M2_C_SC_ggq,M2_SC_SC_ggq,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
+      double precision M2tmp,M2incC,M2_C_SC_ggq,M2_SC_SC_ggq,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xsbb(nexternal-2,nexternal-2)
       double precision ccBLO_ijr_kmj
@@ -160,7 +160,8 @@ c     TODO: some contributions are 0 for ee->jj
          M2tmp = 2d0*Pijr/sij*Ebk_jm*ccBLO_ijr_kmj
          M2tmp = M2tmp*pref*extra*%(proc_prefix_rr)s_fl_factor*xj
          M2tmp = M2tmp*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
-         M2_C_SC_ggq = M2_C_SC_ggq + M2tmp*wc_nlo*wsbar_nlo
+         M2incC = M2tmp*wc_nlo*wsbar_nlo
+         M2_C_SC_ggq = M2_C_SC_ggq + M2incC
 c
 c     soft-collinear soft-collinear kernel, eq. (C.34)
 c     TODO: some contributions are 0 for ee->jj
@@ -174,8 +175,9 @@ c     TODO: some contributions are 0 for ee->jj
          M2tmp = M2tmp*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
          M2_SC_SC_ggq = M2_SC_SC_ggq + M2tmp
 c
-c     plot
-         wgtpl=-M2tmp*wgt*wgt_chan
+c     plot both terms, C_SC - SC_SC: a two-factor K12 term, which enters
+c     the counterterm with a minus sign
+         wgtpl=+(M2incC-M2tmp)*wgt*wgt_chan
          wgts=wgtpl
 c     if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
          if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)

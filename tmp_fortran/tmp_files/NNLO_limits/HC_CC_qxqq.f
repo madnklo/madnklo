@@ -157,7 +157,8 @@ c
       call ct_log('KC_CC                  ',M2_HC_CC_qxqq)
 c
 c     plot
-      wgtpl=-M2_HC_CC_qxqq*wgt*wgt_chan
+c     plot sign: a two-factor K12 term, which enters the counterterm with a minus sign
+      wgtpl=+M2_HC_CC_qxqq*wgt*wgt_chan
       wgts=wgtpl
 c      if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
       if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)

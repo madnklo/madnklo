@@ -17,7 +17,7 @@ c     where  i, j are a g-g pair
       integer i,j,k,r
       integer l,m,ierr,nit,map1,map2
       integer jb,lb,mb,jbb,lbb,mbb
-      double precision pref,M2_C_SS_gg,M2_SC_SS_gg,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS2,extra,damp
+      double precision pref,M2_C_SS_gg,M2_SC_SS_gg,M2incC,M2incSC,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS2,extra,damp
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1),xsbb(nexternal-2,nexternal-2)
       double precision BLO,ccBLO
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),xpbb(0:3,nexternal-2)
@@ -172,14 +172,17 @@ c     renormalisation scale for the remapped kinematics xpbb
           ccBLO = %(proc_prefix_Born)s_get_ccBLO(mbb,lbb)
 c
 c         collinear double-soft kernel, eq. (76) on dropbox
-          M2_C_SS_gg = M2_C_SS_gg + (Pij/sij*Ebj_ml + Qij/sij*(+2d0/kt2*(ktkm/sbjm-ktkl/sbjl)**2+2d0*kmkl/sbjm/sbjl))*ccBLO * wc_nlo*wsbar_nlo
+          M2incC = pref*(Pij/sij*Ebj_ml + Qij/sij*(+2d0/kt2*(ktkm/sbjm-ktkl/sbjl)**2+2d0*kmkl/sbjm/sbjl))*ccBLO * wc_nlo*wsbar_nlo
+          M2_C_SS_gg = M2_C_SS_gg + M2incC
 c
 c         soft-collinear double-soft kernel, eq. (78) on dropbox
-          M2_SC_SS_gg = M2_SC_SS_gg+2d0*CA*Ei_jr*Ebj_ml*ccBLO * wsbar_nlo
+          M2incSC = pref*2d0*CA*Ei_jr*Ebj_ml*ccBLO * wsbar_nlo
+          M2_SC_SS_gg = M2_SC_SS_gg + M2incSC
 c
-c         plot
-          wgtpl = -(M2_C_SS_gg - M2_SC_SS_gg)
-          wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+c       plot this term: a two-factor K12 term, which enters the counterterm
+c       with a minus sign
+          wgtpl = +(M2incC - M2incSC)
+          wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
           wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
           wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
           wgts=wgtpl
@@ -192,8 +195,8 @@ c
 c     Double sum ends here
 c
 c     apply flavour factor
-      M2_C_SS_gg = M2_C_SS_gg*pref*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)* %(proc_prefix_rr)s_fl_factor
-      M2_SC_SS_gg = M2_SC_SS_gg*pref*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)* %(proc_prefix_rr)s_fl_factor
+      M2_C_SS_gg = M2_C_SS_gg*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)* %(proc_prefix_rr)s_fl_factor
+      M2_SC_SS_gg = M2_SC_SS_gg*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)* %(proc_prefix_rr)s_fl_factor
       M2_HC_SS_gg = M2_C_SS_gg - M2_SC_SS_gg
 c
       if(test_sector_function)then

@@ -158,12 +158,13 @@ c     renormalisation scale for the remapped kinematics xpbb
           pref=(8d0*pi*alphas)**2/2d0
           call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
           ccBLO = %(proc_prefix_Born)s_GET_CCBLO(mbb,lbb)
-          M2tmp = 2d0*Ei_ml*Ebj_ml*(2d0*CF**2*ans(0)+CA*ccBLO)*wsbar_nlo
+          M2tmp = pref*2d0*Ei_ml*Ebj_ml*(2d0*CF**2*ans(0)+CA*ccBLO)*wsbar_nlo
           M2_S_SS_gg = M2_S_SS_gg + M2tmp
 c
-c     plot
-          wgtpl = -M2tmp*ws_nlo
-          wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+c       plot this term: a two-factor K12 term, which enters the counterterm
+c       with a minus sign
+          wgtpl = +M2tmp*ws_nlo
+          wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
           wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
           wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
           wgts=wgtpl
@@ -222,12 +223,13 @@ c     renormalisation scale for the remapped kinematics xpbb
         pref=(8d0*pi*alphas)**2/2d0
         call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
         ccBLO = %(proc_prefix_Born)s_GET_CCBLO(mbb,bbb)
-        M2tmp = 2d0*Ei_bm*Ebj_bm*(2d0*CF**2*ans(0)+CA*ccBLO)*wsbar_nlo
+        M2tmp = pref*2d0*Ei_bm*Ebj_bm*(2d0*CF**2*ans(0)+CA*ccBLO)*wsbar_nlo
         M2_S_SS_gg = M2_S_SS_gg + M2tmp
 c
-c       plot
-        wgtpl = -M2tmp*ws_nlo
-        wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+c       plot this term: a two-factor K12 term, which enters the counterterm
+c       with a minus sign
+        wgtpl = +M2tmp*ws_nlo
+        wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
         wgts=wgtpl
@@ -289,8 +291,15 @@ c     renormalisation scale for the remapped kinematics xpbb
             pref=(8d0*pi*alphas)**2/2d0
             call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ANS)
             ccBLO_imj_mjl = %(proc_prefix_Born)s_GET_CCBLO(mbb,lbb)
-            M2tmp = -2d0*CA*Ei_jm*Ebj_ml*ccBLO_imj_mjl*wsbar_nlo
+            M2tmp = -pref*2d0*CA*Ei_jm*Ebj_ml*ccBLO_imj_mjl*wsbar_nlo
             M2_S_SS_gg = M2_S_SS_gg + M2tmp
+c           plot mapping (a) (it was not plotted)
+            wgtpl = +M2tmp*ws_nlo
+            wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+            wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+            wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
+            wgts=wgtpl
+            if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
 
 c           R->B mapping (b) : [imj,ljm]
             lbb = born_labels(lb,jb,lb)
@@ -305,12 +314,13 @@ c     renormalisation scale for the remapped kinematics xpbb
             pref=(8d0*pi*alphas)**2/2d0
             call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ANS)
             ccBLO_imj_ljm = %(proc_prefix_Born)s_GET_CCBLO(mbb,lbb)
-            M2tmp = -2d0*CA*Ei_jm*Ebj_ml*ccBLO_imj_ljm*wsbar_nlo
+            M2tmp = -pref*2d0*CA*Ei_jm*Ebj_ml*ccBLO_imj_ljm*wsbar_nlo
             M2_S_SS_gg = M2_S_SS_gg + M2tmp
 c
-c           plot
-            wgtpl = -M2tmp*ws_nlo
-            wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+c       plot this term: a two-factor K12 term, which enters the counterterm
+c       with a minus sign
+            wgtpl = +M2tmp*ws_nlo
+            wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
             wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
             wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
             wgts=wgtpl
@@ -320,7 +330,7 @@ c           if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
       enddo
 
 c
-      M2_S_SS_gg = M2_S_SS_gg*pref*ws_nlo*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      M2_S_SS_gg = M2_S_SS_gg*ws_nlo*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
       M2_S_SS_gg = M2_S_SS_gg * %(proc_prefix_rr)s_fl_factor
 c
       if(test_sector_function) M2_S_SS_gg = wsbar_nlo*ws_nlo

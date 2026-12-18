@@ -16,7 +16,7 @@ c     i, j is a g-g pair, k is a q (or qb)
       include 'run.inc'
       integer i,j,k,r,rr,a,b,m,ierr,nit
       integer ib,ab,bb,rb,mb,bbb,mbb
-      double precision M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
+      double precision M2tmp,M2inc,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1),xsbb(nexternal-2,nexternal-2)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),xpbb(0:3,nexternal-2)
       double precision sia,sib,sab,sim,sam,sbm,sbar,sbbr,sbab,zq
@@ -163,11 +163,13 @@ c     renormalisation scale for the remapped kinematics xpbb
         call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
         ccBLO = %(proc_prefix_Born)s_get_ccBLO(bbb,mbb)
 c
-        M2tmp = M2tmp+Ei_am*Pab_ima/sbab*rho_ab*ccblo*wcbar_nlo
+        M2inc = pref*Ei_am*Pab_ima/sbab*rho_ab*ccblo*wcbar_nlo
+        M2tmp = M2tmp+M2inc
 c
-c       plot
-        wgtpl = -M2tmp*ws_nlo
-        wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+c       plot this term: a two-factor K12 term, which enters the counterterm
+c       with a minus sign
+        wgtpl = +M2inc*ws_nlo
+        wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
         wgts=wgtpl
@@ -231,11 +233,13 @@ c     renormalisation scale for the remapped kinematics xpbb
         call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
         ccblo = %(proc_prefix_Born)s_get_ccBLO(bbb,mbb)
 c
-        M2tmp = M2tmp+Ei_bm*Pab_imb*rho_ba*ccblo*wcbar_nlo
+        M2inc = pref*Ei_bm*Pab_imb*rho_ba*ccblo*wcbar_nlo
+        M2tmp = M2tmp+M2inc
 c
-c       plot
-        wgtpl = -M2tmp*ws_nlo
-        wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+c       plot this term: a two-factor K12 term, which enters the counterterm
+c       with a minus sign
+        wgtpl = +M2inc*ws_nlo
+        wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
         wgts=wgtpl
@@ -244,7 +248,7 @@ c       gtpl)
         if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
       enddo
 c
-      M2_S_SC_ggq = M2tmp*pref*ws_nlo*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      M2_S_SC_ggq = M2tmp*ws_nlo*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
       M2_S_SC_ggq = M2_S_SC_ggq * %(proc_prefix_rr)s_fl_factor
 c
       if(test_sector_function) M2_S_SC_ggq = wcbar_nlo*ws_nlo

@@ -195,7 +195,8 @@ c     Including correct multiplicity factor
             M2_HC_SS_qqx=M2_HC_SS_qqx+pref*M2tmp*extra
 c
 c     plot
-            wgtpl=-pref*M2tmp*extra*wgt*wgt_chan
+c     plot sign: a two-factor K12 term, which enters the counterterm with a minus sign
+            wgtpl=+pref*M2tmp*extra*wgt*wgt_chan
             wgtpl=wgtpl*%(proc_prefix_rr)s_fl_factor
             wgts=wgtpl
 c            if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)

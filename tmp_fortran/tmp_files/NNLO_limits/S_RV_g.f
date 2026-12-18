@@ -331,6 +331,10 @@ c
             endif
             delta_s(-1) = delta_s(-1) - pref*eik_lm*ltm*quadblo
             delta_s(0)  = delta_s(0) + pref*eik_lm*ltm2*quadblo
+c           plot this term, at the kinematics of the mapping [ilm]
+            wgtpl = -pref*eik_lm*ltm2*quadblo*ws_nlo*xj*extra*%(proc_prefix_real)s_fl_factor*wgt*wgt_chan
+            wgts=wgtpl
+            if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
           enddo
 c
           do p=1,nexternal
@@ -356,6 +360,10 @@ c
               quadblo = 0d0
               delta_s(-1) = delta_s(-1) - pref*eik_lm*lpq*quadblo/2d0
               delta_s(0)  = delta_s(0) + pref*eik_lm*lpq2*quadblo/2d0
+c             plot this term, at the kinematics of the mapping [ilm]
+              wgtpl = -pref*eik_lm*lpq2*quadblo/2d0*ws_nlo*xj*extra*%(proc_prefix_real)s_fl_factor*wgt*wgt_chan
+              wgts=wgtpl
+              if(doplot.and.wgtpl.ne.0d0)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
             enddo
           enddo
 c

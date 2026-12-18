@@ -15,7 +15,7 @@ c     S(i) S(i,k) SC(i,k,l) kernel times WS_SS_SC
       include 'run.inc'
       integer i,j,k,r,rr,a,b,m,ierr,nit,itmp,jtmp,ktmp
       integer ib,ab,bb,rb,mb,bbb,mbb
-      double precision M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
+      double precision M2tmp,M2inc,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1),xsbb(nexternal-2,nexternal-2)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),xpbb(0:3,nexternal-2)
       double precision ccBLO_ima_bra,ccBLO_imb_arb
@@ -154,11 +154,13 @@ c       invariant quantities
         sam = xs(a,m)
         Ei_am = sam/sia/sim
 c
-        M2tmp = M2tmp+CA*Ei_am*Eba_br*ccBLO_ima_bra
+        M2inc = pref*CA*Ei_am*Eba_br*ccBLO_ima_bra
+        M2tmp = M2tmp+M2inc
 c
-c       plot
-        wgtpl = -M2tmp*ws_nlo
-        wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+c       plot this term: a three-factor K12 term, which enters the counterterm
+c       with a plus sign
+        wgtpl = -M2inc*ws_nlo
+        wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
         wgts=wgtpl
@@ -217,11 +219,13 @@ c       invariant quantities
         sbm = xs(b,m)
         Ei_bm = sbm/sib/sim
 c
-        M2tmp = M2tmp+(2d0*CF-CA)*Ei_bm*Eba_br*ccBLO_imb_arb
+        M2inc = pref*(2d0*CF-CA)*Ei_bm*Eba_br*ccBLO_imb_arb
+        M2tmp = M2tmp+M2inc
 c
-c       plot
-        wgtpl = -M2tmp*ws_nlo
-        wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+c       plot this term: a three-factor K12 term, which enters the counterterm
+c       with a plus sign
+        wgtpl = -M2inc*ws_nlo
+        wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
         wgts=wgtpl
@@ -230,7 +234,7 @@ c       gtpl)
         if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
       enddo
 c
-      M2_S_SS_gg_SC_ggq = M2tmp*pref*ws_nlo*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      M2_S_SS_gg_SC_ggq = M2tmp*ws_nlo*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
       M2_S_SS_gg_SC_ggq = M2_S_SS_gg_SC_ggq * %(proc_prefix_rr)s_fl_factor
 c
       if(test_sector_function) M2_S_SS_gg_SC_ggq = ws_nlo

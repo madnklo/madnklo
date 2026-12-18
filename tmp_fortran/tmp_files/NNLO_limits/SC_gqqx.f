@@ -212,7 +212,6 @@ c     TODO: some contributions are 0 for ee->jj
 c
 c     plot
          wgtpl=-M2tmp*wgt*wgt_chan
-         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
          wgts=wgtpl
 c     if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
          if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)

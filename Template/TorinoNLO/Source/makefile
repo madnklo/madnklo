@@ -118,12 +118,12 @@ libmodel: $(LIBDIR)libmodel.a
 libdhelas: $(LIBDIR)libdhelas.a
 
 clean:
-	rm -f *.o
+	rm -f *.o $(LIBDIR)libgeneric.a
 	rm -f param_card.inc run_card.inc
 	cd MODEL; make clean; cd ..
 	cd CERNLIB; make clean; cd ..
 	cd PDF; make clean; cd ..
-	cd DHELAS; make clean; cd ..
+	if [ -f DHELAS/makefile ]; then cd DHELAS; make clean; cd ..; fi
 	if [ -d $(CUTTOOLSDIR) ]; then cd $(CUTTOOLSDIR); make clean; cd ..; fi
 	if [ -d $(IREGIDIR) ]; then cd $(IREGIDIR); make clean; cd ..; fi
 	if [ -d $(STDHEPDIR) ]; then cd $(STDHEPDIR); make clean; cd ..; fi

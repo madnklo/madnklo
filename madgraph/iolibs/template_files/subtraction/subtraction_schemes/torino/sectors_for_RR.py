@@ -2328,10 +2328,10 @@ c       %s
 
 
 # #---------- Functions outside loop on sectors ----------#
-# ######### Write get_Born_PDGs.f & get_Real_PDGs.f
+# ######### Write get_UnderlyingProc_PDGs.f
 
-        self.write_get_Born_PDGs_file(writer, dirpath, overall_sector_info)
-        self.write_get_Real_PDGs_file(writer, dirpath, overall_sector_info)
+        # (get_Born_PDGs.f and get_Real_PDGs.f are not written: never compiled;
+        # the flavours of the underlying processes come from get_UnderlyingProc_PDGs.f)
         self.write_get_UnderLying_PDGs_file(writer, dirpath, overall_sector_info)
 
 ######### Write makefile_npt_template
@@ -2352,6 +2352,11 @@ c       %s
 ######### Link Born & Real files to each real process directory
 
         self.link_files_to_RR_dir(dirpath, overall_sector_info)
+
+######### Write virtual_recoilers.inc (included by imap.f) and remove unused files
+
+        self.write_virtual_recoilers_RR(writer, dirpath, overall_sector_info, PDGs_from_Born)
+        self.remove_unused_RR_files(dirpath, overall_sector_info)
 
 
 
@@ -2387,8 +2392,7 @@ c       %s
                 """ % (len(vv_rec), data_vv_rec)
             filename = pjoin(dirpath_double_virtual, 'double_virtual_recoilers.inc')
             writer(filename).writelines(file)
-            if not glob.glob('%s/double_virtual_recoilers.inc' % dirpath):
-                os.symlink( '%s/double_virtual_recoilers.inc' % dirpath_double_virtual, '%s/double_virtual_recoilers.inc' % dirpath)
+            # (included by the double-virtual code only: no link in the RR directory)
 
         return #all_sectors
 
@@ -2924,87 +2928,51 @@ c       %s
 
 
     #===========================================================================
-    # write 'get_Born_PDGs.f' & 'get_Real_PDGs.f' to find labels/flavours of n(+1)-body kinematics
+    # write 'virtual_recoilers.inc'; remove the unused files of the exporter
     #===========================================================================
 
-    def write_get_Born_PDGs_file(self, writer, dirpath, overall_sector_info):
-
-        file = ''
-        file += """ \
-          subroutine get_Born_PDGs(isec,jsec,ksec,lsec,nexternal_Born,Born_leg_PDGs)
-          implicit none
-          integer isec, jsec, ksec, lsec
-          integer nexternal_Born
-          integer Born_leg_PDGs(nexternal_Born)
-          \n"""
-
-        for i in range(0,len(overall_sector_info)):
-
-            replace_dict_tmp = {}
-            replace_dict_tmp['isec'] = overall_sector_info[i]['isec']
-            replace_dict_tmp['jsec'] = overall_sector_info[i]['jsec']
-            replace_dict_tmp['ksec'] = overall_sector_info[i]['ksec']
-            replace_dict_tmp['lsec'] = overall_sector_info[i]['lsec']
-            replace_dict_tmp['tmp_PDGs'] = overall_sector_info[i]['Born_PDGs']
-
-            if i == 0:
-                replace_dict_tmp['if_elseif'] = 'if'
-            else:
-                replace_dict_tmp['if_elseif'] = 'elseif'
-
-            file += """ \
-               %(if_elseif)s(isec.eq.%(isec)d.and.jsec.eq.%(jsec)d.and.ksec.eq.%(ksec)d.and.lsec.eq.%(lsec)d) then
-                  Born_leg_PDGs = %(tmp_PDGs)s \n""" % replace_dict_tmp
-
-        file += """ \
-          endif
-          return
-          end
-          """
-
-        filename = pjoin(dirpath, 'get_Born_PDGs.f')
+    def write_virtual_recoilers_RR(self, writer, dirpath, overall_sector_info, PDGs_from_Born):
+        """virtual_recoilers.inc of the P* directory, included by imap.f (whose
+        get_iref is used at NLO only): the (parent, recoiler) pairs of the
+        virtual of the underlying Born, as in the NLO real directories (there,
+        a link to the file of the NLO_V directory)"""
+        v_rec = []
+        for info in overall_sector_info:
+            if info['Born_str']:
+                v_rec = recoiler_function.get_virtual_recoiler(
+                    getattr(PDGs_from_Born, "leg_PDGs_%s" % info['Born_str']))
+                break
+        if not v_rec:
+            # no underlying Born: one dummy entry (a DATA statement cannot be empty)
+            v_rec = [(0, 0)]
+        data_v_rec = str(v_rec).replace('[','').replace(']','').replace(' ','').replace('(','').replace(')','')
+        file = """ \
+          integer, parameter :: len_iref = %d
+          integer iref(2,len_iref)
+          data iref/%s/
+          """ % (len(v_rec), data_v_rec)
+        filename = pjoin(dirpath, 'virtual_recoilers.inc')
+        if os.path.lexists(filename):
+            os.remove(filename)
         writer(filename).writelines(file)
-
         return True
 
-    def write_get_Real_PDGs_file(self, writer, dirpath, overall_sector_info):
 
-        file = ''
-        file += """ \
-          subroutine get_Real_PDGs(isec,jsec,ksec,lsec,nexternal_Real,Real_leg_PDGs)
-          implicit none
-          integer isec, jsec, ksec, lsec
-          integer nexternal_Real
-          integer Real_leg_PDGs(nexternal_Real)
-          \n"""
-
-        for i in range(0,len(overall_sector_info)):
-
-            replace_dict_tmp = {}
-            replace_dict_tmp['isec'] = overall_sector_info[i]['isec']
-            replace_dict_tmp['jsec'] = overall_sector_info[i]['jsec']
-            replace_dict_tmp['ksec'] = overall_sector_info[i]['ksec']
-            replace_dict_tmp['lsec'] = overall_sector_info[i]['lsec']
-            replace_dict_tmp['tmp_PDGs'] = overall_sector_info[i]['Real_PDGs']
-
-            if i == 0:
-                replace_dict_tmp['if_elseif'] = 'if'
-            else:
-                replace_dict_tmp['if_elseif'] = 'elseif'
-
-            file += """ \
-               %(if_elseif)s(isec.eq.%(isec)d.and.jsec.eq.%(jsec)d.and.ksec.eq.%(ksec)d.and.lsec.eq.%(lsec)d) then
-                  Real_leg_PDGs = %(tmp_PDGs)s \n""" % replace_dict_tmp
-
-        file += """ \
-          endif
-          return
-          end
-          """
-
-        filename = pjoin(dirpath, 'get_Real_PDGs.f')
-        writer(filename).writelines(file)
-
+    def remove_unused_RR_files(self, dirpath, overall_sector_info):
+        """Remove the configs_, props_, decayBW_ and leshouche_<proc>.f written by
+        the exporter for the double-real processes of the P* directory: the
+        multichannel of RR uses those of the underlying Born (links to
+        Common_Files, or the dummy ones), see write_makefile_RR_file"""
+        keep = set(['dummy'])
+        for info in overall_sector_info:
+            if info['Born_str']:
+                keep.add(info['Born_str'])
+        for kind in ('configs', 'props', 'decayBW', 'leshouche'):
+            for path in glob.glob(pjoin(dirpath, '%s_*.f' % kind)):
+                proc = os.path.basename(path)[len(kind) + 1:-2]
+                if proc in keep or os.path.islink(path):
+                    continue
+                os.remove(path)
         return True
 
 
@@ -3117,10 +3085,6 @@ c       %s
                 string2 = overall_sector_info[i]['alt_Real_str']
                 # Set up link to matrix elements and their spin_correlation files related to the the flavour-dependent Born string
                 if not glob.glob("%s/matrix_%s.f" % (dirpath, string2)):
-                    link_real = "%s/all_sector_list_real.inc" % dirpath
-                    if os.path.lexists(link_real):
-                        os.remove(link_real)
-                    os.symlink( "%s/all_sector_list.inc" % overall_sector_info[i]['alt_Real_path'], link_real )
                     os.symlink( "%s/matrix_%s.f" % (overall_sector_info[i]['alt_Real_path'], string2), "%s/matrix_%s.f" % (dirpath, string2) )
                     os.symlink( overall_sector_info[i]['alt_Real_path'] + '/%s_spin_correlations.inc' % string2, dirpath + '/%s_spin_correlations.inc' % string2 )
 
@@ -3135,10 +3099,6 @@ c       %s
                 string = overall_sector_info[i]['Real_str']
                 # Set up link to matrix elements and their spin_correlation files related to the the flavour-dependent Born string
                 if not glob.glob("%s/matrix_%s.f" % (dirpath, overall_sector_info[i]['Real_str'])):
-                    link_real = "%s/all_sector_list_real.inc" % dirpath
-                    if os.path.lexists(link_real):
-                        os.remove(link_real)
-                    os.symlink( "%s/all_sector_list.inc" % overall_sector_info[i]['path_to_Real'], link_real )
                     os.symlink( "%s/matrix_%s.f" % (overall_sector_info[i]['path_to_Real'], string), "%s/matrix_%s.f" % (dirpath, string) )
                     os.symlink( overall_sector_info[i]['path_to_Real'] + '/%s_spin_correlations.inc' % string, dirpath + '/%s_spin_correlations.inc' % string )
 

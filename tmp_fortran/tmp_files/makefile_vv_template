@@ -77,6 +77,8 @@ INCLUDE+=$(wildcard ./include/*.inc ./*.inc)
 SOURCE=../../Source
 
 FFLAGS+= -I$(INCLUDE0) -I$(INCLUDE1) -I$(INCLUDE2) -I$(SOURCE)
+# Fortran module files (.mod) go to $(OBJ), which gfortran also searches
+FFLAGS+= -J$(OBJ)
 
 PROCESS= MadLoopParamReader.o MadLoopCommons.o \
  $(patsubst $(DOTF),$(DOTO),$(wildcard VV_polynomial.f)) \
@@ -133,14 +135,16 @@ USR_FILES = cuts.o $(ANALYSIS).o alphaS.o HwU.o kinematics.o configs.o props.o d
 
 FILES = driver_vv.o $(PROCESS) $(COMMON_FILES) $(PROC_FILES) $(USR_FILES)
 
-all: libs virtual
+all: libs double_virtual
 
 %(virtual_str)s
 
 .PHONY: clean libs
+# clean: build products of this directory only (Source is cleaned by the
+# top-level makefile)
 clean:
-	rm -rf ./*.o $(OBJ)/*.o ../../lib/libdhelas.a
-	cd ../../../Source; make clean; cd -
+	rm -rf ./*.o $(OBJ)/*.o $(OBJ)/*.mod
+	rm -f double_virtual
 
 libs:
 	mkdir -p $(OBJ)

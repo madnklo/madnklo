@@ -79,6 +79,8 @@ INCLUDE+=$(wildcard ./include/*.inc ./*.inc)
 SOURCE=../../Source
 
 FFLAGS+= -I$(INCLUDE0) -I$(INCLUDE1) -I$(INCLUDE2) -I$(SOURCE)
+# Fortran module files (.mod) go to $(OBJ), which gfortran also searches
+FFLAGS+= -J$(OBJ)
 
 PROCESS= MadLoopParamReader.o MadLoopCommons.o \
  $(patsubst $(DOTF),$(DOTO),$(wildcard RV_polynomial.f)) \
@@ -145,9 +147,11 @@ $(OBJ)/RV_polynomial.o: RV_polynomial.f
 	$(DEFAULT_F_COMPILER) -c $(FFLAGS) $(FDEBUG) -o $(OBJ)/RV_polynomial.o RV_polynomial.f
 
 .PHONY: clean libs
+# clean: build products of this directory only (Source is cleaned by the
+# top-level makefile)
 clean:
-	rm -rf $(OBJ)/*.o ../../lib/libdhelas.a
-	cd ../../../Source; make clean; cd -
+	rm -rf $(OBJ)/*.o $(OBJ)/*.mod
+	rm -f $(foreach d,$(wildcard sector_*),$(d)/$(notdir $(d)))
 
 libs:
 	mkdir -p $(OBJ)

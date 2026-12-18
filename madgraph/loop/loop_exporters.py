@@ -814,8 +814,11 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
                        matrix_element.get('processes')[0],group_number,proc_id))
 
         #gl
-        self.write_NLO_V_template(writers.FortranWriter, matrix_element, group_number = group_number, proc_id = proc_id)
-        self.write_NLO_I_template(writers.FortranWriter, matrix_element)
+        # NLO_V_<proc>.f and NLO_I_<proc>.f: NLO virtual only (not compiled in
+        # the NNLO_RV directories)
+        if (self.dir_path).split('/')[-1][0:11] != 'NNLO_RV_x_R':
+            self.write_NLO_V_template(writers.FortranWriter, matrix_element, group_number = group_number, proc_id = proc_id)
+            self.write_NLO_I_template(writers.FortranWriter, matrix_element)
         self.link_files_from_Born_directory(matrix_element.get('processes')[0])
         self.link_files_common_directory()
         self.write_makefile_v_template(writers.FileWriter, matrix_element)
@@ -1123,7 +1126,11 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
         if((self.dir_path).split('/')[-1][0:11]== 'NNLO_VV_x_B'):
             user_linkfiles = ['driver_vv.f']
         else:
-            user_linkfiles = ['driver_v.f','NNLO_RV_sub.f','rv_mapped_labels_accessors.f','rv_mapped_labels_common.inc']
+            # driver_v.f: NLO virtual only (each RV sector has its own driver)
+            if (self.dir_path).split('/')[-1][0:11] == 'NNLO_RV_x_R':
+                user_linkfiles = ['NNLO_RV_sub.f','rv_mapped_labels_accessors.f','rv_mapped_labels_common.inc']
+            else:
+                user_linkfiles = ['driver_v.f','NNLO_RV_sub.f','rv_mapped_labels_accessors.f','rv_mapped_labels_common.inc']
         for file in user_linkfiles:
             cp(pjoin(self.dir_path,'../../Template/Fortran_tmp/src_to_common/%s' % file), cwd)
             
@@ -1314,7 +1321,7 @@ virtual: $(FILES)
 \t$(DEFAULT_CPP_COMPILER) -c $(CFLAGS) $(CDEBUG) $< -o $(OBJ)/$@ $(INC)
 """
         virtual_str = """
-virtual: $(FILES)
+double_virtual: $(FILES)
 \t$(DEFAULT_F_COMPILER) $(patsubst %,$(OBJ)/%,$(FILES)) $(LIBS) $(LIBSC) $(LINKLIBS) $(llhapdf) -o $@
 """
         replace_dict['object_str'] = object_str

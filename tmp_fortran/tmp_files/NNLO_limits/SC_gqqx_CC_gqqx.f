@@ -20,6 +20,11 @@ c     while j and k is a q qb pair
       double precision BLO_krj_irj,BLO_jrk_irk
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
       double precision xpbb(0:3,nexternal-2)
+c     kinematics and weight of each mapping, for the histograms
+      double precision xpbb_pl(0:3,nexternal-2,2)
+      double precision xsbb_pl(nexternal-2,nexternal-2,2)
+      double precision wpl(2),fpl
+      integer pdg_pl(nexternal-2,2),npl
       double precision ans(0:NSQSO_BORN)
       double precision sij,sik,sjk,sir,sjr,skr,zj,zk
       double precision Ei_jr,Ei_kr,Pjkr,wsc_cc_nnlo
@@ -137,7 +142,11 @@ c     renormalisation scale for the remapped kinematics xpbb
       alphas=alphas_current
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
-      BLO_krj_irj = ans(0)
+      BLO_krj_irj = pref*ans(0)
+c     store the kinematics of this mapping, for the histograms
+      xpbb_pl(:,:,1) = xpbb
+      xsbb_pl(:,:,1) = xsbb
+      pdg_pl(:,1) = Born_leg_pdgs
 c
 c     mapping 2: [jrk,irk]
       call fill_born_mapped_labels(ib,kb,real_leg_pdgs,born_leg_pdgs)
@@ -155,11 +164,17 @@ c     renormalisation scale for the remapped kinematics xpbb
       alphas=alphas_current
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
-      BLO_jrk_irk = ans(0)
+      BLO_jrk_irk = pref*ans(0)
+c     store the kinematics of this mapping, for the histograms
+      xpbb_pl(:,:,2) = xpbb
+      xsbb_pl(:,:,2) = xsbb
+      pdg_pl(:,2) = Born_leg_pdgs
 c
 c     soft-collinear double-collinear kernel, (C.18)
       M2tmp = CF*Pjkr/sjk*(CA/CF*Ei_jr*BLO_krj_irj+(2d0*CF-CA)/CF*Ei_kr*BLO_jrk_irk)
-      M2tmp = M2tmp*pref*wsc_cc_nnlo*extra*%(proc_prefix_rr)s_fl_factor*xj
+      wpl(1) = CF*Pjkr/sjk*CA/CF*Ei_jr*BLO_krj_irj
+      wpl(2) = CF*Pjkr/sjk*(2d0*CF-CA)/CF*Ei_kr*BLO_jrk_irk
+      M2tmp = M2tmp*wsc_cc_nnlo*extra*%(proc_prefix_rr)s_fl_factor*xj
       M2tmp = M2tmp*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
       M2_SC_gqqx_CC_gqqx = M2tmp
 c
@@ -168,10 +183,14 @@ c
       call ct_log('KSC_CC                 ',M2_SC_gqqx_CC_gqqx)
 c
 c     plot
-      wgtpl=+M2_SC_gqqx_CC_gqqx*wgt*wgt_chan
-      wgts=wgtpl
-c      if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-      if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+c     plot each term at the kinematics of its own mapping
+      fpl = wsc_cc_nnlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      if(doplot)then
+        do npl=1,2
+          wgts(1) = +wpl(npl)*fpl*wgt*wgt_chan
+          call analysis_fill(xpbb_pl(:,:,npl),xsbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl),wgts)
+        enddo
+      endif
 c
 c     sanity check
       if(abs(M2_SC_gqqx_CC_gqqx).ge.huge(1d0).or.isnan(M2_SC_gqqx_CC_gqqx))then

@@ -25,6 +25,11 @@ c     where  j, k is a q-qb pair while i is a g
       double precision Pjk_ira,Pjk_irb,Pjk_iba
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
       double precision xpbb(0:3,nexternal-2)
+c     kinematics and weight of each mapping, for the histograms
+      double precision xpbb_pl(0:3,nexternal-2,5)
+      double precision xsbb_pl(nexternal-2,nexternal-2,5)
+      double precision wpl(5),fpl
+      integer pdg_pl(nexternal-2,5),npl
       double precision ans(0:NSQSO_BORN)
       integer, parameter :: hel = - 1
       logical flavourmatch_ijjk,flavourmatch_ijkj
@@ -159,7 +164,11 @@ c     renormalisation scale for the remapped kinematics xpbb
       alphas=alphas_current
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
-      BLO_ira_jkr = ans(0)*wcbar_nlo
+      BLO_ira_jkr = pref*ans(0)*wcbar_nlo
+c     store the kinematics of this mapping, for the histograms
+      xpbb_pl(:,:,1) = xpbb
+      xsbb_pl(:,:,1) = xsbb
+      pdg_pl(:,1) = Born_leg_pdgs
 c
 c     mapping 2: [irb,jkr]
 c
@@ -205,7 +214,11 @@ c     renormalisation scale for the remapped kinematics xpbb
       alphas=alphas_current
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
-      BLO_irb_jkr = ans(0)*wcbar_nlo
+      BLO_irb_jkr = pref*ans(0)*wcbar_nlo
+c     store the kinematics of this mapping, for the histograms
+      xpbb_pl(:,:,2) = xpbb
+      xsbb_pl(:,:,2) = xsbb
+      pdg_pl(:,2) = Born_leg_pdgs
 c
 c     mapping 3: [iba,jkr]
       ab = real_labels(a,i,a)
@@ -247,9 +260,16 @@ c     renormalisation scale for the remapped kinematics xpbb
       alphas=alphas_current
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
-      BLO_iba_jkr = ans(0)*wcbar_nlo
+      BLO_iba_jkr = pref*ans(0)*wcbar_nlo
+c     store the kinematics of this mapping, for the histograms
+      xpbb_pl(:,:,3) = xpbb
+      xsbb_pl(:,:,3) = xsbb
+      pdg_pl(:,3) = Born_leg_pdgs
 c
       M2_S_CC_gqqx = CF*(rho_ab*Ei_ar*Pjk_ira*BLO_ira_jkr+rho_ba*Ei_br*Pjk_irb*BLO_irb_jkr-rhob_gq*Ei_jk*Pjk_iba*BLO_iba_jkr)
+      wpl(1) = CF*rho_ab*Ei_ar*Pjk_ira*BLO_ira_jkr
+      wpl(2) = CF*rho_ba*Ei_br*Pjk_irb*BLO_irb_jkr
+      wpl(3) = -CF*rhob_gq*Ei_jk*Pjk_iba*BLO_iba_jkr
 c
 c     building S(i)SC(i,a,b)C(i,j,k) according to eq.(18) on dropbox
 c
@@ -293,7 +313,11 @@ c     renormalisation scale for the remapped kinematics xpbb
       alphas=alphas_current
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
-      BLO_ira_bra = ans(0)*wcbar_nlo
+      BLO_ira_bra = pref*ans(0)*wcbar_nlo
+c     store the kinematics of this mapping, for the histograms
+      xpbb_pl(:,:,4) = xpbb
+      xsbb_pl(:,:,4) = xsbb
+      pdg_pl(:,4) = Born_leg_pdgs
 c
 c     mapping 2: [irb,arb]
       ab = real_labels(a,i,b)
@@ -335,13 +359,20 @@ c     renormalisation scale for the remapped kinematics xpbb
       alphas=alphas_current
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
-      BLO_irb_arb = ans(0)*wcbar_nlo
+      BLO_irb_arb = pref*ans(0)*wcbar_nlo
+c     store the kinematics of this mapping, for the histograms
+      xpbb_pl(:,:,5) = xpbb
+      xsbb_pl(:,:,5) = xsbb
+      pdg_pl(:,5) = Born_leg_pdgs
 c
       M2_S_SC_CC_gqqx = CF*(rho_ab*Ei_ar*Pjk_ira*BLO_ira_bra+rho_ba*Ei_br*Pjk_irb*BLO_irb_arb)
+c     (minus sign: S_HCC = S_CC - S_SC_CC)
+      wpl(4) = -CF*rho_ab*Ei_ar*Pjk_ira*BLO_ira_bra
+      wpl(5) = -CF*rho_ba*Ei_br*Pjk_irb*BLO_irb_arb
 c
 c     soft double-hardcollinear kernel, eq. (C.30) TODO: Q_ij contribution is zero for ee->jj
-      M2_S_CC_gqqx = M2_S_CC_gqqx*pref*ws12_nlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
-      M2_S_SC_CC_gqqx = M2_S_SC_CC_gqqx*pref*ws12_nlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      M2_S_CC_gqqx = M2_S_CC_gqqx*ws12_nlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      M2_S_SC_CC_gqqx = M2_S_SC_CC_gqqx*ws12_nlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
       M2_S_HCC_gqqx = M2_S_CC_gqqx - M2_S_SC_CC_gqqx
 c
       if(test_sector_function)then
@@ -354,10 +385,14 @@ c
       call ct_log('KS_SC_CC               ',M2_S_SC_CC_gqqx)
 c
 c     plot
-      wgtpl=+M2_S_HCC_gqqx*wgt*wgt_chan
-      wgts=wgtpl
-c      if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-      if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+c     plot each term at the kinematics of its own mapping
+      fpl = ws12_nlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
+      if(doplot)then
+        do npl=1,5
+          wgts(1) = +wpl(npl)*fpl*wgt*wgt_chan
+          call analysis_fill(xpbb_pl(:,:,npl),xsbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl),wgts)
+        enddo
+      endif
 c
 c     sanity check
       if(abs(M2_S_HCC_gqqx).ge.huge(1d0).or.isnan(M2_S_HCC_gqqx))then

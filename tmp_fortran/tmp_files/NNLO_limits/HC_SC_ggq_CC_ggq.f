@@ -77,11 +77,8 @@ c     check flavour match
         stop 1
       endif
 c
-c     overall kernel prefix
-c     renormalisation scale for the (mapped) kinematics of the matrix element
-      call set_mur_from_momenta(xpbb,nexternal-2,Born_leg_pdgs)
-      alphas=alphas_current
-      pref=(8d0*pi*alphas)**2
+c     overall kernel prefix: set below, once the mapped kinematics xpbb
+c     of the matrix element is known
 c
       if(leg_PDGs(j).eq.21)then
         Cj = CA
@@ -125,6 +122,10 @@ c     possible cuts
       if(ierr.eq.1)goto 999
 c
 c     call Born matrix element
+c     renormalisation scale for the remapped kinematics xpbb
+      call set_mur_from_momenta(xpbb,nexternal-2,Born_leg_pdgs)
+      alphas=alphas_current
+      pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
       BLO = ANS(0)
 c

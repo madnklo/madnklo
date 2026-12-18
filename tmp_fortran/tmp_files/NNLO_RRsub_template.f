@@ -167,6 +167,8 @@ c     counterterm
          write(77,*)'ierr failure: RR',ierr,ich,failure_stage
          write(77,*) 'int_double_real: '
          write(77,*) 'Something wrong in the counterterm', KNNLO
+c        the point gives zero: drop the histogram fills already made for it
+         if(doplot)call HwU_discard_point
          goto 999
       endif
 c

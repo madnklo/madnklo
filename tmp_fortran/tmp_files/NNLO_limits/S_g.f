@@ -125,12 +125,12 @@ c        safety check
             goto 999
          endif
          Ei_ca = xs(c,a)/xs(i,c)/xs(i,a)
-         M2tmp = 2d0*Ei_ca*ccRNLO*wbar_nlo*ws_nlo
+         M2tmp = pref*2d0*Ei_ca*ccRNLO*wbar_nlo*ws_nlo
          M2_S_g = M2_S_g + M2tmp
 c
 c     plot
          wgtpl = -M2tmp
-         wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+         wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
          wgtpl = wgtpl*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
          wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
          wgts = wgtpl
@@ -171,12 +171,12 @@ c        safety check
             goto 999
          endif
          Ei_cb = xs(c,b)/xs(i,c)/xs(i,b)
-         M2tmp = 2d0*Ei_cb*ccRNLO*wbar_nlo*ws_nlo
+         M2tmp = pref*2d0*Ei_cb*ccRNLO*wbar_nlo*ws_nlo
          M2_S_g = M2_S_g + M2tmp
 c
 c     plot
          wgtpl = -M2tmp
-         wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+         wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
          wgtpl = wgtpl*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
          wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
          wgts = wgtpl
@@ -187,8 +187,8 @@ c
 c     mapping 3: [iba]
       call phase_space_CS_inv(i,b,a,xp,xpb,nexternal,leg_PDGs,xjCS1,real_labels(:,i,b))
       if(xjCS1.eq.0d0)goto 999
-c     possible cuts
-      if(docut(xpb,nexternal-1,real_leg_pdgs,1))return
+c     possible cuts: drop this term, as in the loops above
+      if(docut(xpb,nexternal-1,real_leg_pdgs,1))goto 30
       call invariants_from_p(xpb,nexternal-1,xsb,ierr)
       if(ierr.eq.1)goto 999
 c
@@ -213,20 +213,21 @@ c     safety check
          goto 999
       endif
       Ei_ab = xs(a,b)/xs(i,a)/xs(i,b)
-      M2tmp = 2d0*Ei_ab*ccRNLO*wbar_nlo*ws_nlo
+      M2tmp = pref*2d0*Ei_ab*ccRNLO*wbar_nlo*ws_nlo
       M2_S_g = M2_S_g + M2tmp
 c
 c     plot
       wgtpl = -M2tmp
-      wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
+      wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
       wgtpl = wgtpl*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
       wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
       wgts = wgtpl
 c     if(doplot)call histo_fill(xpb,xsb,nexternal-1,wgtpl)
       if(doplot)call analysis_fill(xpb,xsb,nexternal-1,real_leg_pdgs,wgts)
 c
-c     Include correct pre-factors
-      M2_S_g = M2_S_g*pref*extra*damp*xj
+ 30   continue
+c     Include correct pre-factors (pref is in each term)
+      M2_S_g = M2_S_g*extra*damp*xj
       M2_S_g = M2_S_g*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
       M2_S_g = M2_S_g * %(proc_prefix_rr)s_fl_factor
 c

@@ -176,6 +176,8 @@ c     real-virtual counterterm
          write(77,*)'ierr failure: RV',ierr,ich,failure_stage
          write(77,*) 'int_real_virtual: '
          write(77,*) 'Something wrong in the RV counterterm', KRVNNLO
+c        the point gives zero: drop the histogram fills already made for it
+         if(doplot)call HwU_discard_point
          goto 999
       endif
 c
@@ -184,6 +186,8 @@ c     12-unresolved integrated counterterm
       if(ierr.ne.0)then
          nfail=nfail+1
          write(77,*)'ierr failure: RV',ierr,ich,failure_stage
+c        the point gives zero: drop the histogram fills already made for it
+         if(doplot)call HwU_discard_point
          goto 999
       endif
 

@@ -101,6 +101,7 @@ c
           cb = mapped_labels(c,i,c)
           db = mapped_labels(d,i,c)
           call phase_space_cs_inv(i,c,d,p,pb,nexternal,leg_pdgs_%(NNLO_RV_proc_str)s,xjcs1,mapped_labels(:,i,c))
+          if(xjcs1.eq.0d0)goto 998
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
           call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
@@ -143,6 +144,7 @@ c
           enddo
 c
           call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+          if(xjCS1.eq.0d0)goto 998
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
           call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
@@ -203,6 +205,7 @@ c
             Ei_cd = scd / sic / sid
 c
             call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+            if(xjCS1.eq.0d0)goto 998
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
             call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
@@ -218,6 +221,7 @@ c
           if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)goto 11
           if(c.eq.r)goto 11
           call phase_space_CS_inv(i,c,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+          if(xjCS1.eq.0d0)goto 998
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 11
           call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
@@ -230,6 +234,7 @@ c
           call i12_plot_add_%(isec)d_%(jsec)d(1,Is(0)-i12_old,pb,underlying_leg_pdgs)
 c
  11       call phase_space_CS_inv(i,c,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+          if(xjCS1.eq.0d0)goto 998
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
           call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
@@ -281,6 +286,7 @@ c
             if(e.eq.i.or.e.eq.d) cycle
 c
             call phase_space_CS_inv(i,d,c,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,d))
+            if(xjCS1.eq.0d0)goto 998
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
             call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
@@ -342,6 +348,7 @@ c
         cb = mapped_labels(c,i,j)
 c
         call phase_space_CS_inv(j,r,i,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+        if(xjCS1.eq.0d0)goto 998
         if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 20
         call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
         blo = ans(0)
@@ -359,6 +366,7 @@ c          write(77,*)'cal B contribution for i=q, j=qx missing'
 c        endif
 c
  20     call phase_space_CS_inv(i,r,j,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+        if(xjCS1.eq.0d0)goto 998
         if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
         call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
         blo = ans(0)
@@ -377,6 +385,7 @@ c        endif
       enddo
 c
       call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 21
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
@@ -397,6 +406,7 @@ c
       call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old,pb,underlying_leg_pdgs)
 c
  21   call phase_space_CS_inv(j,r,i,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 22
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
@@ -409,6 +419,7 @@ c
       call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old,pb,underlying_leg_pdgs)
 c
  22   call phase_space_CS_inv(i,r,j,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 23
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
@@ -425,6 +436,7 @@ c
       call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old,pb,underlying_leg_pdgs)
 c
  23   call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 24
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
@@ -434,6 +446,7 @@ c
       call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old,pb,underlying_leg_pdgs)
 c
  24   call phase_space_CS_inv(j,i,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 25
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
@@ -443,6 +456,7 @@ c
       call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old,pb,underlying_leg_pdgs)
 c
  25   call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_pdgs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 999
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
@@ -480,6 +494,7 @@ c     mapping [ijr']
         if(k.ne.i.and.k.ne.j)then
           if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.6)then
             call phase_space_CS_inv(i,j,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+            if(xjCS1.eq.0d0)goto 998
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
             call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
             blo = ans(0)
@@ -512,6 +527,9 @@ c
       endif
 
       return
+c     a mapping failed (zero jacobian: negative mapped energy, or massive
+c     mapping out of range): the point fails, as in the local counterterms
+ 998  write(77,*)'Zero jacobian of a mapping in int_counter_I12_NNLO'
  999  ierr=1
       return
       end
@@ -644,6 +662,11 @@ c     plot the terms of I12 with weight scale*(weight in I12NNLO(0))
       common/c_i12_plot/i12_p,i12_val,i12_nev,i12_tag,i12_pdg
       do n=1,i12_nev
          call invariants_from_p(i12_p(0,1,n),nexternal-1,sb,ierr)
+c        (should not happen: the mappings of I12 are checked)
+         if(ierr.ne.0)then
+            write(77,*)'i12_plot_fill: invariants failed, term not plotted'
+            cycle
+         endif
          wgts(1)=scale*i12_val(n)
          call analysis_fill(i12_p(0,1,n),sb,nexternal-1,i12_pdg(1,n),wgts)
       enddo

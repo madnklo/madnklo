@@ -416,7 +416,8 @@ c         mapping [irk]
 c         mapping [ikr]
  12       call phase_space_CS_inv(i,k,iref,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,k))
           if(xjCS.eq.0d0)goto 999
-          if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 12
+c         a cut drops this term (it used to jump back to label 12: endless loop)
+          if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 777
           call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
           pref=-8d0*pi*alphas * alphas/2d0/pi

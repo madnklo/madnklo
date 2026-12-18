@@ -163,7 +163,7 @@ c     pole-free combination RV+I1
       int_rv_i1 = int_rv_i1 * %(NNLO_RV_proc_str)sfl_factor
 c
 c     plot real virtual
-      wgtpl=int_rv_i1*wgt/nitRV*wgt_chan
+      wgtpl=int_rv_i1*wgt*wgt_chan
 c     if(doplot)call histo_fill(p,sNLO,nexternal,leg_pdgs,wgtpl)
       wgts=wgtpl
       if(doplot)call analysis_fill(p,sNLO,nexternal,leg_pdgs,wgts)

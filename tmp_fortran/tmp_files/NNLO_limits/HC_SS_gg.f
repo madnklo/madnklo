@@ -179,7 +179,7 @@ c         soft-collinear double-soft kernel, eq. (78) on dropbox
 c
 c         plot
           wgtpl = -(M2_C_SS_gg - M2_SC_SS_gg)
-          wgtpl = wgtpl*pref*extra*damp*xj*wgt/nit*wgt_chan
+          wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
           wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
           wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
           wgts=wgtpl

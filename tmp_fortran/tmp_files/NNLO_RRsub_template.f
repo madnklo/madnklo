@@ -154,7 +154,7 @@ c     full double real in sector Wijkl
       int_double_real_no_cnt=RNNLO*W_NNLO*xjac
 c
 c     plot double real
-      wgtpl=int_double_real_no_cnt*wgt/nitR*wgt_chan
+      wgtpl=int_double_real_no_cnt*wgt*wgt_chan
 c      if(doplot)call histo_fill(p,sNNLO,nexternal,leg_pdgs,wgtpl)
       wgts=wgtpl
       if(doplot) call analysis_fill(p,sNNLO,nexternal,leg_pdgs,wgts)

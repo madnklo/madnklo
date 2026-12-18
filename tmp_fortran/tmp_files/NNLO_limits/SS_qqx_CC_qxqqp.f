@@ -115,7 +115,7 @@ c     include correct multiplicity and flavour factors
       if(test_sector_function) M2_SS_qqx_CC_qxqqp = wss_cc_nnlo
 c
 c     plot
-      wgtpl=+M2_SS_qqx_CC_qxqqp*wgt/nit*wgt_chan
+      wgtpl=+M2_SS_qqx_CC_qxqqp*wgt*wgt_chan
       wgts=wgtpl
 c      if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
       if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)

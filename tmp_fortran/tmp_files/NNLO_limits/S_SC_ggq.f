@@ -167,7 +167,7 @@ c
 c
 c       plot
         wgtpl = -M2tmp*ws_nlo
-        wgtpl = wgtpl*pref*extra*damp*xj*wgt/nit*wgt_chan
+        wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
         wgts=wgtpl
@@ -235,7 +235,7 @@ c
 c
 c       plot
         wgtpl = -M2tmp*ws_nlo
-        wgtpl = wgtpl*pref*extra*damp*xj*wgt/nit*wgt_chan
+        wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
         wgts=wgtpl

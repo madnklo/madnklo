@@ -184,7 +184,7 @@ c
             ret(-2:0)=ret(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
 c
 c     plot
-            wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan
+            wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt*wgt_chan
             wgtpl = wgtpl*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
 c     if(doplot)call histo_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgtpl)
             wgts=wgtpl

@@ -166,7 +166,7 @@ c
 c
       call ct_log('KSS_SC_CC              ',M2_SS_GG_SC_ggq_CC_ggq)
 c     plot
-      wgtpl=-M2_SS_gg_SC_ggq_CC_ggq*wgt/nit*wgt_chan
+      wgtpl=-M2_SS_gg_SC_ggq_CC_ggq*wgt*wgt_chan
       wgts=wgtpl
 c      if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
       if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)

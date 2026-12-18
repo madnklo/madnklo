@@ -130,7 +130,7 @@ c        safety check
 c
 c     plot
          wgtpl = -M2tmp
-         wgtpl = wgtpl*pref*extra*damp*xj*wgt/nit*wgt_chan
+         wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
          wgtpl = wgtpl*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
          wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
          wgts = wgtpl
@@ -176,7 +176,7 @@ c        safety check
 c
 c     plot
          wgtpl = -M2tmp
-         wgtpl = wgtpl*pref*extra*damp*xj*wgt/nit*wgt_chan
+         wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
          wgtpl = wgtpl*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
          wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
          wgts = wgtpl
@@ -218,7 +218,7 @@ c     safety check
 c
 c     plot
       wgtpl = -M2tmp
-      wgtpl = wgtpl*pref*extra*damp*xj*wgt/nit*wgt_chan
+      wgtpl = wgtpl*pref*extra*damp*xj*wgt*wgt_chan
       wgtpl = wgtpl*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
       wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
       wgts = wgtpl

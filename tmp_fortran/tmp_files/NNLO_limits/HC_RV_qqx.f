@@ -128,7 +128,7 @@ c     include prefactors
       ret = ret *dble(%(proc_prefix_HC_RV_qqx)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref/sab*xj*extra
 c
 c     plot
-      wgtpl=-ret(0)*wgt/nit*wgt_chan
+      wgtpl=-ret(0)*wgt*wgt_chan
 c     if(doplot)call histo_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgtpl)
       wgts=wgtpl
       if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)

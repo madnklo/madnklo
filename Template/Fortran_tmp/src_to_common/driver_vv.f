@@ -7,6 +7,8 @@
       INCLUDE 'cuts.inc'
       INCLUDE 'colored_partons.inc'
       INCLUDE 'ngraphs.inc'
+      integer nchan,n_born_channels
+      external n_born_channels
       integer mxdim
       parameter(mxdim=30)
       integer ndim,i,j,idum
@@ -22,7 +24,6 @@
       double precision rescale_plot_VV
       character*100 line
       integer nitVVth,nclVVth,nitVV,nclVV
-      integer nitVVth0,nclVVth0,nclVV0,nclVVth1,nclVV1
       integer iseed
       common /to_seed/iseed
       common/iterations/nitVV
@@ -42,7 +43,13 @@ c
       common/cfailure_count/nfail
       common/cfailure_stage/failure_stage
       double precision sum_vv,sum_err_vv
-      double precision sum_err_vv_a,err_vv_a(N_MAX_CG)
+      double precision xi_ch(ndmx,mxdim,N_MAX_CG)
+      integer ndo_ch(N_MAX_CG),ncl_ch(N_MAX_CG),nclw_ch(N_MAX_CG)
+      integer k,itw,nflw
+      double precision s_ch(N_MAX_CG),s_prev(N_MAX_CG),s_mn(N_MAX_CG)
+      double precision sum_s
+      double precision rcalls
+      common/abchia/rcalls
       integer nwgt
       character*20 weights_info(1)
 c
@@ -93,39 +100,105 @@ c     initialise histograms and open output files
       open(unit=iu8 ,file='VV_chan.log')
       open(unit=iu ,file='results_VV.log')
       line='=================================================='
-c      write(iu,*)' VV contribution '
-c      write(iu,*)
 c
-c     quickly get integration error per channel so to modulate
-c     number of points thrown per channel in the main loop
-      nclVVth0=max(10000,int(nclVVth/5d0))
-      nitVVth0=max(5,int(nitVVth/2d0))
-      sum_err_VV_a=0d0
-      do ich=1,N_MAX_CG
-         init=0
-         doplot=.false.
-         failure_stage='probe'
-         call vegas(region,ndim,int_double_virtual,init,nclVVth0,nitVVth0,nprn,
-     &   res_vv,err_vv,chi2a,acc,xi,it,ndo,si,swgt,schi)
-         err_vv_a(ich) = err_vv
-         sum_err_vv_a = sum_err_vv_a + err_vv_a(ich)
+c     channels: the phase-space configurations (configs.f), each
+c     integrating VV times its multi-channel weight (born_chan_weight),
+c     as for the Born (driver_n.f) and the virtual (driver_v.f).
+c     Warm-up, iteration by iteration over all the channels: each
+c     channel runs one vegas iteration on its own grid (flat at the
+c     first one), which refines the grid; its standard deviation per
+c     point on that grid, s = (error of the iteration)*sqrt(calls), is
+c     measured. The npoints_VV_grid calls of an iteration are shared
+c     equally at the first one, then in proportion to s of the
+c     previous one (optimal for the total error), at least
+c     max(1000,npoints_VV_grid/(10 nchan)) each, so that every channel
+c     stays measured.
+c     Main runs: the npoints_VV calls are shared in proportion to s
+c     averaged over the last two warm-up iterations, at least
+c     max(1000,npoints_VV/(10 nchan)) each; each main run continues on
+c     the grid of its warm-up.
+      nchan=n_born_channels()
+      nflw=max(1000,nclVVth/(10*nchan))
+      do ich=1,nchan
+         nclw_ch(ich)=max(1000,nclVVth/nchan)
+         s_ch(ich)=0d0
+         s_prev(ich)=0d0
+      enddo
+      do itw=1,max(nitVVth,1)
+         do ich=1,nchan
+            if(itw.eq.1)then
+               init=0
+            else
+               do k=1,ndim
+                  do j=1,ndmx
+                     xi(j,k)=xi_ch(j,k,ich)
+                  enddo
+               enddo
+               ndo=ndo_ch(ich)
+               init=1
+            endif
+            if(itw.eq.1)then
+               write(iu1,*)
+               write(iu1,*)'============================='
+               write(iu1,*)' VV WARMUP, CHANNEL',ich
+               write(iu1,*)'============================='
+            endif
+            doplot=.false.
+            failure_stage='warmup'
+            call vegas(region,ndim,int_double_virtual,init,nclw_ch(ich),
+     &      1,nprn,res_vv,err_vv,chi2a,acc,xi,it,ndo,si,swgt,schi)
+            do k=1,ndim
+               do j=1,ndmx
+                  xi_ch(j,k,ich)=xi(j,k)
+               enddo
+            enddo
+            ndo_ch(ich)=ndo
+            s_prev(ich)=s_ch(ich)
+            s_ch(ich)=err_vv*dsqrt(rcalls)
+            if(.not.(s_ch(ich).ge.0d0.and.s_ch(ich).lt.huge(1d0)))
+     &           s_ch(ich)=0d0
+            write(iu8,*)'VV warmup: channel, itn, calls, sd/point = ',
+     &           ich,itw,nclw_ch(ich),s_ch(ich)
+         enddo
+c        calls of the next warm-up iteration
+         sum_s=0d0
+         do ich=1,nchan
+            sum_s=sum_s+s_ch(ich)
+         enddo
+         if(nchan.gt.1.and.sum_s.gt.0d0)then
+            do ich=1,nchan
+               nclw_ch(ich)=max(nflw,nint(nclVVth*s_ch(ich)/sum_s))
+            enddo
+         endif
+      enddo
+      do ich=1,nchan
+         s_mn(ich)=s_ch(ich)
+         if(nitVVth.ge.2)s_mn(ich)=0.5d0*(s_ch(ich)+s_prev(ich))
+      enddo
+c     calls per iteration of the main runs
+      sum_s=0d0
+      do ich=1,nchan
+         sum_s=sum_s+s_mn(ich)
+      enddo
+      do ich=1,nchan
+         if(nchan.eq.1)then
+            ncl_ch(ich)=nclVV
+         elseif(sum_s.gt.0d0)then
+            ncl_ch(ich)=max(1000,nclVV/(10*nchan),
+     &           nint(nclVV*s_mn(ich)/sum_s))
+         else
+            ncl_ch(ich)=max(1000,nclVV/nchan)
+         endif
       enddo
 c
-c     main loop over channels
-      do ich=1,N_MAX_CG
-         write(*,*)'VV warmup for channel',ich
-         write(iu1,*)
-         write(iu1,*)'============================='
-         write(iu1,*)' VV WARMUP, CHANNEL',ich
-         write(iu1,*)'============================='
-         init=0
-         doplot=.false.
-         nclVVth1=max(1000,int(nclVVth*err_vv_a(ich)/sum_err_vv_a))
-         failure_stage='warmup'
-         call vegas(region,ndim,int_double_virtual,init,nclVVth1,nitVVth,nprn,
-     &   res_vv,err_vv,chi2a,acc,xi,it,ndo,si,swgt,schi)
-         write(iu8,*)'VV warmup: channel, itns, calls = ',ich,nitVVth,nclVVth1
-c
+c     main runs, on the grids of the warm-ups
+      do ich=1,nchan
+         do k=1,ndim
+            do j=1,ndmx
+               xi(j,k)=xi_ch(j,k,ich)
+            enddo
+         enddo
+         ndo=ndo_ch(ich)
          write(*,*)'VV for channel',ich
          write(iu1,*)
          write(iu1,*)'============================='
@@ -133,16 +206,16 @@ c
          write(iu1,*)'============================='
          init=1
          doplot=.true.
-         nclVV1=max(1000,int(nclVV*err_vv_a(ich)/sum_err_vv_a))
          failure_stage='main'
-         call vegas(region,ndim,int_double_virtual,init,nclVV1,nitVV,nprn,
-     &   res_vv,err_vv,chi2a,acc,xi,it,ndo,si,swgt,schi)
-         write(iu8,*)'VV: channel, itns, calls = ',ich,nitVV,nclVV1
+         call vegas(region,ndim,int_double_virtual,init,ncl_ch(ich),
+     &        nitVV,nprn,res_vv,err_vv,chi2a,acc,xi,it,ndo,si,swgt,schi)
+         write(iu8,*)'VV: channel, itns, calls = ',ich,nitVV,ncl_ch(ich)
          rescale_plot_VV=dble(nitVV)/min(dble(nitVV),dble(it))
          sum_vv = sum_vv + res_vv
          sum_err_vv = sum_err_vv + err_vv**2
          write(iu8,*)' sigma VV [pb], channel',ich,' = ',
      &   res_vv,' +-',err_vv
+         write(iu8,*)
          write(*,*)'...done'
       enddo
 c

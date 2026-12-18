@@ -6,9 +6,11 @@ C     Same I2 structure: wrapper, core, Laurent helpers, kernel tables.
 C     CORE returns no a_s**2 prefactor; wrapper multiplies it once.
 C     V=VNLO/a_s, VC=VCNLO/a_s; a_s=alpha_s/(2*pi).
 C     BC,B4,B3,VC use ORIGINAL leg labels; S,FLAV,REFS are compact.
-C     Process wrapper: e+e- -> u ubar (two massless QCD Born legs).
+C     Process wrapper: e+e- -> q qbar (two massless QCD Born legs,
+C     a quark-antiquark pair of the same flavour, 1 <= |PDG| <= 5).
 C     General core also accepts explicit higher-multiplicity input.
-C     Included one-loop hook calls V_ML5_1_1_SLOOPMATRIX_THRES:
+C     Included one-loop hook calls %(V_proc_prefix)sSLOOPMATRIX_THRES
+C     (MadLoop of the NLO_V directory of the same process):
 C       IRV_NLO_ACCESSOR_HOOK(P,HEL,ALPHAS,VNLO,VCNLO,IERR)
 C     VNLO(-2:0), VCNLO(-2:0,NEXTERNAL,NEXTERNAL) include a_s.
 C     Error 1 invalid data; 2 unsupported process; 3 invalid mapping.
@@ -598,13 +600,13 @@ C     For the qqbar singlet VC_ij=-CF*V for its two QCD labels.
       INCLUDE 'double_virtual_recoilers.inc'
       INCLUDE 'leg_PDGs_%(proc_prefix)s.inc'
       INCLUDE 'colored_partons.inc'
-      INTEGER HEL,IERR,I,J,N,LEGS(2),RETURNCODE
+      INTEGER HEL,IERR,I,J,N,LEGS(2),RETURNCODE,IP
       INTEGER MATELEM_ARRAY_DIM,NSQUAREDSO_LOOP
       INTEGER NCOLORCORRELATORS
       PARAMETER (NCOLORCORRELATORS=4)
       INTEGER COLOR_CORRELATORS_TO_CONSIDER(0:NCOLORCORRELATORS)
       DOUBLE PRECISION COLOR_CORRELATED_EVALS(NCOLORCORRELATORS, 0:3,0:NSQUAREDSO)
-      COMMON/V_ML5_1_1_COLOR_CORRELATIONS/ COLOR_CORRELATORS_TO_CONSIDER,COLOR_CORRELATED_EVALS
+      COMMON/%(V_proc_prefix)sCOLOR_CORRELATIONS/ COLOR_CORRELATORS_TO_CONSIDER,COLOR_CORRELATED_EVALS
       DOUBLE PRECISION P(0:3,NEXTERNAL),ALPHAS,VNLO(-2:0)
       DOUBLE PRECISION VCNLO(-2:0,NEXTERNAL,NEXTERNAL)
       DOUBLE PRECISION,ALLOCATABLE :: MATELEM(:,:),PREC_FOUND(:)
@@ -639,13 +641,15 @@ C     For the qqbar singlet VC_ij=-CF*V for its two QCD labels.
       ENDIF
       I=LEGS(1)
       J=LEGS(2)
-      IF (ABS(LEG_PDGS_%(proc_prefix)s(I)).NE.2.OR. LEG_PDGS_%(proc_prefix)s(J).NE.-LEG_PDGS_%(proc_prefix)s(I)) THEN
+C     quark-antiquark pair of the same massless flavour (any of d,u,s,c,b)
+      IP=ABS(LEG_PDGS_%(proc_prefix)s(I))
+      IF (IP.LT.1.OR.IP.GT.5.OR. LEG_PDGS_%(proc_prefix)s(J).NE.-LEG_PDGS_%(proc_prefix)s(I)) THEN
          IERR=2
          RETURN
       ENDIF
       IF (.NOT.LOOP_ARRAYS_INITIALISED) THEN
-         CALL V_ML5_1_1_GET_ANSWER_DIMENSION(MATELEM_ARRAY_DIM)
-         CALL V_ML5_1_1_GET_NSQSO_LOOP(NSQUAREDSO_LOOP)
+         CALL %(V_proc_prefix)sGET_ANSWER_DIMENSION(MATELEM_ARRAY_DIM)
+         CALL %(V_proc_prefix)sGET_NSQSO_LOOP(NSQUAREDSO_LOOP)
          IF (MATELEM_ARRAY_DIM.LT.0.OR.NSQUAREDSO_LOOP.LT.0) THEN
             IERR=4
             RETURN
@@ -657,7 +661,7 @@ C     For the qqbar singlet VC_ij=-CF*V for its two QCD labels.
       MATELEM=HUGE(1D0)
       PREC_FOUND=0D0
       COLOR_CORRELATED_EVALS=0D0
-      CALL V_ML5_1_1_SLOOPMATRIX_THRES(P,MATELEM,-1D0, PREC_FOUND,RETURNCODE)
+      CALL %(V_proc_prefix)sSLOOPMATRIX_THRES(P,MATELEM,-1D0, PREC_FOUND,RETURNCODE)
       VNLO(-2)=MATELEM(3,0)
       VNLO(-1)=MATELEM(2,0)
       VNLO(0)=MATELEM(1,0)

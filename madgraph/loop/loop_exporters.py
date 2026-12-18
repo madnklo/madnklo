@@ -1279,6 +1279,17 @@ virtual: $(FILES)
         replace_dict = {}
         replace_dict['proc_prefix'] = matrix_element.get('processes')[0].shell_string(
                                         schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)
+        # prefix of the MadLoop routines of the one-loop virtual that IRV calls:
+        # those of the NLO_V directory of the same process (the one linked by
+        # link_files_from_Virtual_directory), e.g. V_ML5_1_2_ for d d~
+        process = matrix_element.get('processes')[0]
+        dirpathV = glob.glob("%s/../NLO_V_x_B*" % self.dir_path)[0]
+        pattern = "%s/SubProcesses/P*_%s" % (dirpathV, process.shell_string(print_id=False))
+        matches = glob.glob(pattern)
+        if len(matches) != 1:
+            raise RuntimeError(
+                "Expected one NLO virtual subprocess for %s; found %s" % (pattern, matches))
+        replace_dict['V_proc_prefix'] = open(pjoin(matches[0], "proc_prefix.txt")).read().strip()
 
         # write driver
         filename = pjoin(os.getcwd(), 'NNLO_IRV_%s.f' % (matrix_element.get('processes')[0].shell_string(

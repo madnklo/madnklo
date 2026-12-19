@@ -2315,7 +2315,8 @@ c       %s
 
             # write test_RR
             self.write_testRR_template_file(writer, secpath, dirmadnklo, defining_process,
-                                   i, isec, jsec, ksec, lsec, all_4p_K1_ct, all_4p_K2_ct)
+                                   i, isec, jsec, ksec, lsec, all_4p_K1_ct, all_4p_K2_ct,
+                                   mutual=(n_ext == 6))
 
             # write NNLO_IR_limits
             filename = pjoin(secpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
@@ -3115,7 +3116,9 @@ c       %s
     #===========================================================================
 
     def write_testRR_template_file(self, writer, dirpath, dirmadnklo, defining_process,
-                                    i, isec, jsec, c3p, d3p, K1_ct, K2_ct):
+                                    i, isec, jsec, c3p, d3p, K1_ct, K2_ct, mutual=False):
+        # mutual: 4p sector with the mutual-recoil map (ij|kl) (exactly 2 jets,
+        # same condition as the _2j kernels and phase_space_K1)
         replace_dict = {}
         replace_dict['isec'] = isec
         replace_dict['jsec'] = jsec
@@ -3266,13 +3269,10 @@ c       limit Cijkl
       call do_limit_RR_%d_%d_%d_%d(iunit,'Cijkl    ',x0,e,l)
 """%(isec,jsec,c3p,d3p)
 
-            limit_str += """
-c       TODO: Testing spurious limits for ijkl sector still to be specified in sectorsRR.py """
-
         # Test for spurious singularities
         # ijjk: 3 -> [Cir, Cjr, Cijr]
         # ijkj: 3 -> [Cir, Ckr, Cikr]
-        # ijkl: 2 -> [Cir, Ckr]
+        # ijkl, mutual recoil (2j only): 4 -> [Cikbar, Cjkbar, Ckjbar, Cljbar]
         if (jsec == c3p and jsec != d3p):     # ijjk
             # Cir
             limit_str += """
@@ -3323,8 +3323,42 @@ c     spurious limit Cikr
       l = [0d0,0d0,0d0,1d0,0d0]
       call do_limit_RR_%d_%d_%d_%d(iunit,'Cikr    ',x0,e,l)
 """%(isec,jsec,c3p,d3p)
-        elif (jsec != c3p and jsec != d3p):   # ijkl
-            limit_str += """Testing limits for ijkl sector still to be specified in sectorsRR.py """
+        elif (jsec != c3p and jsec != d3p) and mutual:   # ijkl, mutual recoil
+            # Cikbar
+            limit_str += """
+c
+c     spurious limit Cikbar: i || kbar (z -> 0)
+      e = [1d0,0d0,0d0,0d0,0d0]
+      l = [0d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Cikbar  ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # Cjkbar
+            limit_str += """
+c
+c     spurious limit Cjkbar: j || kbar (z -> 1)
+      e = [1d0,0d0,0d0,0d0,0d0]
+      l = [1d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Cjkbar  ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # Ckjbar
+            limit_str += """
+c
+c     spurious limit Ckjbar: k || jbar (z' -> 0)
+      e = [0d0,0d0,0d0,1d0,0d0]
+      l = [0d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Ckjbar  ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # Cljbar
+            limit_str += """
+c
+c     spurious limit Cljbar: l || jbar (z' -> 1)
+      e = [0d0,0d0,0d0,1d0,0d0]
+      l = [0d0,0d0,0d0,1d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Cljbar  ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+        elif (jsec != c3p and jsec != d3p):   # ijkl, iref map (more than 2 jets)
+            limit_str += """
+c     TODO: spurious limits for ijkl sectors with the iref map still to be specified in sectorsRR.py """
 
 
         replace_dict['limit_str'] = limit_str

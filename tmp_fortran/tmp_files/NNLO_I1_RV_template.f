@@ -10,10 +10,10 @@ c     DOUBLE_POLE = I1NNLO(-2)
       INCLUDE 'coupl.inc'
       INCLUDE 'math.inc'
       INCLUDE 'input.inc'
-      INCLUDE 'virtual_recoilers.inc'
       INCLUDE 'leg_PDGs_%(NLO_process)s.inc'
       INCLUDE 'colored_partons.inc'
-      integer c,d,k,r,iref1(nexternal),ierr
+      INCLUDE 'all_iref_list.inc'
+      integer c,d,k,r,ierr
       double precision p(0:3,nexternal)
       double precision sNLO(nexternal,nexternal),sLO(nexternal-1,nexternal-1)
       double precision I1NNLO(-2:0),I1NNLOS(-2:0),I1NNLOHC(-2:0),I1S(-2:0),pref
@@ -43,12 +43,6 @@ c     renormalisation scale for the kinematics of this integrated counterterm
       I1NNLO = 0d0
       I1NNLOs = 0d0
       I1NNLOhc = 0d0
-      iref1 = 0
-c
-c     recoilers
-      do c=1,len_iref
-        iref1(iref(1,c)) = iref(2,c)
-      enddo
 c
 c     Hard-collinear contribution
       do k=1,nexternal
@@ -56,9 +50,7 @@ c     Hard-collinear contribution
         if(pmass(k).ne.0d0)cycle
 
         if(k.eq.isec.or.k.eq.jsec)then
-          if(iref1(k).eq.0)cycle
-          if(iref1(k).eq.isec.or.iref1(k).eq.jsec)cycle
-          Lkr = log(sNLO(k,iref1(k))/muR_current**2)
+          Lkr = log(sNLO(k,iref_of_sec(isec,jsec))/muR_current**2)
           if(abs(leg_pdgs_%(NLO_process)s(k)).le.6) then
             I1NNLOhc(-2) = 0d0
             I1NNLOhc(-1) = I1NNLOhc(-1) + gamma_hc_q

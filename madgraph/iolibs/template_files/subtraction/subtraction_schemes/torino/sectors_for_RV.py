@@ -603,7 +603,7 @@ class SectorGeneratorRV(sectors.SectorGenerator):
             os.symlink( "%s/proc_prefix.txt" % overall_sector_info[i]['path_to_Virt'], "%s/V_proc_prefix.txt" % dirpath )
             proc_V_pref = open(pjoin(dirpath,"V_proc_prefix.txt")).read()
             replace_dict_limits['V_long_proc_prefix'] = proc_V_pref
-            
+
             file = open(NNLO_RV_IR_limits_tmp_path + 'IR_tmp.f').read()
             file = file % replace_dict_limits
             writer(filename).writelines(file)
@@ -702,6 +702,10 @@ class SectorGeneratorRV(sectors.SectorGenerator):
 
         self.link_files_from_B_R_V_to_RV_dir(dirpath, Born_processes, path_Born_processes, overall_sector_info)
 
+######### Write virtual_recoilers.inc (included by imap.f) and remove unused files
+
+        self.write_virtual_recoilers_RV(writer, dirpath, overall_sector_info, PDGs_from_Born)
+
 
 # Links to virtual dir
 
@@ -717,33 +721,25 @@ class SectorGeneratorRV(sectors.SectorGenerator):
                 if len(glob.glob(dirpath_virtual + '/spin_correlations.inc')) == 0 :
                     os.symlink( path_Born_processes[i] + '/spin_correlations.inc', dirpath_virtual + '/spin_correlations.inc' )
 
-                # writing virtual_recoilers.inc
-                v_rec = recoiler_function.get_virtual_recoiler(getattr(PDGs_from_Born, "leg_PDGs_%s" % Born_processes[i]))
-                data_v_rec = str(v_rec).replace('[','').replace(']','').replace(' ','').replace('(','').replace(')','')
-                file = """ \
-                  integer, parameter :: len_iref = %d
-                  integer iref(2,len_iref)
-                  data iref/%s/
-                """ % (len(v_rec), data_v_rec)
-                filename = pjoin(dirpath_virtual, 'virtual_recoilers.inc')
-                writer(filename).writelines(file)
+######### Write all_iref_list.inc
 
-            #if not glob.glob('%s/virtual_recoilers.inc' % dirpath):
-            #    os.symlink( '%s/virtual_recoilers.inc' % dirpath_virtual, '%s/virtual_recoilers.inc' % dirpath)
+        file = """ \
+              integer iref_of_sec(3:5,3:5)
+            """
 
-            # writing virtual_recoilers.inc
-            v_rec = recoiler_function.get_virtual_recoiler(getattr(PDGs_from_Real, "leg_PDGs_%s" % overall_sector_info[i]['Real_str']))
-            data_v_rec = str(v_rec).replace('[','').replace(']','').replace(' ','').replace('(','').replace(')','')
-            file = """ \
-              integer, parameter :: len_iref = %d
-              integer iref(2,len_iref)
-              data iref/%s/
-            """ % (len(v_rec), data_v_rec)
-            filename = pjoin(dirpath, 'virtual_recoilers.inc')
-            writer(filename).writelines(file)
+        for sector in all_sectors:
+            isec = sector['sector'].leg_numbers[0]
+            jsec = sector['sector'].leg_numbers[1]
+            rec  = recoiler_function.get_recoiler(defining_process, (isec,jsec))
+            iref = rec.get('number')
+
+            file += """ \
+          DATA IREF_OF_SEC(%d,%d) /%d/ \n""" % (isec,jsec,iref)
+
+        filename = pjoin(dirpath, 'all_iref_list.inc')
+        writer(filename).writelines(file)
 
         return all_sectors
-
 
 
     #===========================================================================
@@ -1184,3 +1180,32 @@ c     spurious collinear limit
                     os.symlink(src_path, tgt_path)
 
         return #all_sectors
+
+
+    def write_virtual_recoilers_RV(self, writer, dirpath, overall_sector_info, PDGs_from_Born):
+        """virtual_recoilers.inc of the P* directory, included by imap.f (whose
+        get_iref is used at NLO only): the (parent, recoiler) pairs of the
+        virtual of the underlying Born, as in the NLO real directories (there,
+        a link to the file of the NLO_V directory)"""
+        v_rec = []
+        for info in overall_sector_info:
+            if info['Born_str']:
+                v_rec = recoiler_function.get_virtual_recoiler(
+                    getattr(PDGs_from_Born, "leg_PDGs_%s" % info['Born_str']))
+                break
+        if not v_rec:
+            # no underlying Born: one dummy entry (a DATA statement cannot be empty)
+            v_rec = [(0, 0)]
+        data_v_rec = str(v_rec).replace('[','').replace(']','').replace(' ','').replace('(','').replace(')','')
+        file = """ \
+          integer, parameter :: len_iref = %d
+          integer iref(2,len_iref)
+          data iref/%s/
+          """ % (len(v_rec), data_v_rec)
+        filename = pjoin(dirpath, 'virtual_recoilers.inc')
+        if os.path.lexists(filename):
+            os.remove(filename)
+
+        writer(filename).writelines(file)
+
+        return True

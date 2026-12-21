@@ -14,8 +14,8 @@ c     DOUBLE_POLE = I12NNLO(-2)
       INCLUDE 'nsqso_born.inc'
       INCLUDE 'input.inc'
       INCLUDE 'run.inc'
-      INCLUDE 'virtual_recoilers.inc'
       INCLUDE 'rv_mapped_labels_common.inc'
+      INCLUDE 'all_iref_list.inc'
       integer i,j,k,r,c,d,e,f,rp,rpp
       integer cb,db,rb,jb,kb
       integer ierr
@@ -32,7 +32,6 @@ c     DOUBLE_POLE = I12NNLO(-2)
       integer, parameter :: hel = - 1
       double precision  %(proc_prefix_S_RV_g)s_GET_CCBLO
       double precision  %(proc_prefix_S_RV_g)s_GET_QUADBLO
-      integer iref1(nexternal)
       double precision res
       integer isec,jsec,ksec,lsec,iref0
       common/csecindices/isec,jsec,ksec,lsec,iref0
@@ -56,10 +55,6 @@ c     from xpb right before the matrix-element calls instead.
       alphas=alphas_current
       pref=8d0*pi*alphas
 
-      iref1 = 0
-      do i=1,len_iref
-         iref1(iref(1,i)) = iref(2,i)
-      enddo
 c     TODO: generalise r,rp,rpp
       r = jsec
       rp = iref0
@@ -243,9 +238,7 @@ c
           blo = ans(0)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,kb)
           if(k.eq.j)then
-            if(iref1(k).eq.0)cycle
-            if(iref1(k).eq.isec.or.iref1(k).eq.jsec)cycle
-            call get_Jhc(k, snlo(k,iref1(k)), JhcKKRpp)
+            call get_Jhc(k, snlo(k,iref_of_sec(i,j)), JhcKKRpp)
           elseif(k.ne.j)then
             if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.6)then
               call get_JK1hc(i,j,k,snlo,JK1hc,ierr)

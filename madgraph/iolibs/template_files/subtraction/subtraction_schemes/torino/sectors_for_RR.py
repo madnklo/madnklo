@@ -3273,6 +3273,7 @@ c       limit Cijkl
         # ijjk: 3 -> [Cir, Cjr, Cijr]
         # ijkj: 3 -> [Cir, Ckr, Cikr]
         # ijkl, mutual recoil (2j only): 4 -> [Cikbar, Cjkbar, Ckjbar, Cljbar]
+        #                      double: 4 -> [CikbarCkjbar, CikbarCljbar, CjkbarCkjbar, CjkbarCljbar]
         if (jsec == c3p and jsec != d3p):     # ijjk
             # Cir
             limit_str += """
@@ -3355,6 +3356,43 @@ c     spurious limit Cljbar: l || jbar (z' -> 1)
       e = [0d0,0d0,0d0,1d0,0d0]
       l = [0d0,0d0,0d0,1d0,0d0]
       call do_limit_RR_%d_%d_%d_%d(iunit,'Cljbar  ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # Double spurious limit
+            # CikbarCkjbar
+            limit_str += """
+c
+c     double spurious limit CikbarCkjbar:
+c     i || kbar (z -> 0), k || jbar (z' -> 0); real momenta: i || l, j || k
+      e = [1d0,0d0,0d0,1d0,0d0]
+      l = [0d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'CikbarCkjbar',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # CikbarCljbar
+            limit_str += """
+c
+c     double spurious limit CikbarCljbar:
+c     i || kbar (z -> 0), l || jbar (z' -> 1); real momenta: i || k, j || l
+      e = [1d0,0d0,0d0,1d0,0d0]
+      l = [0d0,0d0,0d0,1d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'CikbarCljbar',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # CjkbarCkjbar
+            limit_str += """
+c
+c     double spurious limit CjkbarCkjbar:
+c     j || kbar (z -> 1), k || jbar (z' -> 0); real momenta: i || k, j || l
+      e = [1d0,0d0,0d0,1d0,0d0]
+      l = [1d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'CjkbarCkjbar',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # CjkbarCljbar
+            limit_str += """
+c
+c     double spurious limit CjkbarCljbar:
+c     j || kbar (z -> 1), l || jbar (z' -> 1); real momenta: i || l, j || k
+      e = [1d0,0d0,0d0,1d0,0d0]
+      l = [1d0,0d0,0d0,1d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'CjkbarCljbar',x0,e,l)
 """%(isec,jsec,c3p,d3p)
         elif (jsec != c3p and jsec != d3p):   # ijkl, iref map (more than 2 jets)
             limit_str += """

@@ -67,7 +67,7 @@ C      common/cnlomaplabels/iU,iS,iB,iA,iref
       double precision KNNLO
       double precision lam,lim,RNNLO,double_real
       character*5 str5
-      character*8 limstr
+      character*(*) limstr
       character*10 str10
       double precision p(0:3,nexternal)
       double precision pb(0:3,nexternal-1)

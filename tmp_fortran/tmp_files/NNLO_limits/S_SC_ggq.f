@@ -135,7 +135,7 @@ c
         sbar = xsb(ab,rb)
         sbbr = xsb(bb,rb)
         sbab = xsb(ab,bb)
-        if(sbar+sbbr.lt.0d0.and.sbab.lt.0) then
+        if(sbar.le.0d0.or.sbbr.le.0d0.or.sbab.le.0d0) then
           write(77,*)'Inaccuracy 2 in M2_S_SC_ggq',sbar,sbbr,sbab
           goto 999
         endif
@@ -143,6 +143,10 @@ c
           zq = sbbr/(sbar+sbbr)
         elseif(leg_PDGs(b).eq.21.and.abs(leg_PDGs(a)).le.6)then
           zq = sbar/(sbar+sbbr)
+        endif
+        if(zq.le.0d0.or.zq.ge.1d0)then
+          write(77,*)'Inaccuracy 3 in M2_S_SC_ggq',zq
+          goto 999
         endif
         Pab_ima = CF*(2d0*zq/(1d0-zq)+(1d0-zq))
 c
@@ -205,7 +209,7 @@ c
         sbar = xsb(ab,rb)
         sbbr = xsb(bb,rb)
         sbab = xsb(ab,bb)
-        if(sbar+sbbr.lt.0d0.or.sbab.lt.0d0) then
+        if(sbar.le.0d0.or.sbbr.le.0d0.or.sbab.le.0d0) then
           write(77,*)'Inaccuracy 2 in M2_S_SC_ggq',sbar,sbbr,sbab
           goto 999
         endif
@@ -213,6 +217,10 @@ c
           zq = sbbr/(sbar+sbbr)
         elseif(leg_PDGs(b).eq.21.and.abs(leg_PDGs(a)).le.6)then
           zq = sbar/(sbar+sbbr)
+        endif
+        if(zq.le.0d0.or.zq.ge.1d0)then
+          write(77,*)'Inaccuracy 3 in M2_S_SC_ggq',zq
+          goto 999
         endif
         Pab_imb = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbab
 c

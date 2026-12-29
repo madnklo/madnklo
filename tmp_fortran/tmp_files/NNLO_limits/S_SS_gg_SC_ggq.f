@@ -129,7 +129,7 @@ c       underlying born configuration is remapped
         sbab = xsb(ab,bb)
         sbar = xsb(ab,rb)
         sbbr = xsb(bb,rb)
-        if(sbab.lt.0d0.or.sbar.lt.0d0.or.sbbr.lt.0d0) then
+        if(sbab.le.0d0.or.sbar.le.0d0.or.sbbr.le.0d0) then
           write(77,*)'Inaccuracy 2 in M2_S_SS_gg_SC_ggq',sbab,sbar,sbbr
           goto 999
         endif
@@ -194,7 +194,7 @@ c       underlying born configuration is remapped
         sbab = xsb(ab,bb)
         sbar = xsb(ab,rb)
         sbbr = xsb(bb,rb)
-        if(sbab.lt.0d0.or.sbar.lt.0d0.or.sbbr.lt.0d0) then
+        if(sbab.le.0d0.or.sbar.le.0d0.or.sbbr.le.0d0) then
           write(77,*)'Inaccuracy 2 in M2_S_SS_gg_SC_ggq',sbab,sbar,sbbr
           goto 999
         endif

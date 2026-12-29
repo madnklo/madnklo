@@ -137,7 +137,7 @@ c
       sbjr = xsb(jb,rb)
       sbkr = xsb(kb,rb)
       sbjk = xsb(jb,kb)
-      if(sbjk.lt.0d0.or.sbjr+sbkr.lt.0d0) then
+      if(sbjk.le.0d0.or.sbjr.le.0d0.or.sbkr.le.0d0) then
         write(77,*)'Inaccuracy 2 in M2_S_HCC_gqqx',sbjk,sbjr,sbkr
         goto 999
       endif
@@ -145,6 +145,10 @@ c
         zq = sbkr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+      endif
+      if(zq.le.0d0.or.zq.ge.1d0)then
+        write(77,*)'Inaccuracy 3 in M2_S_HCC_gqqx',zq
+        goto 999
       endif
       Pjk_ira = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
 c
@@ -188,7 +192,7 @@ c
       sbjr = xsb(jb,rb)
       sbkr = xsb(kb,rb)
       sbjk = xsb(jb,kb)
-      if(sbjk.lt.0d0.or.sbjr+sbkr.lt.0d0) then
+      if(sbjk.le.0d0.or.sbjr.le.0d0.or.sbkr.le.0d0) then
         write(77,*)'Inaccuracy 2 in M2_S_HCC_gqqx',sbjk,sbjr,sbkr
         goto 999
       endif
@@ -196,6 +200,10 @@ c
         zq = sbkr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+      endif
+      if(zq.le.0d0.or.zq.ge.1d0)then
+        write(77,*)'Inaccuracy 3 in M2_S_HCC_gqqx',zq
+        goto 999
       endif
       Pjk_irb = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
 c
@@ -235,7 +243,7 @@ c
       sbjr = xsb(jb,rb)
       sbkr = xsb(kb,rb)
       sbjk = xsb(jb,kb)
-      if(sbjk.lt.0d0.or.sbjr+sbkr.lt.0d0) then
+      if(sbjk.le.0d0.or.sbjr.le.0d0.or.sbkr.le.0d0) then
         write(77,*)'Inaccuracy 2 in M2_S_HCC_gqqx',sbjk,sbjr,sbkr
         goto 999
       endif
@@ -243,6 +251,10 @@ c
         zq = sbkr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+      endif
+      if(zq.le.0d0.or.zq.ge.1d0)then
+        write(77,*)'Inaccuracy 3 in M2_S_HCC_gqqx',zq
+        goto 999
       endif
       Pjk_iba = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
 c
@@ -289,7 +301,7 @@ c
       sbjr = xsb(jb,rb)
       sbkr = xsb(kb,rb)
       sbjk = xsb(jb,kb)
-      if(sbjk.lt.0d0.or.sbjr+sbkr.lt.0d0) then
+      if(sbjk.le.0d0.or.sbjr.le.0d0.or.sbkr.le.0d0) then
         write(77,*)'Inaccuracy 2 in M2_S_HCC_gqqx',sbjk,sbjr,sbkr
         goto 999
       endif
@@ -297,6 +309,10 @@ c
         zq = sbkr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+      endif
+      if(zq.le.0d0.or.zq.ge.1d0)then
+        write(77,*)'Inaccuracy 3 in M2_S_HCC_gqqx',zq
+        goto 999
       endif
       Pjk_ira = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
 c
@@ -336,7 +352,7 @@ c
       sbjr = xsb(jb,rb)
       sbkr = xsb(kb,rb)
       sbjk = xsb(jb,kb)
-      if(sbjk.lt.0d0.or.sbjr+sbkr.lt.0d0) then
+      if(sbjk.le.0d0.or.sbjr.le.0d0.or.sbkr.le.0d0) then
         write(77,*)'Inaccuracy 2 in M2_S_HCC_gqqx',sbjk,sbjr,sbkr
         goto 999
       endif
@@ -344,6 +360,10 @@ c
         zq = sbkr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+      endif
+      if(zq.le.0d0.or.zq.ge.1d0)then
+        write(77,*)'Inaccuracy 3 in M2_S_HCC_gqqx',zq
+        goto 999
       endif
       Pjk_irb = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
 c

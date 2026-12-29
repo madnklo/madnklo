@@ -149,7 +149,7 @@ c
       sbbr = xsb(bb,rb)
       sbar = xsb(ab,rb)
       sbab = xsb(ab,bb)
-      if(sbbr.lt.0d0.or.sbar.lt.0d0.or.sbab.lt.0d0) then
+      if(sbbr.le.0d0.or.sbar.le.0d0.or.sbab.le.0d0) then
         write(77,*)'Inaccuracy 2 in M2_S_SS_gg_HCC_ggq',sbbr,sbar,sbab
         goto 999
       endif
@@ -192,7 +192,7 @@ c
       sbbr = xsb(bb,rb)
       sbar = xsb(ab,rb)
       sbab = xsb(ab,bb)
-      if(sbbr.lt.0d0.or.sbar.lt.0d0.or.sbab.lt.0d0) then
+      if(sbbr.le.0d0.or.sbar.le.0d0.or.sbab.le.0d0) then
         write(77,*)'Inaccuracy 2 in M2_S_SS_gg_HCC_ggq',sbbr,sbar,sbab
         goto 999
       endif
@@ -231,7 +231,7 @@ c     mapping 3: [iba,jkr]
       sbbr = xsb(bb,rb)
       sbar = xsb(ab,rb)
       sbab = xsb(ab,bb)
-      if(sbbr.lt.0d0.or.sbar.lt.0d0.or.sbab.lt.0d0) then
+      if(sbbr.le.0d0.or.sbar.le.0d0.or.sbab.le.0d0) then
         write(77,*)'Inaccuracy 2 in M2_S_SS_gg_HCC_ggq',sbbr,sbar,sbab
         goto 999
       endif

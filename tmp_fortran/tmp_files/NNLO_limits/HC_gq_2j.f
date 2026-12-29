@@ -86,8 +86,11 @@ c     mutual-recoiler mapping: [ij(bk),kl(bj)]
       if(ierr.eq.1)goto 999
       call phase_space_CS_inv(kh,lh,jh,xpb,xpbb,nexternal-1,real_leg_pdgs,xjCS2,born_labels(:,kh,lh))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
-c        possible cuts
-      if(docut(xpbb,nexternal-2,born_leg_pdgs,0))goto 999
+c
+c     possible cuts: this K1 kernel multiplies the real matrix element,
+c     so they act on the (n+1)-body kinematics (as in HC_gq, and as I1
+c     in the RV); a cut drops this kernel only, not the whole point
+      if(docut(xpb,nexternal-1,real_leg_pdgs,1))return
 c
       sar=2d0*dot(xp(:,ia),xpbb(:,kb))
       sbr=2d0*dot(xp(:,ib),xpbb(:,kb))

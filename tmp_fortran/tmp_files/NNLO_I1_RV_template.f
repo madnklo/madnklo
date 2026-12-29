@@ -118,8 +118,9 @@ c     I1NNLO(-1) = I1NNLO(-1) + CCRNLO*(-1D0/2D0)*(2D0 - 1D0/VV*DLOG((1D0+VV)/(1
       enddo
 
       I1NNLO = pref * (I1NNLOhc + I1NNLOs)
-c     Torino to ML conversion factor (gamma[1-eps] -> exp[ eps eulergamma])
-      I1NNLO(0) = I1NNLO(0) + pi**2/12d0 * CF
+c     Torino to ML conversion factor (gamma[1-eps] -> exp[ eps eulergamma]):
+c     zeta2/2 times the double pole, as in the NLO integrated counterterm
+      I1NNLO(0) = I1NNLO(0) + pi**2/12d0 * I1NNLO(-2)
 c
       if(abs(I1NNLO(0)).ge.huge(1d0).or.isnan(I1NNLO(0)))then
          write(77,*)'Exception caught in int_counter_I1_NNLO',I1NNLO(0)

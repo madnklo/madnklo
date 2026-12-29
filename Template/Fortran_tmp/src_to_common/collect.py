@@ -2,7 +2,7 @@
 """Collect the outputs of bin/run_all.py into one directory per run.
 
     python3 Events/collect.py [MODE]        (MODE = B, V, R, NLOcorr, NLO, VV, RV, RR,
-                                             NNLOcorr, NNLO; default NLO)
+                                             NNLOcorr, NNLO; default NNLO)
 
 writes Events/run_<MODE>_<N>/ (N = 1, 2, ...: the first free number), with
   results.txt   cross sections of the contributions of MODE and of their sums
@@ -549,9 +549,9 @@ def main() -> None:
                     "last bin/run_all.py run of each contribution of MODE into "
                     "Events/run_<MODE>_<N>/")
     parser.add_argument(
-        "mode", nargs="?", default="NLO", choices=list(MODES),
+        "mode", nargs="?", default="NNLO", choices=list(MODES),
         help="contributions to collect: B, V, R, NLOcorr = V+R, NLO = B+V+R, VV, RV, RR, "
-             "NNLOcorr = VV+RV+RR, NNLO = B+V+R+VV+RV+RR (default NLO)")
+             "NNLOcorr = VV+RV+RR, NNLO = B+V+R+VV+RV+RR (default NNLO)")
     parser.add_argument(
         "--out", default=None,
         help="Name of the output directory (in Events/) instead of run_<MODE>_<N>")

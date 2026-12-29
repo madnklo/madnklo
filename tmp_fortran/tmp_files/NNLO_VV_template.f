@@ -46,7 +46,9 @@ C     sqrt(s)= center of mass energy
       REAL*8 BLO, pref, mu2
       integer ntested,ntest
       parameter(ntest=20)
-      save ntested
+c     number of pole tests done (test_poles_VV.log), also read by the
+c     driver (--test_only)
+      common/c_test_poles_VV/ntested
 C     
 C     GLOBAL VARIABLES
 C     
@@ -69,6 +71,8 @@ C
       COMMON/TO_AMP2/AMP2,NGRAPHS2
       INTEGER ICH
       COMMON/COMICH/ICH
+      DOUBLE PRECISION BORN_CHAN_WEIGHT,CHWGT
+      EXTERNAL BORN_CHAN_WEIGHT
       integer nfail
       character*8 failure_stage
       common/cfailure_count/nfail
@@ -91,6 +95,8 @@ C
 C     initialise
       XJAC = GEVTOPB
       INT_VV = 0D0
+      INT_DOUBLE_VIRTUAL = 0D0
+      CHWGT = 0D0
       SLO = 0D0
       VVNNLO = 0D0
       I2NNLO = 0D0
@@ -161,6 +167,9 @@ c     Log factors multiplied times the higher-order poles already included for t
 c     Call Born
       call ME_ACCESSOR_HOOK(P,HEL,ALPHAS,ANS)
       BLO = ANS(0)
+c     multi-channel weight of channel ich (born_channels.f), from the
+c     AMP2 of this Born call
+      CHWGT = BORN_CHAN_WEIGHT(ICH)
       VVNNLO(-4) = VVNNLO(-4)*BLO*pref
       VVNNLO(-3) = VVNNLO(-3)*BLO*pref
       VVNNLO(-2) = VVNNLO(-2)*BLO*pref
@@ -206,7 +215,8 @@ C
 C     apply flavour multiplicity factor
       INT_VV=INT_VV*FL_FACTOR
 C     Multi channeling
-      INT_VV = INT_VV * AMP2(ICH)
+      INT_VV = INT_VV * CHWGT
+      INT_DOUBLE_VIRTUAL = INT_VV
 C     
 C     plot
       WGTPL=INT_VV*WGT

@@ -1813,11 +1813,20 @@ c       %s
 
             replace_dict_double_real['mapping_str'] = mapping_str
 
+            # The sources of the sector (NNLO_K, NNLO_RRsub, driver_RR, testRR,
+            # NNLO_IR_limits) go to the sub-folder sector_<i>_<j>_<k>_<l> of the
+            # P* directory, where the executable is linked and run (as at NLO,
+            # see write_makefile_RR_file)
+            if label == 'ijjk':
+                secpath = self.sector_dir(dirpath, isec, jsec, jsec, ksec)
+            elif label == 'ijkj':
+                secpath = self.sector_dir(dirpath, isec, jsec, ksec, jsec)
+
             # write NNLO_K
             if label == 'ijjk':
-                filename = pjoin(dirpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
+                filename = pjoin(secpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
             elif label == 'ijkj':
-                filename = pjoin(dirpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
+                filename = pjoin(secpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_K_template.f")).read()
             file = file % replace_dict_ct
             writer(filename).writelines(file)
@@ -1852,9 +1861,9 @@ c       %s
 
             filename = []
             if label == 'ijjk':
-                filename = pjoin(dirpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
+                filename = pjoin(secpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
             elif label == 'ijkj':
-                filename = pjoin(dirpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
+                filename = pjoin(secpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_RRsub_template.f")).read()
             file = file % replace_dict_double_real
             writer(filename).writelines(file)
@@ -1862,23 +1871,23 @@ c       %s
             # write driver_RR
             UBgraphs = overall_sector_info[i]['Born_str']
             if label == 'ijjk':
-                self.write_driver_npt_template(writer, dirpath, dirmadnklo, i , isec, jsec, jsec, ksec, UBgraphs)
+                self.write_driver_npt_template(writer, secpath, dirmadnklo, i , isec, jsec, jsec, ksec, UBgraphs)
             elif label == 'ijkj':
-                self.write_driver_npt_template(writer, dirpath, dirmadnklo, i , isec, jsec, ksec, jsec, UBgraphs)
+                self.write_driver_npt_template(writer, secpath, dirmadnklo, i , isec, jsec, ksec, jsec, UBgraphs)
 
             # write test_RR
             if label == 'ijjk':
-                self.write_testRR_template_file(writer, dirpath, dirmadnklo, defining_process,
+                self.write_testRR_template_file(writer, secpath, dirmadnklo, defining_process,
                                    i, isec, jsec, jsec, ksec, all_3p_K1_ct, all_3p_K2_ct)
             elif label == 'ijkj':
-                self.write_testRR_template_file(writer, dirpath, dirmadnklo, defining_process,
+                self.write_testRR_template_file(writer, secpath, dirmadnklo, defining_process,
                                    i, isec, jsec, ksec, jsec, all_3p_K1_ct, all_3p_K2_ct)
 
             # write NNLO_IR_limits
             if label == 'ijjk':
-                filename = pjoin(dirpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
+                filename = pjoin(secpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, jsec, ksec))
             elif label == 'ijkj':
-                filename = pjoin(dirpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
+                filename = pjoin(secpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, jsec))
             file = open(NNLO_IR_limits_tmp_path + 'IR_tmp.f').read()
             file = file % replace_dict_limits
             writer(filename).writelines(file)
@@ -2257,8 +2266,11 @@ c       %s
 
             replace_dict_double_real['mapping_str'] = mapping_str
 
+            # sources of the sector in its sub-folder, as for the 3-parton sectors
+            secpath = self.sector_dir(dirpath, isec, jsec, ksec, lsec)
+
             # write NNLO_K
-            filename = pjoin(dirpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
+            filename = pjoin(secpath, 'NNLO_K_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_K_template.f")).read()
             file = file % replace_dict_ct
             writer(filename).writelines(file)
@@ -2292,21 +2304,22 @@ c       %s
                     os.symlink(dirmadnklo + '/Template/Fortran_tmp/src_to_common/dummy_multich.f', dirpath + '/dummy_multich.f')
 
             filename = []
-            filename = pjoin(dirpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
+            filename = pjoin(secpath, 'NNLO_RRsub_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
             file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NNLO_RRsub_template.f")).read()
             file = file % replace_dict_double_real
             writer(filename).writelines(file)
 
             # write driver_RR
             UBgraphs = overall_sector_info[i+len(all_3p_sector_list)]['Born_str']
-            self.write_driver_npt_template(writer, dirpath, dirmadnklo, i , isec, jsec, ksec, lsec, UBgraphs)
+            self.write_driver_npt_template(writer, secpath, dirmadnklo, i , isec, jsec, ksec, lsec, UBgraphs)
 
             # write test_RR
-            self.write_testRR_template_file(writer, dirpath, dirmadnklo, defining_process,
-                                   i, isec, jsec, ksec, lsec, all_4p_K1_ct, all_4p_K2_ct)
+            self.write_testRR_template_file(writer, secpath, dirmadnklo, defining_process,
+                                   i, isec, jsec, ksec, lsec, all_4p_K1_ct, all_4p_K2_ct,
+                                   mutual=(n_ext == 6))
 
             # write NNLO_IR_limits
-            filename = pjoin(dirpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
+            filename = pjoin(secpath, 'NNLO_IR_limits_%d_%d_%d_%d.f' % (isec, jsec, ksec, lsec))
             #file = open(pjoin(dirmadnklo,"tmp_fortran/tmp_files/NLO_IR_limits_tmp.f")).read()
             file = open(NNLO_IR_limits_tmp_path + 'IR_tmp.f').read()
             file = file % replace_dict_limits
@@ -2316,10 +2329,10 @@ c       %s
 
 
 # #---------- Functions outside loop on sectors ----------#
-# ######### Write get_Born_PDGs.f & get_Real_PDGs.f
+# ######### Write get_UnderlyingProc_PDGs.f
 
-        self.write_get_Born_PDGs_file(writer, dirpath, overall_sector_info)
-        self.write_get_Real_PDGs_file(writer, dirpath, overall_sector_info)
+        # (get_Born_PDGs.f and get_Real_PDGs.f are not written: never compiled;
+        # the flavours of the underlying processes come from get_UnderlyingProc_PDGs.f)
         self.write_get_UnderLying_PDGs_file(writer, dirpath, overall_sector_info)
 
 ######### Write makefile_npt_template
@@ -2340,6 +2353,11 @@ c       %s
 ######### Link Born & Real files to each real process directory
 
         self.link_files_to_RR_dir(dirpath, overall_sector_info)
+
+######### Write virtual_recoilers.inc (included by imap.f) and remove unused files
+
+        self.write_virtual_recoilers_RR(writer, dirpath, overall_sector_info, PDGs_from_Born)
+        self.remove_unused_RR_files(dirpath, overall_sector_info)
 
 
 
@@ -2375,8 +2393,7 @@ c       %s
                 """ % (len(vv_rec), data_vv_rec)
             filename = pjoin(dirpath_double_virtual, 'double_virtual_recoilers.inc')
             writer(filename).writelines(file)
-            if not glob.glob('%s/double_virtual_recoilers.inc' % dirpath):
-                os.symlink( '%s/double_virtual_recoilers.inc' % dirpath_double_virtual, '%s/double_virtual_recoilers.inc' % dirpath)
+            # (included by the double-virtual code only: no link in the RR directory)
 
         return #all_sectors
 
@@ -2918,87 +2935,51 @@ c       %s
 
 
     #===========================================================================
-    # write 'get_Born_PDGs.f' & 'get_Real_PDGs.f' to find labels/flavours of n(+1)-body kinematics
+    # write 'virtual_recoilers.inc'; remove the unused files of the exporter
     #===========================================================================
 
-    def write_get_Born_PDGs_file(self, writer, dirpath, overall_sector_info):
-
-        file = ''
-        file += """ \
-          subroutine get_Born_PDGs(isec,jsec,ksec,lsec,nexternal_Born,Born_leg_PDGs)
-          implicit none
-          integer isec, jsec, ksec, lsec
-          integer nexternal_Born
-          integer Born_leg_PDGs(nexternal_Born)
-          \n"""
-
-        for i in range(0,len(overall_sector_info)):
-
-            replace_dict_tmp = {}
-            replace_dict_tmp['isec'] = overall_sector_info[i]['isec']
-            replace_dict_tmp['jsec'] = overall_sector_info[i]['jsec']
-            replace_dict_tmp['ksec'] = overall_sector_info[i]['ksec']
-            replace_dict_tmp['lsec'] = overall_sector_info[i]['lsec']
-            replace_dict_tmp['tmp_PDGs'] = overall_sector_info[i]['Born_PDGs']
-
-            if i == 0:
-                replace_dict_tmp['if_elseif'] = 'if'
-            else:
-                replace_dict_tmp['if_elseif'] = 'elseif'
-
-            file += """ \
-               %(if_elseif)s(isec.eq.%(isec)d.and.jsec.eq.%(jsec)d.and.ksec.eq.%(ksec)d.and.lsec.eq.%(lsec)d) then
-                  Born_leg_PDGs = %(tmp_PDGs)s \n""" % replace_dict_tmp
-
-        file += """ \
-          endif
-          return
-          end
-          """
-
-        filename = pjoin(dirpath, 'get_Born_PDGs.f')
+    def write_virtual_recoilers_RR(self, writer, dirpath, overall_sector_info, PDGs_from_Born):
+        """virtual_recoilers.inc of the P* directory, included by imap.f (whose
+        get_iref is used at NLO only): the (parent, recoiler) pairs of the
+        virtual of the underlying Born, as in the NLO real directories (there,
+        a link to the file of the NLO_V directory)"""
+        v_rec = []
+        for info in overall_sector_info:
+            if info['Born_str']:
+                v_rec = recoiler_function.get_virtual_recoiler(
+                    getattr(PDGs_from_Born, "leg_PDGs_%s" % info['Born_str']))
+                break
+        if not v_rec:
+            # no underlying Born: one dummy entry (a DATA statement cannot be empty)
+            v_rec = [(0, 0)]
+        data_v_rec = str(v_rec).replace('[','').replace(']','').replace(' ','').replace('(','').replace(')','')
+        file = """ \
+          integer, parameter :: len_iref = %d
+          integer iref(2,len_iref)
+          data iref/%s/
+          """ % (len(v_rec), data_v_rec)
+        filename = pjoin(dirpath, 'virtual_recoilers.inc')
+        if os.path.lexists(filename):
+            os.remove(filename)
         writer(filename).writelines(file)
-
         return True
 
-    def write_get_Real_PDGs_file(self, writer, dirpath, overall_sector_info):
 
-        file = ''
-        file += """ \
-          subroutine get_Real_PDGs(isec,jsec,ksec,lsec,nexternal_Real,Real_leg_PDGs)
-          implicit none
-          integer isec, jsec, ksec, lsec
-          integer nexternal_Real
-          integer Real_leg_PDGs(nexternal_Real)
-          \n"""
-
-        for i in range(0,len(overall_sector_info)):
-
-            replace_dict_tmp = {}
-            replace_dict_tmp['isec'] = overall_sector_info[i]['isec']
-            replace_dict_tmp['jsec'] = overall_sector_info[i]['jsec']
-            replace_dict_tmp['ksec'] = overall_sector_info[i]['ksec']
-            replace_dict_tmp['lsec'] = overall_sector_info[i]['lsec']
-            replace_dict_tmp['tmp_PDGs'] = overall_sector_info[i]['Real_PDGs']
-
-            if i == 0:
-                replace_dict_tmp['if_elseif'] = 'if'
-            else:
-                replace_dict_tmp['if_elseif'] = 'elseif'
-
-            file += """ \
-               %(if_elseif)s(isec.eq.%(isec)d.and.jsec.eq.%(jsec)d.and.ksec.eq.%(ksec)d.and.lsec.eq.%(lsec)d) then
-                  Real_leg_PDGs = %(tmp_PDGs)s \n""" % replace_dict_tmp
-
-        file += """ \
-          endif
-          return
-          end
-          """
-
-        filename = pjoin(dirpath, 'get_Real_PDGs.f')
-        writer(filename).writelines(file)
-
+    def remove_unused_RR_files(self, dirpath, overall_sector_info):
+        """Remove the configs_, props_, decayBW_ and leshouche_<proc>.f written by
+        the exporter for the double-real processes of the P* directory: the
+        multichannel of RR uses those of the underlying Born (links to
+        Common_Files, or the dummy ones), see write_makefile_RR_file"""
+        keep = set(['dummy'])
+        for info in overall_sector_info:
+            if info['Born_str']:
+                keep.add(info['Born_str'])
+        for kind in ('configs', 'props', 'decayBW', 'leshouche'):
+            for path in glob.glob(pjoin(dirpath, '%s_*.f' % kind)):
+                proc = os.path.basename(path)[len(kind) + 1:-2]
+                if proc in keep or os.path.islink(path):
+                    continue
+                os.remove(path)
         return True
 
 
@@ -3111,10 +3092,6 @@ c       %s
                 string2 = overall_sector_info[i]['alt_Real_str']
                 # Set up link to matrix elements and their spin_correlation files related to the the flavour-dependent Born string
                 if not glob.glob("%s/matrix_%s.f" % (dirpath, string2)):
-                    link_real = "%s/all_sector_list_real.inc" % dirpath
-                    if os.path.lexists(link_real):
-                        os.remove(link_real)
-                    os.symlink( "%s/all_sector_list.inc" % overall_sector_info[i]['alt_Real_path'], link_real )
                     os.symlink( "%s/matrix_%s.f" % (overall_sector_info[i]['alt_Real_path'], string2), "%s/matrix_%s.f" % (dirpath, string2) )
                     os.symlink( overall_sector_info[i]['alt_Real_path'] + '/%s_spin_correlations.inc' % string2, dirpath + '/%s_spin_correlations.inc' % string2 )
 
@@ -3129,10 +3106,6 @@ c       %s
                 string = overall_sector_info[i]['Real_str']
                 # Set up link to matrix elements and their spin_correlation files related to the the flavour-dependent Born string
                 if not glob.glob("%s/matrix_%s.f" % (dirpath, overall_sector_info[i]['Real_str'])):
-                    link_real = "%s/all_sector_list_real.inc" % dirpath
-                    if os.path.lexists(link_real):
-                        os.remove(link_real)
-                    os.symlink( "%s/all_sector_list.inc" % overall_sector_info[i]['path_to_Real'], link_real )
                     os.symlink( "%s/matrix_%s.f" % (overall_sector_info[i]['path_to_Real'], string), "%s/matrix_%s.f" % (dirpath, string) )
                     os.symlink( overall_sector_info[i]['path_to_Real'] + '/%s_spin_correlations.inc' % string, dirpath + '/%s_spin_correlations.inc' % string )
 
@@ -3149,7 +3122,9 @@ c       %s
     #===========================================================================
 
     def write_testRR_template_file(self, writer, dirpath, dirmadnklo, defining_process,
-                                    i, isec, jsec, c3p, d3p, K1_ct, K2_ct):
+                                    i, isec, jsec, c3p, d3p, K1_ct, K2_ct, mutual=False):
+        # mutual: 4p sector with the mutual-recoil map (ij|kl) (exactly 2 jets,
+        # same condition as the _2j kernels and phase_space_K1)
         replace_dict = {}
         replace_dict['isec'] = isec
         replace_dict['jsec'] = jsec
@@ -3300,13 +3275,11 @@ c       limit Cijkl
       call do_limit_RR_%d_%d_%d_%d(iunit,'Cijkl    ',x0,e,l)
 """%(isec,jsec,c3p,d3p)
 
-            limit_str += """
-c       TODO: Testing spurious limits for ijkl sector still to be specified in sectorsRR.py """
-
         # Test for spurious singularities
         # ijjk: 3 -> [Cir, Cjr, Cijr]
         # ijkj: 3 -> [Cir, Ckr, Cikr]
-        # ijkl: 2 -> [Cir, Ckr]
+        # ijkl, mutual recoil (2j only): 4 -> [Cikbar, Cjkbar, Ckjbar, Cljbar]
+        #                      double: 4 -> [CikbarCkjbar, CikbarCljbar, CjkbarCkjbar, CjkbarCljbar]
         if (jsec == c3p and jsec != d3p):     # ijjk
             # Cir
             limit_str += """
@@ -3357,8 +3330,79 @@ c     spurious limit Cikr
       l = [0d0,0d0,0d0,1d0,0d0]
       call do_limit_RR_%d_%d_%d_%d(iunit,'Cikr    ',x0,e,l)
 """%(isec,jsec,c3p,d3p)
-        elif (jsec != c3p and jsec != d3p):   # ijkl
-            limit_str += """Testing limits for ijkl sector still to be specified in sectorsRR.py """
+        elif (jsec != c3p and jsec != d3p) and mutual:   # ijkl, mutual recoil
+            # Cikbar
+            limit_str += """
+c
+c     spurious limit Cikbar: i || kbar (z -> 0)
+      e = [1d0,0d0,0d0,0d0,0d0]
+      l = [0d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Cikbar  ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # Cjkbar
+            limit_str += """
+c
+c     spurious limit Cjkbar: j || kbar (z -> 1)
+      e = [1d0,0d0,0d0,0d0,0d0]
+      l = [1d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Cjkbar  ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # Ckjbar
+            limit_str += """
+c
+c     spurious limit Ckjbar: k || jbar (z' -> 0)
+      e = [0d0,0d0,0d0,1d0,0d0]
+      l = [0d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Ckjbar  ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # Cljbar
+            limit_str += """
+c
+c     spurious limit Cljbar: l || jbar (z' -> 1)
+      e = [0d0,0d0,0d0,1d0,0d0]
+      l = [0d0,0d0,0d0,1d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'Cljbar  ',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # Double spurious limit
+            # CikbarCkjbar
+            limit_str += """
+c
+c     double spurious limit CikbarCkjbar:
+c     i || kbar (z -> 0), k || jbar (z' -> 0); real momenta: i || l, j || k
+      e = [1d0,0d0,0d0,1d0,0d0]
+      l = [0d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'CikbarCkjbar',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # CikbarCljbar
+            limit_str += """
+c
+c     double spurious limit CikbarCljbar:
+c     i || kbar (z -> 0), l || jbar (z' -> 1); real momenta: i || k, j || l
+      e = [1d0,0d0,0d0,1d0,0d0]
+      l = [0d0,0d0,0d0,1d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'CikbarCljbar',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # CjkbarCkjbar
+            limit_str += """
+c
+c     double spurious limit CjkbarCkjbar:
+c     j || kbar (z -> 1), k || jbar (z' -> 0); real momenta: i || k, j || l
+      e = [1d0,0d0,0d0,1d0,0d0]
+      l = [1d0,0d0,0d0,0d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'CjkbarCkjbar',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+            # CjkbarCljbar
+            limit_str += """
+c
+c     double spurious limit CjkbarCljbar:
+c     j || kbar (z -> 1), l || jbar (z' -> 1); real momenta: i || l, j || k
+      e = [1d0,0d0,0d0,1d0,0d0]
+      l = [1d0,0d0,0d0,1d0,0d0]
+      call do_limit_RR_%d_%d_%d_%d(iunit,'CjkbarCljbar',x0,e,l)
+"""%(isec,jsec,c3p,d3p)
+        elif (jsec != c3p and jsec != d3p):   # ijkl, iref map (more than 2 jets)
+            limit_str += """
+c     TODO: spurious limits for ijkl sectors with the iref map still to be specified in sectorsRR.py """
 
 
         replace_dict['limit_str'] = limit_str
@@ -3541,6 +3585,8 @@ c     soft-collinear limit
         proc_str = ''
         files_str = ''
         sector_str = ''
+        sector_rule_str = ''
+        phony_str = '.PHONY:'
         all_str = 'all: libs'
         proc_str += """PROC_FILES= get_UnderlyingProc_PDGs.o matrix_%s.o""" % defining_process.shell_string(
             schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)
@@ -3591,12 +3637,25 @@ c     soft-collinear limit
             files_str += 'NNLO_K_%d_%d_%d_%d.o ' % (isec, jsec, c3p, d3p)
             files_str += '$(PROC_FILES) $(COMMON_FILES)\n'
             all_str += ' sector_%d_%d_%d_%d' % (isec, jsec, c3p, d3p)
+            # The sources of the sector are in sector_<i>_<j>_<k>_<l>/ (objects in
+            # $(OBJ), as the shared ones), and so is the executable; the target
+            # sector_<i>_<j>_<k>_<l> (phony, as the folder has the same name)
+            # builds it (as at NLO, see sectors.py)
+            sec = self.sector_name(isec, jsec, c3p, d3p)
+            phony_str += ' %s %s_libs' % (sec, sec)
+            sector_rule_str += """
+%%.o: %s/%%.f $(INCLUDE)
+\t$(DEFAULT_F_COMPILER) -c $(FFLAGS) $(FDEBUG) -o $(OBJ)/$@ $<
+""" % sec
             sector_str += """
-sector_%d_%d_%d_%d_libs: libs sector_%d_%d_%d_%d
+%s_libs: libs %s
 
-sector_%d_%d_%d_%d: $(FILES_%d_%d_%d_%d)
+%s: %s/%s
+
+%s/%s: $(FILES_%d_%d_%d_%d)
 \t$(DEFAULT_F_COMPILER) $(patsubst %%,$(OBJ)/%%,$(FILES_%d_%d_%d_%d)) $(LIBS) $(LIBSC) -o $@
-""" %(isec, jsec, c3p, d3p, isec, jsec, c3p, d3p, isec, jsec, c3p, d3p, isec, jsec, c3p, d3p, isec, jsec, c3p, d3p)
+""" % (sec, sec, sec, sec, sec, sec, sec, isec, jsec, c3p, d3p, isec, jsec, c3p, d3p)
+            self.write_sector_makefile(dirpath, isec, jsec, c3p, d3p)
 
         object_str = """
 %.o: %.f $(INCLUDE)
@@ -3613,9 +3672,9 @@ sector_%d_%d_%d_%d: $(FILES_%d_%d_%d_%d)
 
 %.o: $(PATH_TO_USR_FILES)/%.cc
 \t$(DEFAULT_CPP_COMPILER) -c $(CFLAGS) $(CDEBUG) $< -o $(OBJ)/$@ $(INC)
-"""
+""" + sector_rule_str
         replace_dict['object_str'] = object_str
-        replace_dict['sector_str'] = sector_str
+        replace_dict['sector_str'] = phony_str + '\n' + sector_str
         replace_dict['all_str'] = all_str
         replace_dict['files_str'] = files_str
 

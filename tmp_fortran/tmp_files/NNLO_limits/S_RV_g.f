@@ -184,7 +184,7 @@ c
             ret(-2:0)=ret(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
 c
 c     plot
-            wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt/nit*wgt_chan
+            wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt*wgt_chan
             wgtpl = wgtpl*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
 c     if(doplot)call histo_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgtpl)
             wgts=wgtpl
@@ -331,6 +331,10 @@ c
             endif
             delta_s(-1) = delta_s(-1) - pref*eik_lm*ltm*quadblo
             delta_s(0)  = delta_s(0) + pref*eik_lm*ltm2*quadblo
+c           plot this term, at the kinematics of the mapping [ilm]
+            wgtpl = -pref*eik_lm*ltm2*quadblo*ws_nlo*xj*extra*%(proc_prefix_real)s_fl_factor*wgt*wgt_chan
+            wgts=wgtpl
+            if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
           enddo
 c
           do p=1,nexternal
@@ -356,6 +360,10 @@ c
               quadblo = 0d0
               delta_s(-1) = delta_s(-1) - pref*eik_lm*lpq*quadblo/2d0
               delta_s(0)  = delta_s(0) + pref*eik_lm*lpq2*quadblo/2d0
+c             plot this term, at the kinematics of the mapping [ilm]
+              wgtpl = -pref*eik_lm*lpq2*quadblo/2d0*ws_nlo*xj*extra*%(proc_prefix_real)s_fl_factor*wgt*wgt_chan
+              wgts=wgtpl
+              if(doplot.and.wgtpl.ne.0d0)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
             enddo
           enddo
 c
@@ -408,7 +416,8 @@ c         mapping [irk]
 c         mapping [ikr]
  12       call phase_space_CS_inv(i,k,iref,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,k))
           if(xjCS.eq.0d0)goto 999
-          if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 12
+c         a cut drops this term (it used to jump back to label 12: endless loop)
+          if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 777
           call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
           pref=-8d0*pi*alphas * alphas/2d0/pi
@@ -417,10 +426,13 @@ c         mapping [ikr]
           call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ans)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(kb,rb)
           delta_s(-1) = delta_s(-1) + pref*eik_kr*gamma_hc_l*ccblo
+
+ 777      continue
+
         enddo
       enddo
 
- 777  res_delta = delta_s * ws_nlo
+      res_delta = delta_s * ws_nlo
       res_delta = res_delta * xj*extra* %(proc_prefix_real)s_fl_factor
 c
 c     sanity check

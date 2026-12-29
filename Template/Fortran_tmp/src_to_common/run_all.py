@@ -541,6 +541,28 @@ def collect_p1_paths(pattern):
     return paths
 
 
+def unsupported_reason(p):
+    """Why the P1_* directory p cannot be built and run yet (None if it can):
+    the double virtual of a loop-induced process (no Born, e.g. e+ e- > g g)
+    is generated without its integrand NNLO_VV_<proc>.f."""
+    if contribution_of(p) == "VV" and not glob.glob(os.path.join(p, "NNLO_VV_*.f")):
+        return "loop-induced process (no Born): its double virtual is not generated yet"
+    return None
+
+
+def usable_p1_paths(label, pattern, quiet=False):
+    """The P1_* directories of the contribution label that can be built and
+    run (see unsupported_reason), printing the others unless quiet."""
+    paths = []
+    for p in collect_p1_paths(pattern):
+        reason = unsupported_reason(p)
+        if reason is None:
+            paths.append(p)
+        elif not quiet:
+            print(f"--- {label}: skipping {short(p)}: {reason}")
+    return paths
+
+
 # ---------------- results bookkeeping ----------------
 # Each executable writes results_<tag>.log and seed_<iseed>_plot_<tag>.dat in
 # the directory where it runs (P1_*, or P1_*/sector_<i>_<j> for the real
@@ -607,17 +629,38 @@ def log_name(exe):
     return "log_" + "_".join(exe.replace("-", " ").split()) + ".txt"
 
 
-def output_tag(exe):
+# contribution directories, as named by the exporter (NNLO first: 'NLO_R_'
+# would not tell them apart, but 'NNLO_RR_x_...' does not start with 'NLO_')
+CONTRIBUTION_PREFIXES = (("NNLO_RR_", "RR"), ("NNLO_RV_", "RV"), ("NNLO_VV_", "VV"),
+                         ("NLO_R_", "R"), ("NLO_V_", "V"), ("LO_", "B"))
+
+
+def contribution_of(p):
+    """Contribution (B, V, R, VV, RV, RR) of the P1_* directory p (or of one of
+    its sector sub-folders), from the name of its contribution directory;
+    None if not found."""
+    for part in reversed(os.path.abspath(p).split(os.sep)):
+        for prefix, label in CONTRIBUTION_PREFIXES:
+            if part.startswith(prefix):
+                return label
+    return None
+
+
+def output_tag(exe, p=None):
     """'Born' -> 'B', 'virtual' -> 'V', 'virtual --counterterms' -> 'VC',
-    'sector_3_4' -> 'R_3_4'"""
+    'double_virtual' -> 'VV', 'sector_3_4' -> 'R_3_4' (NLO_R) or 'RV_3_4'
+    (NNLO_RV, in the directory p), 'sector_3_4_4_5' -> 'RR_3_4_4_5'"""
     if exe == "Born":
         return "B"
     if exe == "virtual":
         return "V"
     if exe == VC_TASK:
         return "VC"
+    if exe == "double_virtual":
+        return "VV"
     if exe.startswith("sector_"):
-        return "R_" + exe[len("sector_"):]
+        label = contribution_of(p) if p is not None else None
+        return (label if label in ("RR", "RV") else "R") + "_" + exe[len("sector_"):]
     raise ValueError(f"unknown executable '{exe}'")
 
 
@@ -636,7 +679,7 @@ def run_executable(task):
 def executable_outputs(p, exe, start):
     """results_<tag>.log and the plot written by exe since start."""
     p = exe_dir(p, exe)
-    tag = output_tag(exe)
+    tag = output_tag(exe, p)
     results = os.path.join(p, f"results_{tag}.log")
     if not (os.path.isfile(results) and os.path.getmtime(results) >= start):
         raise RuntimeError(f"{exe} in {p} did not write results_{tag}.log")
@@ -677,11 +720,11 @@ CALL_FLOOR = 1000
 
 
 def warmup_file(p, exe):
-    return os.path.join(exe_dir(p, exe), f"warmup_{output_tag(exe)}.dat")
+    return os.path.join(exe_dir(p, exe), f"warmup_{output_tag(exe, p)}.dat")
 
 
 def main_calls_file(p, exe):
-    return os.path.join(exe_dir(p, exe), f"main_calls_{output_tag(exe)}.dat")
+    return os.path.join(exe_dir(p, exe), f"main_calls_{output_tag(exe, p)}.dat")
 
 
 def read_warmup(path):
@@ -796,13 +839,14 @@ def write_allocation(label, infos, calls):
 # rebuild the shared Source, see make_libs_serially). Then the P1_* directories
 # are compiled, at most compile_jobs at the same time, and each executable
 # starts as soon as its directory is compiled and a slot is free: free slots go
-# to compilation first, then to the executables in the order V, R, B (the
-# virtuals are usually the slowest). So, e.g., the real-emission sectors run
+# to compilation first, then to the executables in the order RV, RR, V, R,
+# VV, B (the slowest first: the real-virtual and the virtuals call MadLoop,
+# the double real has many sectors). So, e.g., the real-emission sectors run
 # while the virtuals are still compiling or running. A failure in one
 # contribution does not stop the others; each contribution is recorded in the
 # manifest as soon as all its executables have succeeded.
 # --sequential runs the contributions one after the other, as before.
-RUN_ORDER = ("V", "R", "B")
+RUN_ORDER = ("RV", "RR", "V", "R", "VV", "B")
 
 
 def schedule(labels, n, compile_jobs, run_fn, run_verb, exe_filter=None, label_done=None,
@@ -818,7 +862,7 @@ def schedule(labels, n, compile_jobs, run_fn, run_verb, exe_filter=None, label_d
     order = sorted(labels, key=RUN_ORDER.index)
     paths = {}
     for label in order:
-        paths[label] = collect_p1_paths(CONTRIBUTIONS[label])
+        paths[label] = usable_p1_paths(label, CONTRIBUTIONS[label])
         if not paths[label]:
             print(f"--- {label}: no P1_* directories found for {CONTRIBUTIONS[label]}")
     order = [label for label in order if paths[label]]
@@ -991,42 +1035,96 @@ CONTRIBUTIONS = {
     "B": "../LO_*/SubProcesses",
     "V": "../NLO_V_*/SubProcesses",
     "R": "../NLO_R_*/SubProcesses",
+    "VV": "../NNLO_VV_*/SubProcesses",
+    "RV": "../NNLO_RV_*/SubProcesses",
+    "RR": "../NNLO_RR_*/SubProcesses",
 }
 MODES = {
     "B": ["B"],
     "V": ["V"],
     "R": ["R"],
     "NLOcorr": ["V", "R"],
-    "ALL": ["B", "V", "R"],
+    "NLO": ["B", "V", "R"],
+    "VV": ["VV"],
+    "RV": ["RV"],
+    "RR": ["RR"],
+    "NNLOcorr": ["VV", "RV", "RR"],
+    "NNLO": ["B", "V", "R", "VV", "RV", "RR"],
 }
-NAMES = {"B": "LO (Born)", "V": "NLO_V (Virtual)", "R": "NLO_R (Real)"}
+NAMES = {"B": "LO (Born)", "V": "NLO_V (Virtual)", "R": "NLO_R (Real)",
+         "VV": "NNLO_VV (Double virtual)", "RV": "NNLO_RV (Real-virtual)",
+         "RR": "NNLO_RR (Double real)"}
+MODES_HELP = ("B = Born, V = Virtual, R = Real, NLOcorr = V+R, NLO = B+V+R; "
+              "VV = double virtual, RV = real-virtual, RR = double real, "
+              "NNLOcorr = VV+RV+RR, NNLO = B+V+R+VV+RV+RR")
 
 
 # ---------------- test-only mode ----------------
-# 'run_all.py <mode> --test_only' compiles as usual, then runs each virtual and
-# real-emission executable with '--test_only' (which can also be done by hand in
-# the P1_* directory, './virtual --test_only', or in the sector folder,
-# 'cd sector_3_4; ./sector_3_4 --test_only'):
-# the executables only write the pole test of V+I (test_poles_V.log) and the
-# IR-limit tests of R-K (testR_<i>_<j>.log), then stop, without integrating and
-# without touching results_*.log, the plots or Events/run_manifest.json.
-def test_log_name(exe):
+# 'run_all.py <mode> --test_only' compiles as usual, then runs each tested
+# executable with '--test_only' (which can also be done by hand in the P1_*
+# directory, './virtual --test_only', or in the sector folder,
+# 'cd sector_3_4; ./sector_3_4 --test_only'): the executables only write
+# their test logs, then stop, without integrating and without touching
+# results_*.log, the plots or Events/run_manifest.json:
+#   virtual (NLO_V)            test_poles_V.log      poles of V+I
+#   sector_<i>_<j> (NLO_R)     testR_<i>_<j>.log     IR limits of R-K
+#   double_virtual (NNLO_VV)   test_poles_VV.log     poles of VV+I2+IRV
+#   sector_<i>_<j> (NNLO_RV)   testRV_<i>_<j>.log    IR limits of RV-KRV
+#                              testI1_I12_<i>_<j>.log  IR limits of I1-I12
+#                              poles_RV_<i>_<j>.log  poles of RV+I1, KRV+I12
+#   sector_<i>_<j>_<k>_<l> (NNLO_RR)  testRR_<i>_<j>_<k>_<l>.log  IR limits of RR-K
+# The NNLO executables test the same points as at the start of a normal run
+# (the first 20 calls of the integrand that pass the cuts).
+TESTED = ("V", "R", "VV", "RV", "RR")
+
+
+def is_tested(exe):
+    """Executables with tests (all but the Born)."""
+    return exe in ("virtual", "double_virtual") or exe.startswith("sector_")
+
+
+def test_log_names(p, exe):
+    """Names of the test logs of executable exe of the P1_* directory p."""
     if exe == "virtual":
-        return "test_poles_V.log"
+        return ["test_poles_V.log"]
+    if exe == "double_virtual":
+        return ["test_poles_VV.log"]
     if exe.startswith("sector_"):
-        return f"testR_{exe[len('sector_'):]}.log"
-    return None
+        sec = exe[len("sector_"):]
+        label = contribution_of(p)
+        if label == "RR":
+            return [f"testRR_{sec}.log"]
+        if label == "RV":
+            return [f"testRV_{sec}.log", f"testI1_I12_{sec}.log", f"poles_RV_{sec}.log"]
+        return [f"testR_{sec}.log"]
+    return []
 
 
 def test_executable(task):
     p, exe = task
-    p = exe_dir(p, exe)
+    d = exe_dir(p, exe)
     start = time.time() - 1.0
-    run(f"./{exe} --test_only", p, os.path.join(p, f"log_{exe}_test.txt"))
-    log = os.path.join(p, test_log_name(exe))
-    if not (os.path.isfile(log) and os.path.getmtime(log) >= start):
-        raise RuntimeError(f"{exe} in {p} did not write {test_log_name(exe)}")
-    return log
+    run(f"./{exe} --test_only", d, os.path.join(d, f"log_{exe}_test.txt"))
+    logs = []
+    for name in test_log_names(p, exe):
+        log = os.path.join(d, name)
+        if not (os.path.isfile(log) and os.path.getmtime(log) >= start):
+            raise RuntimeError(f"{exe} in {d} did not write {name}")
+        logs.append(log)
+    return logs
+
+
+def test_log_kind(log):
+    """'poles_V', 'poles_VV', 'poles_RV' or 'limits' (testR, testRR, testRV,
+    testI1_I12), from the name of the log."""
+    name = os.path.basename(log)
+    if name == "test_poles_V.log":
+        return "poles_V"
+    if name == "test_poles_VV.log":
+        return "poles_VV"
+    if name.startswith("poles_RV_"):
+        return "poles_RV"
+    return "limits"
 
 
 def summarize_poles(log):
@@ -1044,6 +1142,35 @@ def summarize_poles(log):
     return rel
 
 
+POLE_ORDERS = ("Quadruple", "Triple", "Double", "Single")
+
+
+def summarize_poles_nnlo(log):
+    """Relative |sum|/max(|terms|) of each pole, per point, for the NNLO pole
+    tests: {(terms, order): [values]}, terms = 'VV+I2+IRV' (test_poles_VV),
+    'RV+I1' or 'KRV+I12' (poles_RV)."""
+    rel = {}
+    pattern = re.compile(r"\s*(Quadruple|Triple|Double|Single)\s+pole\s+([A-Za-z0-9]+(?:,\s*"
+                         r"[A-Za-z0-9]+)*),\s*sum\s+(.*)$")
+    with open(log) as f:
+        for line in f:
+            m = pattern.match(line)
+            if not m:
+                continue
+            terms = [t.strip() for t in m.group(2).split(",")]
+            try:
+                values = [float(x.replace("D", "E")) for x in m.group(3).split()]
+            except ValueError:
+                continue
+            if len(values) != len(terms) + 1:
+                continue
+            scale = max(abs(v) for v in values[:-1])
+            s = values[-1]
+            rel.setdefault(("+".join(terms), m.group(1)), []).append(
+                abs(s) / scale if scale > 0 else abs(s))
+    return rel
+
+
 # Limits tested by testR_<i>_<j>.f: Si and Cij are singular limits of the
 # sector, where R and the counterterm K must agree (|R-K|/|K| -> 0); Cir and
 # Cjr are spurious limits (damped by the sector function), where R and K must
@@ -1052,15 +1179,25 @@ def summarize_poles(log):
 # 1/lambda, while the soft singularity is 1/lambda**2 (the approach rescales
 # zCS and yCS together, measure ~ lambda dlambda). Both are integrable, and
 # need not agree: the check is on the growth exponent of |R| and |K|.
-SPURIOUS_LIMITS = ("Cir", "Cjr")
+# The double real (testRR, sectors_for_RR.py) also tests the spurious limits
+# Ckr, Cijr, Cikr. In the NNLO tests (testRR, testRV, testI1_I12) R and K
+# grow in the spurious limits too (up to ~1/lambda), so there they are checked
+# as the integrable limits: growth exponent at most MAX_INTEGRABLE_POWER.
+SPURIOUS_LIMITS = ("Cir", "Cjr", "Ckr", "Cijr", "Cikr")
+NNLO_LIMIT_LOGS = ("testRR_", "testRV_", "testI1_I12_")
 INTEGRABLE_LIMITS = ("Sj",)
 # growth exponent p (|X| ~ lambda**-p) above which an integrable limit is
 # flagged: 1 is expected, 2 is the non-integrable soft singularity
 MAX_INTEGRABLE_POWER = 1.5
+# The NNLO tests use the same limit names (testRV, testI1_I12: Si, Cij
+# singular, Cir, Cjr spurious).
 
 
 def summarize_limits(log):
-    """{limit: [rows of one test event, ...]}, rows = (lambda, R, K)."""
+    """{limit: [rows of one test event, ...]}, rows = (lambda, R, K, rels):
+    rels are the relative differences of the Laurent coefficients when the log
+    has one column per order (testRV, testI1_I12: |RV-K|/|K| at eps^0, eps^-1,
+    eps^-2), () otherwise (one column, recomputed from R and K)."""
     res = {}
     lim, rows = None, []
 
@@ -1079,23 +1216,41 @@ def summarize_limits(log):
             if lim is None or len(parts) < 3:
                 continue
             try:
-                lam, r, k = (float(x.replace("D", "E")) for x in parts[:3])
+                values = [float(x.replace("D", "E")) for x in parts]
             except ValueError:
                 continue
-            rows.append((lam, r, k))
+            lam, r, k = values[:3]
+            rels = tuple(values[3:]) if len(values) >= 5 else ()
+            rows.append((lam, r, k, rels))
     flush()
     return res
 
 
-def check_limit(lim, events, tol):
-    """(value, ok) for one limit over all its test events. Singular limits: the
-    best |R-K|/|K| along the approach, worst event. Spurious limits: the largest
-    growth of |R| or |K| from lambda ~ 1e-2 to the smallest lambda (finite: ~1).
-    Integrable limits: the largest growth exponent p of |R| or |K| (|X| ~
-    lambda**-p) over the same range."""
+def row_rel(row):
+    """Relative difference of R and K in one row (the largest over the
+    Laurent coefficients when the log gives them)."""
+    lam, r, k, rels = row
+    if rels:
+        return max(abs(x) for x in rels)
+    return abs(r - k) / abs(k) if k != 0.0 else float("inf")
+
+
+def is_nnlo_limit_log(log):
+    return os.path.basename(log).startswith(NNLO_LIMIT_LOGS)
+
+
+def check_limit(lim, events, tol, nnlo=False):
+    """(value, ok, n_ok) for one limit over all its test events. Singular
+    limits: the best |R-K|/|K| along the approach, worst event (n_ok: the
+    events within tol). Spurious limits: the largest growth of |R| or |K| from
+    lambda ~ 1e-2 to the smallest lambda (finite: ~1). Integrable limits: the
+    largest growth exponent p of |R| or |K| (|X| ~ lambda**-p) over the same
+    range. nnlo: the spurious limits are checked as the integrable ones (NNLO
+    test logs, see SPURIOUS_LIMITS)."""
     spurious = lim.startswith(SPURIOUS_LIMITS)
-    integrable = lim.startswith(INTEGRABLE_LIMITS)
+    integrable = lim.startswith(INTEGRABLE_LIMITS) or (nnlo and spurious)
     worst = 0.0
+    n_ok = 0
     for rows in events:
         if integrable:
             ref = min(rows, key=lambda row: abs(math.log10(abs(row[0]) or 1e-300) + 2))
@@ -1113,31 +1268,36 @@ def check_limit(lim, events, tol):
                          abs(last[2]) / abs(ref[2]) if ref[2] else 0.0)
             worst = max(worst, growth)
         else:
-            rels = [abs(r - k) / abs(k) for _, r, k in rows if k != 0.0]
-            worst = max(worst, min(rels) if rels else float("inf"))
+            rels = [row_rel(row) for row in rows if row[2] != 0.0]
+            best = min(rels) if rels else float("inf")
+            worst = max(worst, best)
+            n_ok += best <= tol
     if integrable:
-        return worst, worst <= MAX_INTEGRABLE_POWER
+        return worst, worst <= MAX_INTEGRABLE_POWER, n_ok
     if spurious:
-        return worst, worst <= 10.0
-    return worst, worst <= tol
+        return worst, worst <= 10.0, n_ok
+    return worst, worst <= tol, n_ok
 
 
 def test_header(title, tol_poles, tol_limits):
     return [f"{title}, {time.strftime('%Y-%m-%d %H:%M:%S')}",
-            f"tolerances: poles {tol_poles:g} (|V+I|/max(|V|,|I|)), "
-            f"limits {tol_limits:g} (best |R-K|/|K| along the approach, worst event; "
-            f"spurious limits Cir, Cjr: R and K must stay finite; "
+            f"tolerances: poles {tol_poles:g} (|V+I|/max(|V|,|I|), and the same with "
+            f"the terms of each NNLO pole test), "
+            f"limits {tol_limits:g} (best |R-K|/|K| along the approach, worst event, "
+            f"the largest over the Laurent coefficients when the log has them; "
+            f"spurious limits {', '.join(SPURIOUS_LIMITS)}: R and K must stay finite "
+            f"(NLO) or grow at most as lambda^-{MAX_INTEGRABLE_POWER:g} (NNLO); "
             f"integrable limit Sj: R and K must grow at most as "
             f"lambda^-{MAX_INTEGRABLE_POWER:g}, 1 expected)", ""]
 
 
 def summarize_test_log(exe, log, tol_poles, tol_limits, show_time=False):
-    """(line, ok) summarizing the test log of executable exe ('virtual' or
-    'sector_<i>_<j>')."""
+    """(line, ok) summarizing the test log log of executable exe."""
     where = relpath(log)
     if show_time:
         where += " (" + time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(log))) + ")"
-    if exe == "virtual":
+    kind = test_log_kind(log)
+    if kind == "poles_V":
         rel = summarize_poles(log)
         if not rel["Double"]:
             return f"[CHECK] {where}: no pole tests found", False
@@ -1146,25 +1306,44 @@ def summarize_test_log(exe, log, tol_poles, tol_limits, show_time=False):
         return (f"[{'OK' if ok else 'CHECK':5}] {where}: {len(rel['Double'])} points, max relative "
                 f"V+I: double pole {max(rel['Double']):.2e}, "
                 f"single pole {max(rel['Single'] + [0.0]):.2e}"), ok
+    if kind in ("poles_VV", "poles_RV"):
+        rel = summarize_poles_nnlo(log)
+        if not rel:
+            return f"[CHECK] {where}: no pole tests found", False
+        groups = []
+        for terms, _ in rel:
+            if terms not in groups:
+                groups.append(terms)
+        parts, worst, n_points = [], 0.0, 0
+        for terms in groups:
+            orders = [o for o in POLE_ORDERS if (terms, o) in rel]
+            n_points = max(n_points, max(len(rel[(terms, o)]) for o in orders))
+            worst = max([worst] + [max(rel[(terms, o)]) for o in orders])
+            parts.append(f"{terms}: " + ", ".join(f"{o.lower()} {max(rel[(terms, o)]):.2e}"
+                                                  for o in orders))
+        ok = worst <= tol_poles
+        return (f"[{'OK' if ok else 'CHECK':5}] {where}: {n_points} points, max relative "
+                + "; ".join(parts)), ok
     res = summarize_limits(log)
     if not res:
         return f"[CHECK] {where}: no limit tests found", False
     parts = []
     all_ok = True
+    nnlo = is_nnlo_limit_log(log)
     for lim, events in res.items():
-        value, ok = check_limit(lim, events, tol_limits)
+        value, ok, n_ok = check_limit(lim, events, tol_limits, nnlo)
         all_ok = all_ok and ok
-        if lim.startswith(INTEGRABLE_LIMITS):
+        if lim.startswith(INTEGRABLE_LIMITS) or (nnlo and lim.startswith(SPURIOUS_LIMITS)):
             parts.append(f"{lim} ~lambda^-{value:.1f}" + (" integrable" if ok else "(!)"))
         elif lim.startswith(SPURIOUS_LIMITS):
             parts.append(f"{lim} " + ("finite" if ok else f"grows x{value:.1e}(!)"))
         else:
-            parts.append(f"{lim} {value:.1e}" + ("" if ok else "(!)"))
+            parts.append(f"{lim} {value:.1e}" + ("" if ok else f"(!) [{n_ok}/{len(events)} ok]"))
     return f"[{'OK' if all_ok else 'CHECK':5}] {where}: " + ", ".join(parts), all_ok
 
 
 def limit_details(log):
-    """Approach to the limits of one testR log: one table per limit, with,
+    """Approach to the limits of one test log: one table per limit, with,
     for each lambda, the worst and the median of |R-K|/|K| over the test
     events (8 significant digits)."""
     res = summarize_limits(log)
@@ -1174,21 +1353,26 @@ def limit_details(log):
     for lim, events in res.items():
         table = {}
         for rows in events:
-            for lam, r, k in rows:
+            for row in rows:
+                lam = row[0]
                 if not lam:
                     continue
                 key = round(math.log10(abs(lam)), 3)
-                rel = abs(r - k) / abs(k) if k != 0.0 else float("inf")
-                table.setdefault(key, []).append(rel)
+                table.setdefault(key, []).append(row_rel(row))
+        multi = any(row[3] for rows in events for row in rows)
         if lim.startswith(INTEGRABLE_LIMITS):
             kind = ("integrable limit: R and K must grow slower than 1/lambda^2, "
                     "|R-K|/|K| need not vanish")
+        elif lim.startswith(SPURIOUS_LIMITS) and is_nnlo_limit_log(log):
+            kind = (f"spurious limit: R and K must grow at most as "
+                    f"lambda^-{MAX_INTEGRABLE_POWER:g}, |R-K|/|K| need not vanish")
         elif lim.startswith(SPURIOUS_LIMITS):
             kind = "spurious limit: R and K are only required to stay finite"
         else:
             kind = "singular limit: |R-K|/|K| -> 0"
         lines.append(f"  limit {lim} ({kind})")
-        lines.append(f"    |R-K|/|K| at each lambda, over the {len(events)} test events")
+        lines.append(f"    |R-K|/|K| at each lambda, over the {len(events)} test events"
+                     + (" (largest over the Laurent coefficients)" if multi else ""))
         lines.append(f"    {'lambda':>8}   {'worst':>15}   {'median':>15}")
         lines.append("    " + "-" * 44)
         for key in sorted(table, reverse=True):
@@ -1199,11 +1383,11 @@ def limit_details(log):
 
 
 def details_section(entries):
-    """Detailed approach to the limits for the real-emission test logs
+    """Detailed approach to the limits for the test logs with IR limits,
     entries = [(exe, log), ...]; appended after the summary."""
     lines = []
     for exe, log in entries:
-        if exe.startswith("sector_"):
+        if test_log_kind(log) == "limits":
             lines.extend(limit_details(log))
     if lines:
         lines = ["", "=" * 78, "Details: approach to the limits, lambda -> 0", "=" * 78, ""] + lines
@@ -1211,18 +1395,18 @@ def details_section(entries):
 
 
 def run_tests(mode, labels, n, compile_jobs, tol_poles, tol_limits):
-    if not any(label in ("V", "R") for label in labels):
-        print(f"--- {mode}: nothing to test (tests exist for V and R only)")
+    if not any(label in TESTED for label in labels):
+        print(f"--- {mode}: nothing to test (no tests for the Born)")
         return
     lines = test_header(f"run_all.py {mode} --test_only", tol_poles, tol_limits)
     n_check = 0
     entries = []
-    test_labels = [label for label in labels if label in ("V", "R")]
+    test_labels = [label for label in labels if label in TESTED]
     if "B" in labels:
         print("--- B: nothing to test")
     print(f"=== Testing {' + '.join(NAMES[label] for label in test_labels)} ===")
     state = schedule(test_labels, n, compile_jobs, test_executable, "tested",
-                     exe_filter=test_log_name)
+                     exe_filter=is_tested)
     failed = [name for st in state.values() for name in st["failed"]]
     if failed:
         raise RuntimeError(f"{len(failed)} failure(s): " + ", ".join(failed))
@@ -1231,11 +1415,11 @@ def run_tests(mode, labels, n, compile_jobs, tol_poles, tol_limits):
             continue
         for task in state[label]["tasks"]:
             p, exe = task
-            log = state[label]["results"][task]
-            line, ok = summarize_test_log(exe, log, tol_poles, tol_limits)
-            n_check += not ok
-            lines.append(line)
-            entries.append((exe, log))
+            for log in state[label]["results"][task]:
+                line, ok = summarize_test_log(exe, log, tol_poles, tol_limits)
+                n_check += not ok
+                lines.append(line)
+                entries.append((exe, log))
         lines.append("")
     lines.append(f"{n_check} test log(s) to check" if n_check else "all tests within tolerance")
     details = details_section(entries)
@@ -1250,26 +1434,26 @@ def run_tests(mode, labels, n, compile_jobs, tol_poles, tol_limits):
 def collect_test_logs(tol_poles, tol_limits, labels=("V", "R")):
     """Summary of the test logs currently present (from 'run_all.py --test_only',
     from the executables run by hand with --test_only, or from the first points
-    of a normal run): one line per virtual and per sector of the current
-    makefiles, with the time each log was written; missing logs are listed."""
+    of a normal run): one line per test log of the current makefiles, with the
+    time each log was written; missing logs are listed."""
     lines = test_header("summary of the test logs", tol_poles, tol_limits)
     n_check = 0
     entries = []
-    for label in [l for l in ("V", "R") if l in labels]:
+    for label in [l for l in TESTED if l in labels]:
         missing = []
-        for p in collect_p1_paths(os.path.join(output_dir(), CONTRIBUTIONS[label][3:])):
+        for p in usable_p1_paths(label, os.path.join(output_dir(), CONTRIBUTIONS[label][3:]),
+                                 quiet=True):
             for exe in make_targets_without_libs(p) or []:
-                name = test_log_name(exe)
-                if not name:
-                    continue
-                log = os.path.join(exe_dir(p, exe), name)
-                if not os.path.isfile(log):
-                    missing.append(relpath(log))
-                    continue
-                line, ok = summarize_test_log(exe, log, tol_poles, tol_limits, show_time=True)
-                n_check += not ok
-                lines.append(line)
-                entries.append((exe, log))
+                for name in test_log_names(p, exe):
+                    log = os.path.join(exe_dir(p, exe), name)
+                    if not os.path.isfile(log):
+                        missing.append(relpath(log))
+                        continue
+                    line, ok = summarize_test_log(exe, log, tol_poles, tol_limits,
+                                                  show_time=True)
+                    n_check += not ok
+                    lines.append(line)
+                    entries.append((exe, log))
         for m in missing:
             lines.append(f"[MISSING] {m}")
         n_check += len(missing)
@@ -1314,27 +1498,28 @@ def collect_run(mode, tol_poles, tol_limits):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Run LO/NLO computations in parallel across P1_* directories"
+        description="Run LO/NLO/NNLO computations in parallel across P1_* directories"
     )
     parser.add_argument(
         "mode",
         choices=list(MODES),
-        help="B = Born, V = Virtual, R = Real, NLOcorr = V+R, ALL = B+V+R",
+        help=MODES_HELP,
     )
     parser.add_argument(
         "-n",
         type=int,
         default=os.cpu_count(),
         help="Maximum number of processes at the same time, compilations and "
-             "executables (Born, virtual, sector_*) of all the contributions of MODE "
+             "executables (Born, virtual, double_virtual, sector_*) of all the "
+             "contributions of MODE "
              "together (default: the number of CPU cores, here %(default)s)",
     )
     parser.add_argument(
         "--test_only",
         action="store_true",
-        help="Only run the tests: pole cancellation in the virtual, IR limits in the "
-             "real-emission sectors (summary in Events/run_<MODE>_tests_N/tests.txt); "
-             "no integration",
+        help="Only run the tests: pole cancellation in the virtuals (V+I, VV+I2+IRV, "
+             "RV+I1, KRV+I12), IR limits in the real-emission sectors (R, RR, RV, I1-I12) "
+             "(summary in Events/run_<MODE>_tests_N/tests.txt); no integration",
     )
     parser.add_argument(
         "--tol-poles",
@@ -1378,7 +1563,8 @@ if __name__ == "__main__":
         help="Run each executable once, with the calls of the run_card (npoints_*, "
              "divided equally among the sectors for R), instead of sharing the main "
              "calls among the executables of the contribution (P1_* directories, "
-             "and sectors for R) from their warm-ups",
+             "and sectors for R) from their warm-ups; the NNLO contributions (VV, RV, "
+             "RR) always run once, with the calls of the run_card",
     )
     parser.add_argument(
         "--no-collect",

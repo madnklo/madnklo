@@ -1,36 +1,17 @@
-FILES = Cards HTML SubProcesses bin lib Source Events FixedOrderAnalysis MCatNLO \
-	   index.html README README.lhapdf TemplateVersion.txt MGMEVersion.txt
-  
-amcatnlo.tar.gz: amcatnlo.tar
-	rm -f amcatnlo.tar.gz
-	gzip amcatnlo.tar
-  
-amcatnlo.tar: 
-	tar cf amcatnlo.tar $(FILES)
-  
-gridpack.tar.gz: gridpack.tar
-	rm -f gridpack.tar.gz
-	gzip gridpack.tar
-  
-gridpack.tar: 
-	mv Events Events1
-	mkdir Events
-	cp Events1/banner_header.txt Events/
-	mkdir amcatnlo
-	cp bin/run.sh ./
-	mv -f $(FILES) amcatnlo
-	tar -cf gridpack.tar amcatnlo run.sh
-	mv -f amcatnlo/* ./ 
-	rmdir amcatnlo
-	rm run.sh
-	rm -rf Events
-	mv Events1 Events
+# Top-level makefile of a MadNkLO (Torino) output. The executables are built
+# in each <contribution>/SubProcesses/P* directory (see run_all.py).
+# The first target only prints this note, so that a bare 'make' does not clean.
+all:
+	@echo "Build in <contribution>/SubProcesses/P*; 'make clean' cleans all of them (and Source)"
+
+.PHONY: all clean
 
 clean:
 	rm -f MCatNLO/objects/*
 	rm -rf MCatNLO/RUN*
 	rm -f *.log
 	cd Source; make clean
+	for dir in `ls -d *_*/Source/DHELAS`; do cd $$dir; make clean; cd ../../../; done
 	rm -f SubProcesses/collect_events
 	rm -f SubProcesses/combine_jobs
 	rm -f SubProcesses/*.o

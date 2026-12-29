@@ -14,8 +14,8 @@ c     DOUBLE_POLE = I12NNLO(-2)
       INCLUDE 'nsqso_born.inc'
       INCLUDE 'input.inc'
       INCLUDE 'run.inc'
-      INCLUDE 'virtual_recoilers.inc'
       INCLUDE 'rv_mapped_labels_common.inc'
+      INCLUDE 'all_iref_list.inc'
       integer i,j,k,r,c,d,e,f,rp,rpp
       integer cb,db,rb,jb,kb
       integer ierr
@@ -32,7 +32,6 @@ c     DOUBLE_POLE = I12NNLO(-2)
       integer, parameter :: hel = - 1
       double precision  %(proc_prefix_S_RV_g)s_GET_CCBLO
       double precision  %(proc_prefix_S_RV_g)s_GET_QUADBLO
-      integer iref1(nexternal)
       double precision res
       integer isec,jsec,ksec,lsec,iref0
       common/csecindices/isec,jsec,ksec,lsec,iref0
@@ -43,7 +42,8 @@ c     DOUBLE_POLE = I12NNLO(-2)
       double precision JsIC(-2:0),JsID(-2:0),JsJC(-2:0),JsCD(-2:0)
       double precision JsDE(-2:0),JsEF(-2:0)
       double precision JhcIIR(-2:0),JhcIIRp(-2:0)
-      double precision JhcJJR(-2:0),JhcKKRpp(-2:0)
+      double precision JhcJJR(-2:0),JhcKKRpp(-2:0),JK1hc(-2:0)
+      double precision i12_old,i12_old2,i12_pref_c
       double precision pmass(nexternal)
       include 'pmass.inc'
 c
@@ -55,10 +55,6 @@ c     from xpb right before the matrix-element calls instead.
       alphas=alphas_current
       pref=8d0*pi*alphas
 
-      iref1 = 0
-      do i=1,len_iref
-         iref1(iref(1,i)) = iref(2,i)
-      enddo
 c     TODO: generalise r,rp,rpp
       r = jsec
       rp = iref0
@@ -71,6 +67,7 @@ c
       Ic = 0d0
       Isc = 0d0
       I12nnlo = 0d0
+      call i12_plot_reset_%(isec)d_%(jsec)d()
 c
 c     SOFT PART OF I^(12), eq. (4.47)
 c
@@ -99,6 +96,7 @@ c
           cb = mapped_labels(c,i,c)
           db = mapped_labels(d,i,c)
           call phase_space_cs_inv(i,c,d,p,pb,nexternal,leg_pdgs_%(NNLO_RV_proc_str)s,xjcs1,mapped_labels(:,i,c))
+          if(xjcs1.eq.0d0)goto 998
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
           call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
@@ -121,7 +119,10 @@ c
                  !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,f)
                endif
                call get_Js(snlo(e,f), JsEF)
+               i12_old = Is(0)
+               i12_old2 = Is(-2)
                Is = Is + pref * Ei_cd * JsEF * quadblo/2d0
+               call i12_plot_add_%(isec)d_%(jsec)d(1,Is(0)-i12_old+pi**2/12d0*(Is(-2)-i12_old2),pb,underlying_leg_pdgs)
              enddo
 c
              if(e.eq.i.or.e.eq.d) cycle
@@ -133,10 +134,14 @@ c
                !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,d)
              endif
              call get_Js(snlo(d,e), JsDE)
+             i12_old = Is(0)
+             i12_old2 = Is(-2)
              Is = Is + pref * Ei_cd * JsDE * quadblo
+             call i12_plot_add_%(isec)d_%(jsec)d(1,Is(0)-i12_old+pi**2/12d0*(Is(-2)-i12_old2),pb,underlying_leg_pdgs)
           enddo
 c
           call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+          if(xjCS1.eq.0d0)goto 998
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
           call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
@@ -150,8 +155,14 @@ c
           call get_Js(snlo(i,d), JsID)
           call get_Js(snlo(c,d), JsCD)
           call get_Jhc(i, snlo(i,rp), JhcIIRp)
+          i12_old = Is(0)
+          i12_old2 = Is(-2)
           Is = Is - pref * Ei_cd * Ca * (JsIC+JsID-JsCD) * ccblo
+          call i12_plot_add_%(isec)d_%(jsec)d(1,Is(0)-i12_old+pi**2/12d0*(Is(-2)-i12_old2),pb,underlying_leg_pdgs)
+          i12_old = Is(0)
+          i12_old2 = Is(-2)
           Is = Is - pref * Ei_cd * JhcIIRp * ccblo
+          call i12_plot_add_%(isec)d_%(jsec)d(1,Is(0)-i12_old+pi**2/12d0*(Is(-2)-i12_old2),pb,underlying_leg_pdgs)
         enddo
       enddo
 c
@@ -193,6 +204,7 @@ c
             Ei_cd = scd / sic / sid
 c
             call phase_space_CS_inv(i,c,d,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+            if(xjCS1.eq.0d0)goto 998
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
             call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
@@ -200,13 +212,16 @@ c
             call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
             ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,db)
             call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
+            i12_old = Is(0)
+            i12_old2 = Is(-2)
             Is = Is - pref * JhcKKRpp * Ei_cd * ccblo
+            call i12_plot_add_%(isec)d_%(jsec)d(1,Is(0)-i12_old+pi**2/12d0*(Is(-2)-i12_old2),pb,underlying_leg_pdgs)
           enddo
 c
-c         TODO: needs rpp in initial state for 2jets
           if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)goto 11
           if(c.eq.r)goto 11
           call phase_space_CS_inv(i,c,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+          if(xjCS1.eq.0d0)goto 998
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 11
           call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
@@ -214,12 +229,13 @@ c         TODO: needs rpp in initial state for 2jets
           call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,rb)
           call get_Jhc(k, snlo(k,rpp), JhcKKRpp)
+          i12_old = Is(0)
+          i12_old2 = Is(-2)
           Is = Is - pref * JhcKKRpp * 2d0 * Ei_cr * ccblo
+          call i12_plot_add_%(isec)d_%(jsec)d(1,Is(0)-i12_old+pi**2/12d0*(Is(-2)-i12_old2),pb,underlying_leg_pdgs)
 c
-c         TODO: needs rpp in initial state for 2jets
-c         temporary fix for checking I1-I12 at eps^-2 and eps^-1
-c         if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
  11       call phase_space_CS_inv(i,c,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,c))
+          if(xjCS1.eq.0d0)goto 998
           if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
           call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
           alphas=alphas_current
@@ -227,8 +243,22 @@ c         if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5)cycle
           call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
           blo = ans(0)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(cb,kb)
-          call get_Jhc(k, snlo(k,i), JhcKKRpp) ! should be snlo(k,rpp)
+          if(k.eq.j)then
+            call get_Jhc(k, snlo(k,iref_of_sec(i,j)), JhcKKRpp)
+          elseif(k.ne.j)then
+            if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.6)then
+              call get_JK1hc(i,j,k,snlo,JK1hc,ierr)
+              if(ierr.ne.0)return
+              JhcKKRPP = alphas/2d0/pi * JK1hc
+            else
+              write(*,*) "ee --> >2j is not implemented"
+              goto 999
+            endif
+          endif
+          i12_old = Is(0)
+          i12_old2 = Is(-2)
           Is = Is - pref * JhcKKRpp * 2d0 * Ei_ck * ccblo
+          call i12_plot_add_%(isec)d_%(jsec)d(1,Is(0)-i12_old+pi**2/12d0*(Is(-2)-i12_old2),pb,underlying_leg_pdgs)
         enddo
       enddo
 c
@@ -256,6 +286,7 @@ c
             if(e.eq.i.or.e.eq.d) cycle
 c
             call phase_space_CS_inv(i,d,c,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,d))
+            if(xjCS1.eq.0d0)goto 998
             if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
             call set_mur_from_momenta(pb,nexternal-1,underlying_leg_pdgs)
             alphas=alphas_current
@@ -271,7 +302,10 @@ c
               !quadblo = %(proc_prefix_S_RV_g)s_get_quadblo(c,d,e,d)
             endif
             call get_Js(snlo(d,e), JsDE)
+            i12_old = Is(0)
+            i12_old2 = Is(-2)
             Is = Is - pref * Ei_cd * JsDE * quadblo
+            call i12_plot_add_%(isec)d_%(jsec)d(1,Is(0)-i12_old+pi**2/12d0*(Is(-2)-i12_old2),pb,underlying_leg_pdgs)
           enddo
         enddo
       enddo
@@ -315,26 +349,40 @@ c
         cb = mapped_labels(c,i,j)
 c
         call phase_space_CS_inv(j,r,i,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+        if(xjCS1.eq.0d0)goto 998
         if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 20
         call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
         blo = ans(0)
         ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(jb,cb)
         call get_Js(snlo(i,c),JsIC)
+        i12_old = Ic(0)
+        i12_old2 = Ic(-2)
         Ic = Ic + rho_ij_l * JsIC * ccblo
+        call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
+        i12_old = Isc(0)
+        i12_old2 = Isc(-2)
         Isc = Isc + Ca * JsIC * ccblo
+        call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
 c        if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
 c          write(77,*)'ee -> >2j is not implemented yet'
 c          write(77,*)'cal B contribution for i=q, j=qx missing'
 c        endif
 c
  20     call phase_space_CS_inv(i,r,j,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+        if(xjCS1.eq.0d0)goto 998
         if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
         call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
         blo = ans(0)
         ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(jb,cb)
         call get_Js(snlo(j,c), JsJC)
+        i12_old = Ic(0)
+        i12_old2 = Ic(-2)
         Ic = Ic + rho_ji_l * JsJC * ccblo
+        call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
+        i12_old = Isc(0)
+        i12_old2 = Isc(-2)
         Isc = Isc + (2d0*C_l(j)-Ca) * JsJC * ccblo
+        call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
 c        if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
 c          write(77,*)'ee -> >2j is not implemented yet'
 c          write(77,*)'cal B contribution for i=q, j=qx missing'
@@ -342,59 +390,104 @@ c        endif
       enddo
 c
       call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 21
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
       call get_Js(snlo(i,j), JsIJ)
+      i12_old = Ic(0)
+      i12_old2 = Ic(-2)
       Ic = Ic + Cb_l * rhob_ij_l * JsIJ * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
+      i12_old = Isc(0)
+      i12_old2 = Isc(-2)
       Isc = Isc - C_l(j) * Ca * JsIJ * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
       call get_Js(snlo(i,r), JsIR)
+      i12_old = Isc(0)
+      i12_old2 = Isc(-2)
       Isc = Isc - Ca * C_l(j) * JsIR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
       call get_Js(snlo(j,r), JsJR)
+      i12_old = Isc(0)
+      i12_old2 = Isc(-2)
       Isc = Isc - (2d0*C_l(j)-Ca) * C_l(j) * JsJR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
 c
  21   call phase_space_CS_inv(j,r,i,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 22
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
       call get_Js(snlo(i,r), JsIR)
+      i12_old = Ic(0)
+      i12_old2 = Ic(-2)
       Ic = Ic + Cb_l * rho_ij_l * JsIR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
+      i12_old = Isc(0)
+      i12_old2 = Isc(-2)
       Isc = Isc + Ca * C_l(j) * JsIR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
 c
  22   call phase_space_CS_inv(i,r,j,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 23
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
       call get_Js(snlo(j,r), JsJR)
+      i12_old = Ic(0)
+      i12_old2 = Ic(-2)
       Ic = Ic + Cb_l * rho_ji_l * JsJR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
+      i12_old = Isc(0)
+      i12_old2 = Isc(-2)
       Isc = Isc + (2d0*C_l(j)-Ca) * C_l(j) * JsJR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
       call get_Jhc(j, snlo(j,r), JhcJJR)
+      i12_old = Isc(0)
+      i12_old2 = Isc(-2)
       Isc = Isc - C_l(j)*JhcJJR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(3,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
 c
  23   call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 24
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
       call get_Js(snlo(i,r), JsIR)
+      i12_old = Ic(0)
+      i12_old2 = Ic(-2)
       Ic = Ic - Cb_l * rho_ij_l * JsIR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
 c
  24   call phase_space_CS_inv(j,i,r,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 25
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
       call get_Js(snlo(j,r), JsJR)
+      i12_old = Ic(0)
+      i12_old2 = Ic(-2)
       Ic = Ic - Cb_l * rho_ji_l * JsJR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
 c
  25   call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_pdgs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+      if(xjCS1.eq.0d0)goto 998
       if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 999
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
       call get_Jhc(i, snlo(i,r), JhcIIR)
       call get_Jhc(j, snlo(j,r), JhcJJR)
+      i12_old = Ic(0)
+      i12_old2 = Ic(-2)
       Ic = Ic - (JhcIIR+JhcJJR) * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
       ! all Isc pieces but the one below have a different pre-factor
       Isc = Isc / (-C_l(j))
+      i12_old = Isc(0)
+      i12_old2 = Isc(-2)
       Isc = Isc + JhcIIR * blo
+      call i12_plot_add_%(isec)d_%(jsec)d(4,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
 c
 c      if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
 c        write(77,*)'ee -> >2j is not implemented yet'
@@ -409,21 +502,48 @@ c
       Pgq_sc = Cf*(2d0*x/(1d0-x))
 c
       call get_wc_nlo(isec,jsec,r)
+      i12_pref_c = pref
       Ic  = -pref * Pgq/sij * Ic * Wc_nlo
       Isc =  pref * Pgq_sc/sij * Isc * 1d0
 
-c     The rprime mapping needs to be implemented
-c     Since in the limit the recoiler dependence vanishes
-c     the following is the expression of the term containing
-c     the rprime dependence, evaluated with r rather than rprime.
-c     Only to test poles cancellation
-      Ic(-1) = Ic(-1)  +  pref*Pgq/sij*alphas/2d0/pi*gamma_hc_q*blo*Wc_nlo
-      Isc(-1) = Isc(-1) + pref*Pgq_sc/sij*alphas/2d0/pi*gamma_hc_q*blo
+c     mapping [ijr']
+      do k=1,nexternal
+        if(.not.isnloqcdparton(k)) cycle
+        if(k.ne.i.and.k.ne.j)then
+          if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.6)then
+            call phase_space_CS_inv(i,j,k,p,pb,nexternal,leg_PDGs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+            if(xjCS1.eq.0d0)goto 998
+            if(docut(pb,nexternal-1,underlying_leg_pdgs,0))cycle
+            call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
+            blo = ans(0)
+            call get_JK1hc(i,j,k,snlo,JK1hc,ierr)
+            if(ierr.ne.0)return
+            JhcKKRPP = alphas/2d0/pi * JK1hc
+            i12_old = Ic(0)
+            i12_old2 = Ic(-2)
+            Ic  = Ic  + pref*Pgq/sij*JhcKKRPP*blo*Wc_nlo
+            call i12_plot_add_%(isec)d_%(jsec)d(5,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
+            i12_old = Isc(0)
+            i12_old2 = Isc(-2)
+            Isc = Isc + pref*Pgq_sc/sij*JhcKKRPP*blo
+            call i12_plot_add_%(isec)d_%(jsec)d(6,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
+          else
+            write(*,*) "ee --> >2j is not implemented"
+            goto 999
+          endif
+        endif
+      enddo
 c
 c     FINAL RESULT: eq. (4.46)
 c
       call get_ws_nlo(isec,jsec)
       I12NNLO = Is*Ws_nlo + Ic - Isc
+c     Torino to ML conversion factor (gamma[1-eps] -> exp[ eps eulergamma]),
+c     as in I1: zeta2/2 times the double pole (each histogram fill above
+c     includes it for its term)
+      I12NNLO(0) = I12NNLO(0) + pi**2/12d0 * I12NNLO(-2)
+c     histograms: the weight of each recorded term in I12NNLO(0)
+      call i12_plot_weights_%(isec)d_%(jsec)d(Ws_nlo,-i12_pref_c*Pgq/sij*Wc_nlo,-i12_pref_c*Pgq_sc/sij/(-C_l(j)),-i12_pref_c*Pgq_sc/sij)
 c
       if(abs(I12NNLO(0)).ge.huge(1d0).or.isnan(I12NNLO(0)))then
          write(77,*)'Exception caught in int_counter_I12_NNLO',I12NNLO(0)
@@ -431,6 +551,9 @@ c
       endif
 
       return
+c     a mapping failed (zero jacobian: negative mapped energy, or massive
+c     mapping out of range): the point fails, as in the local counterterms
+ 998  write(77,*)'Zero jacobian of a mapping in int_counter_I12_NNLO'
  999  ierr=1
       return
       end
@@ -478,3 +601,98 @@ C     eq. (E.9) of 2212.11190v2
       Jhc       = alphas/2d0/pi * Jhc
       return
       END
+
+
+c     Histograms of I12: each term added to Is, Ic, Isc is recorded with the
+c     (n+1)-body kinematics pb of its mapping; at the end of
+c     int_counter_I12_NNLO its weight in I12NNLO(0) is computed, and the RV
+c     integrand plots them (i12_plot_fill), as the counterevents of KRV.
+c     tag 1: Is (times Ws_nlo); 2: Ic before its normalisation; 3: Isc
+c     before the division by -C_l(j); 4: Isc between the division and its
+c     normalisation; 5, 6: Ic, Isc after their normalisation.
+      subroutine i12_plot_reset_%(isec)d_%(jsec)d()
+      implicit none
+      include 'nexternal.inc'
+      integer i12_maxev
+      parameter(i12_maxev=2000)
+      integer i12_nev,i12_tag(i12_maxev),i12_pdg(nexternal-1,i12_maxev)
+      double precision i12_val(i12_maxev),i12_p(0:3,nexternal-1,i12_maxev)
+      common/c_i12_plot/i12_p,i12_val,i12_nev,i12_tag,i12_pdg
+      i12_nev=0
+      return
+      end
+
+      subroutine i12_plot_add_%(isec)d_%(jsec)d(tag,val,pb,pdgs)
+      implicit none
+      include 'nexternal.inc'
+      integer tag,pdgs(nexternal-1),k
+      double precision val,pb(0:3,nexternal-1)
+      integer i12_maxev
+      parameter(i12_maxev=2000)
+      integer i12_nev,i12_tag(i12_maxev),i12_pdg(nexternal-1,i12_maxev)
+      double precision i12_val(i12_maxev),i12_p(0:3,nexternal-1,i12_maxev)
+      common/c_i12_plot/i12_p,i12_val,i12_nev,i12_tag,i12_pdg
+      if(val.eq.0d0)return
+      if(i12_nev.ge.i12_maxev)then
+         write(77,*)'i12_plot_add: too many terms, histograms of I12 incomplete'
+         return
+      endif
+      i12_nev=i12_nev+1
+      i12_tag(i12_nev)=tag
+      i12_val(i12_nev)=val
+      do k=1,nexternal-1
+         i12_pdg(k,i12_nev)=pdgs(k)
+      enddo
+      i12_p(:,:,i12_nev)=pb(:,:)
+      return
+      end
+
+      subroutine i12_plot_weights_%(isec)d_%(jsec)d(c1,c2,c3,c4)
+c     weight in I12NNLO(0) of each recorded term (see above)
+      implicit none
+      include 'nexternal.inc'
+      double precision c1,c2,c3,c4,c(6)
+      integer n
+      integer i12_maxev
+      parameter(i12_maxev=2000)
+      integer i12_nev,i12_tag(i12_maxev),i12_pdg(nexternal-1,i12_maxev)
+      double precision i12_val(i12_maxev),i12_p(0:3,nexternal-1,i12_maxev)
+      common/c_i12_plot/i12_p,i12_val,i12_nev,i12_tag,i12_pdg
+c     I12NNLO = Is*Ws_nlo + Ic - Isc: c1 = Ws_nlo, c2 = the normalisation
+c     of Ic, c3 and c4 = minus the normalisations of Isc (before and
+c     after the division by -C_l(j))
+      c(1)=c1
+      c(2)=c2
+      c(3)=c3
+      c(4)=c4
+      c(5)=1d0
+      c(6)=-1d0
+      do n=1,i12_nev
+         i12_val(n)=c(i12_tag(n))*i12_val(n)
+      enddo
+      return
+      end
+
+      subroutine i12_plot_fill_%(isec)d_%(jsec)d(scale)
+c     plot the terms of I12 with weight scale*(weight in I12NNLO(0))
+      implicit none
+      include 'nexternal.inc'
+      double precision scale,wgts(1),sb(nexternal-1,nexternal-1)
+      integer n,ierr
+      integer i12_maxev
+      parameter(i12_maxev=2000)
+      integer i12_nev,i12_tag(i12_maxev),i12_pdg(nexternal-1,i12_maxev)
+      double precision i12_val(i12_maxev),i12_p(0:3,nexternal-1,i12_maxev)
+      common/c_i12_plot/i12_p,i12_val,i12_nev,i12_tag,i12_pdg
+      do n=1,i12_nev
+         call invariants_from_p(i12_p(0,1,n),nexternal-1,sb,ierr)
+c        (should not happen: the mappings of I12 are checked)
+         if(ierr.ne.0)then
+            write(77,*)'i12_plot_fill: invariants failed, term not plotted'
+            cycle
+         endif
+         wgts(1)=scale*i12_val(n)
+         call analysis_fill(i12_p(0,1,n),sb,nexternal-1,i12_pdg(1,n),wgts)
+      enddo
+      return
+      end

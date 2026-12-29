@@ -814,8 +814,11 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
                        matrix_element.get('processes')[0],group_number,proc_id))
 
         #gl
-        self.write_NLO_V_template(writers.FortranWriter, matrix_element, group_number = group_number, proc_id = proc_id)
-        self.write_NLO_I_template(writers.FortranWriter, matrix_element)
+        # NLO_V_<proc>.f and NLO_I_<proc>.f: NLO virtual only (not compiled in
+        # the NNLO_RV directories)
+        if (self.dir_path).split('/')[-1][0:11] != 'NNLO_RV_x_R':
+            self.write_NLO_V_template(writers.FortranWriter, matrix_element, group_number = group_number, proc_id = proc_id)
+            self.write_NLO_I_template(writers.FortranWriter, matrix_element)
         self.link_files_from_Born_directory(matrix_element.get('processes')[0])
         self.link_files_common_directory()
         self.write_makefile_v_template(writers.FileWriter, matrix_element)
@@ -1123,7 +1126,11 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
         if((self.dir_path).split('/')[-1][0:11]== 'NNLO_VV_x_B'):
             user_linkfiles = ['driver_vv.f']
         else:
-            user_linkfiles = ['driver_v.f','NNLO_RV_sub.f','rv_mapped_labels_accessors.f','rv_mapped_labels_common.inc']
+            # driver_v.f: NLO virtual only (each RV sector has its own driver)
+            if (self.dir_path).split('/')[-1][0:11] == 'NNLO_RV_x_R':
+                user_linkfiles = ['NNLO_RV_sub.f','rv_mapped_labels_accessors.f','rv_mapped_labels_common.inc']
+            else:
+                user_linkfiles = ['driver_v.f','NNLO_RV_sub.f','rv_mapped_labels_accessors.f','rv_mapped_labels_common.inc']
         for file in user_linkfiles:
             cp(pjoin(self.dir_path,'../../Template/Fortran_tmp/src_to_common/%s' % file), cwd)
             
@@ -1272,6 +1279,17 @@ virtual: $(FILES)
         replace_dict = {}
         replace_dict['proc_prefix'] = matrix_element.get('processes')[0].shell_string(
                                         schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)
+        # prefix of the MadLoop routines of the one-loop virtual that IRV calls:
+        # those of the NLO_V directory of the same process (the one linked by
+        # link_files_from_Virtual_directory), e.g. V_ML5_1_2_ for d d~
+        process = matrix_element.get('processes')[0]
+        dirpathV = glob.glob("%s/../NLO_V_x_B*" % self.dir_path)[0]
+        pattern = "%s/SubProcesses/P*_%s" % (dirpathV, process.shell_string(print_id=False))
+        matches = glob.glob(pattern)
+        if len(matches) != 1:
+            raise RuntimeError(
+                "Expected one NLO virtual subprocess for %s; found %s" % (pattern, matches))
+        replace_dict['V_proc_prefix'] = open(pjoin(matches[0], "proc_prefix.txt")).read().strip()
 
         # write driver
         filename = pjoin(os.getcwd(), 'NNLO_IRV_%s.f' % (matrix_element.get('processes')[0].shell_string(
@@ -1314,7 +1332,7 @@ virtual: $(FILES)
 \t$(DEFAULT_CPP_COMPILER) -c $(CFLAGS) $(CDEBUG) $< -o $(OBJ)/$@ $(INC)
 """
         virtual_str = """
-virtual: $(FILES)
+double_virtual: $(FILES)
 \t$(DEFAULT_F_COMPILER) $(patsubst %,$(OBJ)/%,$(FILES)) $(LIBS) $(LIBSC) $(LINKLIBS) $(llhapdf) -o $@
 """
         replace_dict['object_str'] = object_str

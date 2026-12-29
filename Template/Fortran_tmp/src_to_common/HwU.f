@@ -263,6 +263,18 @@ c$$$  write(*,*)'end of HwU_add_points',histy(1,1,2),histi(1,2),histy2(1,2)
       end
 
 
+c Drop the fills of the current phase-space point, i.e. everything filled
+c since the last HwU_add_points. Call it when the point is rejected
+c after some histograms were filled (its integrand is set to zero), so
+c that the histograms stay consistent with the integral.
+      subroutine HwU_discard_point
+      use HwU_variables
+      implicit none
+      np=0
+      return
+      end
+
+
 c Call at the end of each vegas supercell, with npg = number of
 c phase-space points in the supercell (npg >= 2). Vegas uses
 c stratified sampling: the variance of the integral is the sum over

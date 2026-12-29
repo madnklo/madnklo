@@ -17,7 +17,10 @@ c     (n+2)-body NNLO integrand for vegas
       common/ciunitNLO/iunit
       integer ntested
       parameter(ntest=20)
-      save ievt,nthres,ntested
+c     number of IR-limit tests done (testRR log), also read by the
+c     driver (--test_only)
+      common/c_tests_RR/ntested
+      save ievt,nthres
       double precision int_double_real_no_cnt
       double precision sNNLO(nexternal,nexternal)
       double precision sNLO(nexternal-1,nexternal-1),sminNLO
@@ -151,7 +154,7 @@ c     full double real in sector Wijkl
       int_double_real_no_cnt=RNNLO*W_NNLO*xjac
 c
 c     plot double real
-      wgtpl=int_double_real_no_cnt*wgt/nitR*wgt_chan
+      wgtpl=int_double_real_no_cnt*wgt*wgt_chan
 c      if(doplot)call histo_fill(p,sNNLO,nexternal,leg_pdgs,wgtpl)
       wgts=wgtpl
       if(doplot) call analysis_fill(p,sNNLO,nexternal,leg_pdgs,wgts)
@@ -164,6 +167,8 @@ c     counterterm
          write(77,*)'ierr failure: RR',ierr,ich,failure_stage
          write(77,*) 'int_double_real: '
          write(77,*) 'Something wrong in the counterterm', KNNLO
+c        the point gives zero: drop the histogram fills already made for it
+         if(doplot)call HwU_discard_point
          goto 999
       endif
 c

@@ -17,8 +17,9 @@ c     (n+1)-body NNLO integrand for vegas
       integer ntest
       parameter(ntest=20)
       integer ntested
-      save ntested
-      data ntested/0/
+c     number of tests done (testRV, testI1_I12 and poles_RV logs), also
+c     read by the driver (--test_only)
+      common/c_tests_RV/ntested
       double precision sNLO(nexternal,nexternal)
       double precision sLO(nexternal-1,nexternal-1)
       double precision RVNNLO(-2:0),KRVNNLO(-2:0)
@@ -162,7 +163,7 @@ c     pole-free combination RV+I1
       int_rv_i1 = int_rv_i1 * %(NNLO_RV_proc_str)sfl_factor
 c
 c     plot real virtual
-      wgtpl=int_rv_i1*wgt/nitRV*wgt_chan
+      wgtpl=int_rv_i1*wgt*wgt_chan
 c     if(doplot)call histo_fill(p,sNLO,nexternal,leg_pdgs,wgtpl)
       wgts=wgtpl
       if(doplot)call analysis_fill(p,sNLO,nexternal,leg_pdgs,wgts)
@@ -175,6 +176,8 @@ c     real-virtual counterterm
          write(77,*)'ierr failure: RV',ierr,ich,failure_stage
          write(77,*) 'int_real_virtual: '
          write(77,*) 'Something wrong in the RV counterterm', KRVNNLO
+c        the point gives zero: drop the histogram fills already made for it
+         if(doplot)call HwU_discard_point
          goto 999
       endif
 c
@@ -183,10 +186,16 @@ c     12-unresolved integrated counterterm
       if(ierr.ne.0)then
          nfail=nfail+1
          write(77,*)'ierr failure: RV',ierr,ich,failure_stage
+c        the point gives zero: drop the histogram fills already made for it
+         if(doplot)call HwU_discard_point
          goto 999
       endif
 
       I12NNLO = I12NNLO * xjac * %(NNLO_RV_proc_str)sfl_factor
+c
+c     histograms of I12: its terms, at the kinematics of their mappings,
+c     with the weight they have in the integrand
+      if(doplot)call i12_plot_fill_%(isec)d_%(jsec)d(-xjac*%(NNLO_RV_proc_str)sfl_factor*wgt*wgt_chan)
 
 c
 c     test coefficients of epsilon poles

@@ -1334,6 +1334,123 @@ class ME7ExporterTorino(ME7Exporter):
                 os.remove(new)
             os.rename(old, new)
 
+    # Files written in each P* directory by the standalone / MadEvent exporters that
+    # MadNkLO does not use (its drivers are run by bin/run_all.py; the diagram
+    # drawings *.ps are kept):
+    #   check_sa*.f, *_check_sa.f/.py, *_f2py_wrapper.f, py.py  standalone checks
+    #   ajob*                                                   MadEvent job scripts
+    #   channels.txt                                            aMC@NLO channel list
+    unused_subprocess_files = ['check_sa.f', 'check_sa_born_splitOrders.f',
+                               '*_check_sa.f', '*_check_sa.py', '*_f2py_wrapper.f',
+                               'py.py', 'ajob*', 'channels.txt']
+    # The generic matrix.f, configs.f, props.f, leshouche.f, decayBW.f (and their
+    # .inc files) are removed only where they are not compiled (no <name>.o in the
+    # makefile), not included by a remaining source of the directory, and not the
+    # target of a link from another directory (e.g. NNLO_RV compiles the configs.f
+    # of NLO_R, NNLO_VV the matrix.f of LO).
+    generic_subprocess_sources = ['matrix.f', 'configs.f', 'props.f', 'leshouche.f',
+                                  'decayBW.f']
+    generic_subprocess_includes = ['configs.inc', 'props.inc', 'leshouche.inc',
+                                   'decayBW.inc']
+
+    def fix_contributions_list(self):
+        """Rewrite contributions.mg so that it lists exactly the existing
+        <contribution>/SubProcesses/P* directories. The loop exporters also append
+        the names of the Born directories exported within the loop ones (e.g.
+        NLO_V_x_B_*/SubProcesses/P1_epem_uux), which are never created."""
+
+        filename = pjoin(self.export_dir, 'contributions.mg')
+        existing = sorted(os.path.relpath(d, self.export_dir) for d in
+                     glob.glob(pjoin(self.export_dir, '*', 'SubProcesses', 'P*'))
+                     if os.path.isdir(d))
+        listed = []
+        if os.path.isfile(filename):
+            listed = [l.strip() for l in open(filename) if l.strip()]
+        # Keep the original order of the existing entries, then add the missing ones
+        new_list = []
+        for d in listed + existing:
+            if d in existing and d not in new_list:
+                new_list.append(d)
+        open(filename, 'w').write(''.join('%s\n' % d for d in new_list))
+        dropped = [d for d in listed if d not in existing]
+        if dropped:
+            logger.debug('Removed from contributions.mg: %s' % ', '.join(dropped))
+
+    def remove_unused_subprocess_files(self):
+        """Remove the files of the P* directories of all contributions that are
+        not used by MadNkLO (see unused_subprocess_files and
+        generic_subprocess_sources above)."""
+
+        include_re = re.compile(r"^\s*include\s*['\"]([^'\"]+)['\"]", re.M | re.I)
+        pdirs = [p for p in glob.glob(pjoin(self.export_dir, '*', 'SubProcesses', 'P*'))
+                 if os.path.isdir(p) and not os.path.islink(p)]
+
+        def link_targets():
+            """real paths of the targets of all the links in the output"""
+            targets = set()
+            for root, dirs, files in os.walk(self.export_dir):
+                for name in dirs + files:
+                    path = pjoin(root, name)
+                    if os.path.islink(path):
+                        targets.add(os.path.realpath(path))
+            return targets
+
+        def makefile_objects(pdir):
+            """<name>.o mentioned in the (uncommented lines of the) makefile"""
+            objects = set()
+            try:
+                lines = open(pjoin(pdir, 'makefile')).read().split('\n')
+            except IOError:
+                return objects
+            for line in lines:
+                if line.lstrip().startswith('#'):
+                    continue
+                objects.update(re.findall(r'([A-Za-z0-9_]+)\.o\b', line))
+            return objects
+
+        # 1. standalone / MadEvent files
+        for pdir in pdirs:
+            for pattern in self.unused_subprocess_files:
+                for path in glob.glob(pjoin(pdir, pattern)):
+                    if os.path.islink(path) or os.path.isfile(path):
+                        os.remove(path)
+
+        # 2. generic sources, then their include files
+        targets = link_targets()
+        for pdir in pdirs:
+            objects = makefile_objects(pdir)
+            for name in self.generic_subprocess_sources:
+                path = pjoin(pdir, name)
+                if not os.path.lexists(path):
+                    continue
+                if name[:-2] in objects or os.path.realpath(path) in targets:
+                    continue
+                os.remove(path)
+        targets = link_targets()
+        common_includes = set()
+        common_files = pjoin(self.export_dir, 'Common_Files')
+        for source in glob.glob(pjoin(common_files, '*.f')) + \
+                      glob.glob(pjoin(common_files, '*.f90')):
+            for inc in include_re.findall(open(source).read()):
+                if not os.path.exists(pjoin(common_files, inc)):
+                    common_includes.add(inc)
+        for pdir in pdirs:
+            included = set()
+            sources = glob.glob(pjoin(pdir, '*.f')) + glob.glob(pjoin(pdir, 'sector_*', '*.f'))
+            for source in sources:
+                try:
+                    included.update(include_re.findall(open(source).read()))
+                except IOError:
+                    continue
+            for name in self.generic_subprocess_includes:
+                path = pjoin(pdir, name)
+                if not os.path.lexists(path):
+                    continue
+                if name in included or name in common_includes or \
+                                            os.path.realpath(path) in targets:
+                    continue
+                os.remove(path)
+
     def remove_empty_contribution_bins(self):
         """Remove <contribution>/bin/internal and <contribution>/bin when empty
         (the output's own bin/, with treatcards and run_all.py, is untouched)."""
@@ -1512,6 +1629,13 @@ class ME7ExporterTorino(ME7Exporter):
         # Normally all the relevant information should simply be encoded in only:
         #  'all_MEAccessors' and 'all_integrands'.
         self.dump_ME7(all_MEAccessors, all_integrands)
+
+        # Remove the files of the P* directories that MadNkLO does not use (after
+        # the sector generation, which reads some of them)
+        self.remove_unused_subprocess_files()
+
+        # Make contributions.mg list exactly the P* directories that exist
+        self.fix_contributions_list()
         
         # Finally, for future convenience it may sometimes be desirable to already compile 
         # all contributions and global ME7 resources (e.g. MODEL) as followed.

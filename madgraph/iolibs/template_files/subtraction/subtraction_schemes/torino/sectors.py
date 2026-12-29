@@ -1213,10 +1213,16 @@ c     and (isec,1,2) (see M2_S_g)
         return main, path
 
 
-    def sector_dir(self, dirpath, isec, jsec):
-        """Sub-folder sector_<isec>_<jsec> of the P* directory dirpath (created
-        if needed): sources, executable and outputs of the sector."""
-        secpath = pjoin(dirpath, 'sector_%d_%d' % (isec, jsec))
+    def sector_name(self, *idx):
+        """Name sector_<i>_<j>[_<k>_<l>] of a sector (NLO: two indices; NNLO
+        double real: four)."""
+        return 'sector_' + '_'.join('%d' % i for i in idx)
+
+    def sector_dir(self, dirpath, *idx):
+        """Sub-folder sector_<isec>_<jsec>[_<ksec>_<lsec>] of the P* directory
+        dirpath (created if needed): sources, executable and outputs of the
+        sector."""
+        secpath = pjoin(dirpath, self.sector_name(*idx))
         if not os.path.isdir(secpath):
             os.makedirs(secpath)
         return secpath
@@ -1618,11 +1624,12 @@ c     spurious collinear limit
     # write 'makefile' for real subprocesses
     #===========================================================================
 
-    def write_sector_makefile(self, dirpath, isec, jsec):
-        """makefile in sector_<isec>_<jsec>/: 'make' there builds the sector with
-        the makefile of the P* directory (where all objects are compiled)."""
-        sec = 'sector_%d_%d' % (isec, jsec)
-        with open(pjoin(self.sector_dir(dirpath, isec, jsec), 'makefile'), 'w') as f:
+    def write_sector_makefile(self, dirpath, *idx):
+        """makefile in sector_<isec>_<jsec>[_<ksec>_<lsec>]/: 'make' there builds
+        the sector with the makefile of the P* directory (where all objects are
+        compiled)."""
+        sec = self.sector_name(*idx)
+        with open(pjoin(self.sector_dir(dirpath, *idx), 'makefile'), 'w') as f:
             f.write("""# The sources of this sector are compiled by the makefile of the
 # P* directory (objects in ../obj-*); 'make' here (re)builds ./%s
 all:

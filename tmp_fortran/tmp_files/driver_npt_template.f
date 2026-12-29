@@ -1,6 +1,7 @@
       program driver_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d
       implicit none
       include 'nexternal.inc'
+      include 'leg_PDGs.inc'
       INCLUDE 'coupl.inc'
       INCLUDE 'input.inc'
       INCLUDE 'run.inc'
@@ -26,6 +27,10 @@
       integer nitRRth0,nclRRth0,nclRR0,nclRRth1,nclRR1
       integer iseed
       common /to_seed/iseed
+      integer*8 ihash
+      double precision CSpow(2)
+      common/cCSpow/CSpow
+      integer, dimension(4) :: secs=(/%(isec)d,%(jsec)d,%(c3p)d,%(d3p)d/)
       COMMON/iterations/NITRR
 c
 c     vegas declarations
@@ -69,7 +74,21 @@ c
 c     read inputs
       region=0d0
       order=1
-      idum = -max(abs(iseed),1)
+c     random seed: iseed of the run_card combined with the process and
+c     the sector, so that all sectors are statistically independent
+      ihash=abs(iseed)
+      do i=1,nexternal
+         ihash=mod(ihash*1000003_8+leg_pdgs(i)+100,2147483562_8)
+      enddo
+      do i=1,4
+         ihash=mod(ihash*1000003_8+secs(i)+100,2147483562_8)
+      enddo
+      idum = -max(int(ihash),1)
+c     RR only: sample y = x**2 in phase_space_CS and phase_space_K1
+c     (default y = x). RR - K behaves as 1/sqrt(y) for y -> 0, so that
+c     its variance is log divergent with y = x. CSpow is set here, and
+c     not in CSmapping.f, in order not to alter the RV and NLO sampling
+      CSpow(2)=2d0
       s_had = (EBEAM(1)+EBEAM(2))**2
       NITRRTH = NITERS_RR_GRID
       NCLRRTH = max(1,int(NPOINTS_RR_GRID/dble(lensectors)))

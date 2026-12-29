@@ -171,7 +171,7 @@ c     12-unresolved integrated counterterm
          lim=KRVNNLO
          single_real=RVNNLO*W_NLO*xjac
 
-         if(abs(lim(0)).gt.0d0)then
+         if(minval(abs(lim)).gt.0d0)then
            write(88,*)lam,single_real(0),lim(0),abs(single_real(0)-lim(0))/abs(lim(0)),abs(single_real(-1)-lim(-1))/abs(lim(-1)),abs(single_real(-2)-lim(-2))/abs(lim(-2))
          else
            write(88,*)lam,single_real(0),lim(0),single_real(0),' *** '
@@ -180,7 +180,7 @@ c     12-unresolved integrated counterterm
         lim=I12
         single_real=I1*W_NLO
 
-        if(abs(lim(0)).gt.0d0)then
+        if(minval(abs(lim)).gt.0d0)then
           write(881,*)lam,single_real(0),lim(0),abs(single_real(0)-lim(0))/abs(lim(0)),abs(single_real(-1)-lim(-1))/abs(lim(-1)),abs(single_real(-2)-lim(-2))/abs(lim(-2))
         else
           write(881,*)lam,single_real(0),lim(0),single_real(0),' *** '

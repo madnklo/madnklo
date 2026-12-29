@@ -340,7 +340,7 @@ contains
     do i=3,n_ext
        do j=3,n_ext
           if(i.eq.j)cycle
-          if((xs_mod(i,1)+xs_mod(i,2))*(xs_mod(j,1)+xs_mod(j,2))*xs_mod(1,2).ne.0d0)then
+          if((xs_mod(i,1)+xs_mod(i,2))*(xs_mod(j,1)+xs_mod(j,2))*xs_mod(i,j)*xs_mod(1,2).ne.0d0)then
              ei=(xs_mod(i,1)+xs_mod(i,2))/xs_mod(1,2)
              ej=(xs_mod(j,1)+xs_mod(j,2))/xs_mod(1,2)
              wij=xs_mod(1,2)*xs_mod(i,j)/(xs_mod(i,1)+xs_mod(i,2))/(xs_mod(j,1)+xs_mod(j,2))

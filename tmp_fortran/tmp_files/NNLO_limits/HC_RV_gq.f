@@ -79,8 +79,9 @@ c
         allocate(v_prec_found(0:v_nsquaredso_loop))
       endif
 c
-c     possible cuts
-      if(docut(xpb,nexternal-1,underlying_leg_pdgs,0))return
+c     possible cuts (delta_hc_rv_gq has other mappings: it cuts each of
+c     them separately)
+      if(docut(xpb,nexternal-1,underlying_leg_pdgs,0))goto 10
 c
 c     overall kernel prefix
 c     renormalisation scale for the (mapped) kinematics of the matrix element
@@ -153,7 +154,7 @@ c     sanity check
       endif
 c
 c     add delta_hc_rv_gq (all prefactors included)
-      call DELTA_HC_RV_gq(ia,ib,ir,xs,xp,wgt,xj,xjB,nit,extra,wgt_chan,ierr,res_delta)
+ 10   call DELTA_HC_RV_gq(ia,ib,ir,xs,xp,wgt,xj,xjB,nit,extra,wgt_chan,ierr,res_delta)
       ret = ret + res_delta
 c
       return
@@ -274,6 +275,11 @@ c
         if(.not.isNLOQCDparton(c))cycle
         if(c.eq.i.or.c.eq.j) cycle
 
+c       needed by all mappings: set before the cuts
+        sic = xs(i,c)
+        sjc = xs(j,c)
+        cb  = mapped_labels(c,i,j)
+
 c       mapping [ijr]
         call phase_space_CS_inv(i,j,r,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
         if(xjCS.eq.0d0) goto 999
@@ -283,10 +289,6 @@ c       mapping [ijr]
         call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
         alphas=alphas_current
         pref=8d0*pi*alphas
-
-        sic = xs(i,c)
-        sjc = xs(j,c)
-        cb  = mapped_labels(c,i,j)
 
         do d=1,nexternal
           if(.not.isNLOQCDparton(d))cycle
@@ -360,7 +362,7 @@ c       mapping [jri]
 c       mapping [irj]
  12     call phase_space_CS_inv(i,r,j,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
         if(xjCS.eq.0d0) goto 999
-        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) goto 13
+        if(docut(xpb,nexternal-1,underlying_leg_pdgs,0)) cycle
         call invariants_from_p(xpb,nexternal-1,xsb,ierr)
         if(ierr.eq.1) goto 999
         call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
@@ -388,7 +390,7 @@ c     compute collinear limit of sector function
       call get_wc_nlo(i,j,r)
       delta_C = delta_C * wc_nlo
 
- 13   do k=1,nexternal
+      do k=1,nexternal
         if(.not.isNLOQCDparton(k))cycle
         if(k.eq.i.or.k.eq.j) cycle
 

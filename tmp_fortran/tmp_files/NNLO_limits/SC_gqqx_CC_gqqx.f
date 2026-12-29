@@ -36,7 +36,7 @@ c     set logical doplot
       common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
-      logical docut
+      logical docut,cut
       integer %(proc_prefix_rr)s_fl_factor
       common/%(proc_prefix_rr)s_flavour_factor/%(proc_prefix_rr)s_fl_factor
       integer %(proc_prefix_rr)s_den
@@ -131,8 +131,8 @@ c     mapping 1: [krj,irj]
 c
       call phase_space_CS_inv(ib,rb,jb,xpb,xpbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,ib,jb))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
-c     possible cuts
-      if(docut(xpbb,nexternal-2,Born_leg_pdgs,0))return
+c     possible cuts: a cut mapped Born only drops its own term
+      cut=docut(xpbb,nexternal-2,Born_leg_pdgs,0)
       call invariants_from_p(xpbb,nexternal-2,xsbb,ierr)
       if(ierr.eq.1)goto 999
 c
@@ -143,6 +143,7 @@ c     renormalisation scale for the remapped kinematics xpbb
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
       BLO_krj_irj = pref*ans(0)
+      if(cut)BLO_krj_irj = 0d0
 c     store the kinematics of this mapping, for the histograms
       xpbb_pl(:,:,1) = xpbb
       xsbb_pl(:,:,1) = xsbb
@@ -153,8 +154,8 @@ c     mapping 2: [jrk,irk]
       call phase_space_CS_inv(j,r,k,xp,xpb,nexternal,leg_PDGs,xjCS1,real_labels(:,k,j))
       call phase_space_CS_inv(ib,rb,kb,xpb,xpbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,ib,kb))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
-c     possible cuts
-      if(docut(xpbb,nexternal-2,Born_leg_pdgs,0))return
+c     possible cuts: a cut mapped Born only drops its own term
+      cut=docut(xpbb,nexternal-2,Born_leg_pdgs,0)
       call invariants_from_p(xpbb,nexternal-2,xsbb,ierr)
       if(ierr.eq.1)goto 999
 c
@@ -165,6 +166,7 @@ c     renormalisation scale for the remapped kinematics xpbb
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
       BLO_jrk_irk = pref*ans(0)
+      if(cut)BLO_jrk_irk = 0d0
 c     store the kinematics of this mapping, for the histograms
       xpbb_pl(:,:,2) = xpbb
       xsbb_pl(:,:,2) = xsbb
@@ -187,6 +189,7 @@ c     plot each term at the kinematics of its own mapping
       fpl = wsc_cc_nnlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
       if(doplot)then
         do npl=1,2
+          if(wpl(npl).eq.0d0)cycle
           wgts(1) = +wpl(npl)*fpl*wgt*wgt_chan
           call analysis_fill(xpbb_pl(:,:,npl),xsbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl),wgts)
         enddo

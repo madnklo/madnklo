@@ -37,7 +37,7 @@ c     set logical doplot
       common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
-      logical docut
+      logical docut,cut
       integer %(proc_prefix_rr)s_fl_factor
       common/%(proc_prefix_rr)s_flavour_factor/%(proc_prefix_rr)s_fl_factor
       integer %(proc_prefix_rr)s_den
@@ -157,8 +157,8 @@ c
 c
       call phase_space_CS_inv(jb,kb,rb,xpb,xpbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,bb,ab))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
-c     possible cuts
-      if(docut(xpbb,nexternal-2,Born_leg_pdgs,0))return
+c     possible cuts: a cut mapped Born only drops its own term
+      cut=docut(xpbb,nexternal-2,Born_leg_pdgs,0)
       call invariants_from_p(xpbb,nexternal-2,xsbb,ierr)
       if(ierr.eq.1)goto 999
 c
@@ -169,6 +169,7 @@ c     renormalisation scale for the remapped kinematics xpbb
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
       BLO_ira_jkr = pref*ans(0)
+      if(cut)BLO_ira_jkr = 0d0
 c     store the kinematics of this mapping, for the histograms
       xpbb_pl(:,:,1) = xpbb
       xsbb_pl(:,:,1) = xsbb
@@ -200,8 +201,8 @@ c
 c
       call phase_space_CS_inv(jb,kb,rb,xpb,xpbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,ab,bb))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
-c     possible cuts
-      if(docut(xpbb,nexternal-2,Born_leg_pdgs,0))return
+c     possible cuts: a cut mapped Born only drops its own term
+      cut=docut(xpbb,nexternal-2,Born_leg_pdgs,0)
       call invariants_from_p(xpbb,nexternal-2,xsbb,ierr)
       if(ierr.eq.1)goto 999
 c
@@ -212,6 +213,7 @@ c     renormalisation scale for the remapped kinematics xpbb
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
       BLO_irb_jkr = pref*ans(0)
+      if(cut)BLO_irb_jkr = 0d0
 c     store the kinematics of this mapping, for the histograms
       xpbb_pl(:,:,2) = xpbb
       xsbb_pl(:,:,2) = xsbb
@@ -237,8 +239,8 @@ c     mapping 3: [iba,jkr]
 c
       call phase_space_CS_inv(jb,kb,rb,xpb,xpbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,bb,ab))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
-c     possible cuts
-      if(docut(xpbb,nexternal-2,Born_leg_pdgs,0))return
+c     possible cuts: a cut mapped Born only drops its own term
+      cut=docut(xpbb,nexternal-2,Born_leg_pdgs,0)
       call invariants_from_p(xpbb,nexternal-2,xsbb,ierr)
       if(ierr.eq.1)goto 999
 c
@@ -249,6 +251,7 @@ c     renormalisation scale for the remapped kinematics xpbb
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
       BLO_iba_jkr = pref*ans(0)
+      if(cut)BLO_iba_jkr = 0d0
 c     store the kinematics of this mapping, for the histograms
       xpbb_pl(:,:,3) = xpbb
       xsbb_pl(:,:,3) = xsbb
@@ -270,8 +273,8 @@ c     mapping 1: [ira,bra]
 c
       call phase_space_CS_inv(bb,rb,ab,xpb,xpbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,bb,ab))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
-c     possible cuts
-      if(docut(xpbb,nexternal-2,Born_leg_pdgs,0))return
+c     possible cuts: a cut mapped Born only drops its own term
+      cut=docut(xpbb,nexternal-2,Born_leg_pdgs,0)
       call invariants_from_p(xpbb,nexternal-2,xsbb,ierr)
       if(ierr.eq.1)goto 999
 c
@@ -282,6 +285,7 @@ c     renormalisation scale for the remapped kinematics xpbb
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
       BLO_ira_bra = pref*ans(0)
+      if(cut)BLO_ira_bra = 0d0
 c     store the kinematics of this mapping, for the histograms
       xpbb_pl(:,:,4) = xpbb
       xsbb_pl(:,:,4) = xsbb
@@ -297,8 +301,8 @@ c     mapping 2: [irb,arb]
 c
       call phase_space_CS_inv(ab,rb,bb,xpb,xpbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,ab,bb))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
-c     possible cuts
-      if(docut(xpbb,nexternal-2,Born_leg_pdgs,0))return
+c     possible cuts: a cut mapped Born only drops its own term
+      cut=docut(xpbb,nexternal-2,Born_leg_pdgs,0)
       call invariants_from_p(xpbb,nexternal-2,xsbb,ierr)
       if(ierr.eq.1)goto 999
 c
@@ -309,6 +313,7 @@ c     renormalisation scale for the remapped kinematics xpbb
       pref=(8d0*pi*alphas)**2
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ans)
       BLO_irb_arb = pref*ans(0)
+      if(cut)BLO_irb_arb = 0d0
 c     store the kinematics of this mapping, for the histograms
       xpbb_pl(:,:,5) = xpbb
       xsbb_pl(:,:,5) = xsbb
@@ -339,6 +344,7 @@ c     plot sign: a three-factor K12 term, which enters the counterterm with a pl
       fpl = ws12_nlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
       if(doplot)then
         do npl=1,5
+          if(wpl(npl).eq.0d0)cycle
           wgts(1) = -wpl(npl)*fpl*wgt*wgt_chan
           call analysis_fill(xpbb_pl(:,:,npl),xsbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl),wgts)
         enddo

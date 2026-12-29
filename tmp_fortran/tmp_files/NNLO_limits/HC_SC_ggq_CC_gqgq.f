@@ -81,7 +81,8 @@ c     mutual recoiler mapping
       call phase_space_CS_inv(kh,lh,jh,pb,pbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,kh,lh))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
 c     possible cuts
-      if(docut(pbb,nexternal-2,Born_leg_pdgs,0))goto 999
+c     a cut on the mapped Born only drops this kernel
+      if(docut(pbb,nexternal-2,Born_leg_pdgs,0))return
       call invariants_from_p(pbb,nexternal-2,xsbb,ierr)
       if(ierr.eq.1)goto 999
 c

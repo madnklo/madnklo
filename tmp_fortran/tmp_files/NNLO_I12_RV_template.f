@@ -471,9 +471,13 @@ c
       Ic = Ic - Cb_l * rho_ji_l * JsJR * blo
       call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
 c
- 25   call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_pdgs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
+ 25   continue
+c     all Isc pieces above have a pre-factor different from the one
+c     below: rescale them, also if the mapped Born below is cut
+      Isc = Isc / (-C_l(j))
+      call phase_space_CS_inv(i,j,r,p,pb,nexternal,leg_pdgs_%(NNLO_RV_proc_str)s,xjCS1,mapped_labels(:,i,j))
       if(xjCS1.eq.0d0)goto 998
-      if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 999
+      if(docut(pb,nexternal-1,underlying_leg_pdgs,0))goto 26
       call %(proc_prefix_S_RV_g)s_me_accessor_hook(pb,hel,alphas,ans)
       blo = ans(0)
       call get_Jhc(i, snlo(i,r), JhcIIR)
@@ -482,12 +486,11 @@ c
       i12_old2 = Ic(-2)
       Ic = Ic - (JhcIIR+JhcJJR) * blo
       call i12_plot_add_%(isec)d_%(jsec)d(2,Ic(0)-i12_old+pi**2/12d0*(Ic(-2)-i12_old2),pb,underlying_leg_pdgs)
-      ! all Isc pieces but the one below have a different pre-factor
-      Isc = Isc / (-C_l(j))
       i12_old = Isc(0)
       i12_old2 = Isc(-2)
       Isc = Isc + JhcIIR * blo
       call i12_plot_add_%(isec)d_%(jsec)d(4,Isc(0)-i12_old+pi**2/12d0*(Isc(-2)-i12_old2),pb,underlying_leg_pdgs)
+ 26   continue
 c
 c      if(size(leg_pdgs_%(NNLO_RV_proc_str)s).le.5) then
 c        write(77,*)'ee -> >2j is not implemented yet'

@@ -32,6 +32,8 @@ c     TODO: understand x(mxdim) definition by Vegas
       double precision x(mxdim)
       double precision wgt,wgts(1),wgtpl,wgt_chan
       logical dotechcut
+      double precision CSpow(2)
+      common/cCSpow/CSpow
       logical doplot
       common/cdoplot/doplot
       logical docut
@@ -65,6 +67,10 @@ c     TODO: understand x(mxdim) definition by Vegas
       logical firsttime
       data firsttime/.true./
       save firsttime
+c     true after the first call to the RR matrix element
+      logical rr_initialised
+      data rr_initialised/.false./
+      save rr_initialised
       integer real_mapped_labels(nexternal),Born_mapped_labels(nexternal-1)
       common/c_NNLO_mapped_labels/real_mapped_labels,Born_mapped_labels
       logical test_sector_function
@@ -122,13 +128,25 @@ c
 c     tiny technical phase-space cut to avoid fluctuations
       if(dotechcut(snnlo,nexternal,tiny1)) goto 999
 c
-c     possible cuts
-      IF(DOCUT(P,NEXTERNAL,leg_pdgs,2))GOTO 555
+c     possible cuts. If RR is cut, the counterterm still needs
+c     sigma_ijkl of this point (sector functions) and the quantities
+c     set by the first call to the RR matrix element
+      IF(DOCUT(P,NEXTERNAL,leg_pdgs,2))then
+         call get_sigNNLO(snnlo,nexternal)
+         if(.not.rr_initialised)then
+            call set_mur_from_momenta(p,nexternal,leg_pdgs)
+            alphas=alphas_current
+            call %(proc_prefix_rr)sME_ACCESSOR_HOOK(P,HEL,ALPHAS,ANS)
+            rr_initialised=.true.
+         endif
+         GOTO 555
+      endif
 c
 c     test phase-space singularities of matrix elements
       test_sector_function = .false.
       consistency_check = .false.
-      if(ntested.lt.ntest)then
+c     (starting from points that are not already close to a limit)
+      if(ntested.lt.ntest.and.min(x(2)**CSpow(2),x(5)**CSpow(2)).gt.1d-2)then
          ntested=ntested+1
          call test_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d(iunit,x)
       endif
@@ -139,6 +157,7 @@ c     renormalisation scale for the (n+2)-body kinematics
 c
 c     double real
       call %(proc_prefix_rr)sME_ACCESSOR_HOOK(P,HEL,ALPHAS,ANS)
+      rr_initialised=.true.
       RNNLO = ANS(0) * %(proc_prefix_rr)sfl_factor
       if(RNNLO.lt.0d0.or.abs(RNNLO).ge.huge(1d0).or.isnan(RNNLO))then
          write(77,*) 'int_double_real: '

@@ -183,6 +183,7 @@ c     FLAV=21 for gluons; 1..6 for quarks or antiquarks (same integrals).
       double precision logs(nd,nd),tab(-4:2,30)
       double precision hc(-4:2),w(-4:2),a(-4:2),b(-4:2)
       double precision v(-4:2),sc
+      logical mutual_2j
       ierr=0
       res=0d0
 c      if (n.lt.3.or.n.gt.nd) then
@@ -282,12 +283,13 @@ c     Three-parton hard double collinear, between (4.44) and (4.45).
       enddo
 c     Four-parton hard double collinear: Eq. (4.45).
 c     Symmetric reference rule R_2(j,l): smallest allowed leg, Eq. (A.14).
+c     With exactly two partons at Born level there is no such leg: the two
+c     pairs recoil against each other, as in the _2j kernels of the double
+c     real (mutual recoiler, Cijkl note, Eq. intCijkl).
+      mutual_2j=(n.eq.2)
       do j=1,n
          do l=1,n
             if (l.eq.j) cycle
-            do r=1,n
-               if (r.ne.j.and.r.ne.l) exit
-            enddo
             if (flav(j).eq.21.and.flav(l).eq.21) then
                w=nf**2*tab(:,15)+nf*tab(:,17)+tab(:,20)/4d0
             elseif (flav(j).eq.21.or.flav(l).eq.21) then
@@ -295,7 +297,18 @@ c     Symmetric reference rule R_2(j,l): smallest allowed leg, Eq. (A.14).
             else
                w=tab(:,18)
             endif
-            sc=logs(j,r)+logs(l,r)
+            if (mutual_2j) then
+c     J_hc(s) J_hc(s) Phi(eps), with s=s_jl. The mutual and the common
+c     recoiler (table entries 15-20) differ by a factor 1-zeta2*eps**2,
+c     up to higher orders: only the finite part changes.
+               w(0)=w(0)-zeta2*w(-2)
+               sc=2d0*logs(j,l)
+            else
+               do r=1,n
+                  if (r.ne.j.and.r.ne.l) exit
+               enddo
+               sc=logs(j,r)+logs(l,r)
+            endif
             call I2NNLO_ADD(res,w,sc,born/2d0)
          enddo
       enddo
@@ -339,7 +352,9 @@ c     L=log(s/mu^2)+log(s'/mu^2), or L=2*log(s/mu^2).
          enddo
       enddo
       end
-c     Constituent Laurent coefficients of Appendix E, exact v2 edition.
+c     Constituent Laurent coefficients of Appendix E of 2212.11190 (JHEP
+c     version). Entries 15-20 are for a common recoiler: see I2NNLO_CORE
+c     for the mutual recoiler.
 c     Common alpha_s factors and exp(-epsilon*L) are applied by the
 c     caller.
       subroutine I2NNLO_TABLE(id,ca,cf,tr,c)
@@ -414,7 +429,7 @@ c     E.11: J_hcc^(0g)
       case(10)
          c(-2) = cf * tr / 6d0
          c(-1) = cf * tr *  ( 13d0 / 36d0 + p2 / 9d0 )
-         c(0) = cf * tr *  (  - 55d0 / 216d0 + 17d0 * p2 / 18d0 + 14d0 * z3/ 3d0 )
+         c(0) = cf * tr *  (  - 119d0 / 216d0 + 17d0 * p2 / 108d0 + 14d0 * z3/ 3d0 )
 c     E.11: J_hcc^(0g,id)
       case(11)
          c(-1) = -cf *  ( 2d0 * cf - ca )  *  ( 13d0 / 8d0 - p2 / 4d0 + z3 )
@@ -423,14 +438,14 @@ c     E.11: J_hcc^(1g)
       case(12)
          c(-3) =  - 2d0 * cf * tr / 3d0 - ca * tr
          c(-2) =  - 31d0 * cf * tr / 9d0 - 89d0 * ca * tr / 18d0
-         c(-1) =  - cf * tr *  ( 899d0 / 54d0 - p2 )  - ca * tr *  ( 1211d0/ 54d0 - 3d0 * p2 / 2d0 )
-         c(0) = cf * tr *  (  - 23833d0 / 324d0 + 31d0 * p2 / 6d0 + 160d0 *z3 / 9d0 )  + ca * tr *  (  - 2620d0 / 27d0 + 89d0 * p2 / 12d0 +80d0 * z3 / 9d0 )
+         c(-1) =  - cf * tr *  ( 889d0 / 54d0 - p2 )  - ca * tr *  ( 1211d0/ 54d0 - 3d0 * p2 / 2d0 )
+         c(0) = cf * tr *  (  - 23833d0 / 324d0 + 31d0 * p2 / 6d0 + 160d0 *z3 / 9d0 )  + ca * tr *  (  - 2620d0 / 27d0 + 89d0 * p2 / 12d0 +80d0 * z3 / 3d0 )
 c     E.11: J_hcc^(2g)
       case(13)
          c(-3) =  - 2d0 * cf ** 2 - cf * ca / 2d0
          c(-2) =  - 37d0 * cf ** 2 / 4d0 - 23d0 * cf * ca / 12d0
          c(-1) =  - cf ** 2 *  ( 307d0 / 8d0 - 3d0 * p2 + 4d0 * z3 )  - cf* ca *  ( 241d0 / 36d0 - p2 / 18d0 - 4d0 * z3 )
-         c(0) = cf ** 2 *  (  - 2361d0 / 16d0 + 111d0 * p2 / 8d0 + 136d0 *z3 / 3d0 - 7d0 * p4 / 3d0 )  + cf * ca *  (  - 4609d0 / 216d0 +53d0 * p2 / 216d0 - 47d0 * z3 / 6d0 + 7d0 * p4 / 20d0 )
+         c(0) = cf ** 2 *  (  - 2361d0 / 16d0 + 111d0 * p2 / 8d0 + 136d0 *z3 / 3d0 - p4 / 3d0 )  + cf * ca *  (  - 4609d0 / 216d0 +53d0 * p2 / 216d0 - 47d0 * z3 / 6d0 + 7d0 * p4 / 20d0 )
 c     E.11: J_hcc^(3g)
       case(14)
          c(-3) =  - 5d0 * ca ** 2 / 2d0

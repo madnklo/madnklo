@@ -310,8 +310,8 @@ c         mapping [ilm]
           if(ierr.eq.1)goto 999
           call %(proc_prefix_S_RV_g)s_me_accessor_hook(xpb,hel,alphas,ans)
           ccblo =%(proc_prefix_S_RV_g)s_get_ccblo(lb,mb)
-          delta_s(-2) = delta_s(-2) - pref*eik_lm*2d0*C_l*ccblo
-          delta_s(-1) = delta_s(-1) - pref*eik_lm*(4d0*C_l+gamma_hc_l)*ccblo
+          delta_s(-2) = delta_s(-2) + pref*eik_lm*2d0*C_l*ccblo
+          delta_s(-1) = delta_s(-1) + pref*eik_lm*(4d0*C_l+gamma_hc_l)*ccblo
 c
           do t=1,nexternal
             if(.not.(isNLOQCDparton(t))) cycle
@@ -380,8 +380,8 @@ c         mapping [iml]
           lb=mapped_labels(l,i,m)
           mb=mapped_labels(m,i,m)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(lb,mb)
-          delta_s(-2) = delta_s(-2) + pref*eik_lm*2d0*C_l*ccblo
-          delta_s(-1) = delta_s(-1) + pref*eik_lm*(4d0*C_l+gamma_hc_l)*ccblo
+          delta_s(-2) = delta_s(-2) - pref*eik_lm*2d0*C_l*ccblo
+          delta_s(-1) = delta_s(-1) - pref*eik_lm*(4d0*C_l+gamma_hc_l)*ccblo
         enddo
 
         do k=1,nexternal
@@ -411,7 +411,7 @@ c         mapping [irk]
           if(ierr.eq.1)goto 999
           call %(proc_prefix_S_RV_g)s_me_accessor_hook(xpb,hel,alphas,ans)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(kb,rb)
-          delta_s(-1) = delta_s(-1) - pref*eik_kr*gamma_hc_l*ccblo
+          delta_s(-1) = delta_s(-1) + pref*eik_kr*gamma_hc_l*ccblo
 
 c         mapping [ikr]
  12       call phase_space_CS_inv(i,k,iref,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,k))
@@ -425,7 +425,7 @@ c         a cut drops this term (it used to jump back to label 12: endless loop)
           if(ierr.eq.1)goto 999
           call %(proc_prefix_S_RV_g)s_ME_ACCESSOR_HOOK(xpb,hel,alphas,ans)
           ccblo = %(proc_prefix_S_RV_g)s_get_ccblo(kb,rb)
-          delta_s(-1) = delta_s(-1) + pref*eik_kr*gamma_hc_l*ccblo
+          delta_s(-1) = delta_s(-1) - pref*eik_kr*gamma_hc_l*ccblo
 
  777      continue
 

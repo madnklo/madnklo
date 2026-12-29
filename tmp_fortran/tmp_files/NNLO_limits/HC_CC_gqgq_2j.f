@@ -161,8 +161,8 @@ c
         M2_SC_CC_gqgq = wcbar_nlo
       endif
 c
-      call ct_log('KC_CC                  ',M2_C_CC_gqgq)
-      call ct_log('KS_C_CC                ',M2_SC_CC_gqgq)
+      call ct_log('KC_CC                  ',M2_C_CC_gqgq,i)
+      call ct_log('KS_C_CC                ',M2_SC_CC_gqgq,i)
 c
 c     plot
 c     plot sign: a two-factor K12 term, which enters the counterterm with a minus sign

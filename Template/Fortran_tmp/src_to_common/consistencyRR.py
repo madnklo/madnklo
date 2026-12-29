@@ -163,7 +163,74 @@ IJKJ = {
         ("KC_CC", "KC_SCk_CC"), ("KS_C_CC", "KS_C_SCk_CC")]),
 }
 
-RELATIONS = {"ijjk": IJJK, "ijkj": IJKJ}
+# spurious limits of ijkl (2 jets), i || kbar and k || jbar: the soft poles of
+# the splitting of ij (z -> 0) and of kl (z' -> 0)
+IJKL_IKBAR = [
+    ("KC", "KS_C"), ("KCC", "KSC_CC"), ("KSCk_CC", "KSS_CC"),
+    ("KC_CC", "KS_C_CC"), ("KC_SCk_CC", "KS_C_SCk_CC")]
+IJKL_KJBAR_CC = [
+    ("KCC", "KSCk_CC"), ("KSC_CC", "KSS_CC"),
+    ("KC_CC", "KC_SCk_CC"), ("KS_C_CC", "KS_C_SCk_CC")]
+
+# ijkl with exactly 2 jets (mutual-recoil map). SC is SC_ikl, SCk is SC_kij,
+# CC is CC_ijkl. The pieces depend on the flavours (e.g. no SS, SCk if k is a
+# quark): only the pairs with both pieces in the log are checked.
+IJKL = {
+    # soft limit of i: SC_kij -> SS_ik SC_kij, CC -> SC_ikl CC
+    "Si": pair_rule([
+        ("KC", "KS_C"), ("KSS", "KS_SS"), ("KSC", "KS_SC"),
+        ("KSCk", "KSS_SCk"), ("KSS_SC", "KS_SS_SC"), ("KCC", "KSC_CC"),
+        ("KSCk_CC", "KSS_CC"), ("KC_SCk", "KS_C_SCk"),
+        ("KC_CC", "KS_C_CC"), ("KC_SCk_CC", "KS_C_SCk_CC")]),
+    # collinear limit of ij: i is already soft in SS and SC, where the limit
+    # gives S_i SS, S_i SC (C_ij S_i when there is also SC_kij or CC)
+    "Cij": pair_rule([
+        ("KS", "KS_C"), ("KSS", "KS_SS"), ("KSC", "KS_SC"),
+        ("KSCk", "KC_SCk"), ("KSS_SC", "KS_SS_SC"),
+        ("KSS_SCk", "KS_C_SCk"), ("KCC", "KC_CC"), ("KSS_CC", "KS_C_SCk_CC"),
+        ("KSC_CC", "KS_C_CC"), ("KSCk_CC", "KC_SCk_CC")]),
+    # soft limit of the pair ik. KC and KC_SCk do not coincide here (different
+    # recoilers in z of ij), they cancel against KS_C and KS_C_SCk
+    "Sik": pair_rule([
+        ("KS", "KS_SS"), ("KC", "KS_C"), ("KSC", "KSS_SC"),
+        ("KSCk", "KSS_SCk"), ("KCC", "KSS_CC"), ("KSC_CC", "KSS_CC"),
+        ("KSCk_CC", "KSS_CC"), ("KS_SC", "KS_SS_SC"),
+        ("KC_SCk", "KS_C_SCk"), ("KC_CC", "KS_C_CC"),
+        ("KC_SCk_CC", "KS_C_SCk_CC")]),
+    # i soft, kl collinear
+    "SCikl": pair_rule([
+        ("KS", "KS_SC"), ("KC", "KS_C"), ("KC", "KC_CC"), ("KS_C", "KS_C_CC"),
+        ("KSS", "KSS_SC"), ("KSCk", "KSS_SCk"), ("KCC", "KSC_CC"),
+        ("KSCk_CC", "KSS_CC"), ("KS_SS", "KS_SS_SC"),
+        ("KC_SCk", "KS_C_SCk"), ("KC_CC", "KS_C_CC"),
+        ("KC_SCk_CC", "KS_C_SCk_CC")]),
+    # k soft, ij collinear
+    "SCkij": pair_rule([
+        ("KS", "KS_SS"), ("KC", "KC_SCk"), ("KS_C", "KS_C_SCk"),
+        ("KSS", "KSS_SCk"), ("KSC", "KSS_SC"), ("KCC", "KSCk_CC"),
+        ("KSC_CC", "KSS_CC"), ("KS_SC", "KS_SS_SC"),
+        ("KC_CC", "KC_SCk_CC"), ("KS_C_CC", "KS_C_SCk_CC")]),
+    # double collinear limit: adds CC (and C_ij where there is only S_i)
+    "Cijkl": pair_rule([
+        ("KS", "KS_C"), ("KC", "KC_CC"), ("KS_C", "KS_C_CC"),
+        ("KSS", "KSS_CC"), ("KSC", "KSC_CC"), ("KSCk", "KSCk_CC"),
+        ("KSS_SC", "KSS_CC"), ("KSS_SCk", "KSS_CC"),
+        ("KS_SS", "KS_C_SCk_CC"), ("KS_SC", "KS_C_CC"),
+        ("KS_SS_SC", "KS_C_SCk_CC"), ("KC_SCk", "KC_SCk_CC"),
+        ("KS_C_SCk", "KS_C_SCk_CC")]),
+    # spurious limits: the pieces that are singular cancel in pairs
+    "Cikbar": pair_rule(IJKL_IKBAR),
+    "Ckjbar": pair_rule(IJKL_KJBAR_CC + [("KS_SC", "KS_SS_SC")]),
+    "Cljbar": pair_rule([("KS_SC", "KS_SS_SC")]),
+    "CikbarCkjbar": pair_rule(IJKL_IKBAR + IJKL_KJBAR_CC),
+    "CikbarCljbar": pair_rule(IJKL_IKBAR),
+    "CjkbarCkjbar": pair_rule(IJKL_KJBAR_CC),
+    # no singular piece, nothing to cancel
+    "Cjkbar": pair_rule([]),
+    "CjkbarCljbar": pair_rule([]),
+}
+
+RELATIONS = {"ijjk": IJJK, "ijkj": IJKJ, "ijkl": IJKL}
 
 
 
@@ -291,10 +358,13 @@ def discover(f, events, known):
 
 
 def read_flavours(path, tag):
-    """{'i': pdg, 'j': pdg, 'k': pdg(, 'l': pdg)} from leg_PDGs.inc next
-    to the log, None if it is not there."""
-    inc = os.path.join(os.path.dirname(os.path.abspath(path)), "leg_PDGs.inc")
-    if not os.path.exists(inc):
+    """{'i': pdg, 'j': pdg, 'k': pdg(, 'l': pdg)} from leg_PDGs.inc in the
+    P* directory (the log is in its sector folder) or next to the log, None
+    if it is not there."""
+    here = os.path.dirname(os.path.abspath(path))
+    incs = [os.path.join(d, "leg_PDGs.inc") for d in (here, os.path.dirname(here))]
+    inc = next((p for p in incs if os.path.exists(p)), None)
+    if inc is None:
         return None
     m = re.search(r"DATA\s+LEG_PDGS\s*/([^/]*)/", open(inc).read(), re.I)
     if not m:
@@ -366,8 +436,8 @@ def check(path, find_pairs=False):
                     % (limit, stype))
         for limit in empty:
             if limit not in summary:
-                f.write("\n\n LIM = %s: no relation applies to the pieces of this sector"
-                        " (flavours), not checked\n" % limit)
+                f.write("\n\n LIM = %s: no relation for the pieces of this sector"
+                        " (flavours, or no singular piece), not checked\n" % limit)
         for limit, names in duplicates.items():
             f.write("\n\n *** LIM = %s: pieces logged more than once at the same lambda"
                     " (only the last value used): %s\n" % (limit, ", ".join(sorted(names))))
@@ -376,6 +446,11 @@ def check(path, find_pairs=False):
     if duplicates:
         nbad += 1
     nrel = sum(len(rels) for rels in summary.values())
+    if nrel == 0:
+        print("%s -> %s: NOTHING CHECKED (no relations for these limits/pieces,"
+              " or no pieces in the log: is consistency_check on?)"
+              % (name, os.path.basename(out)))
+        return nbad + 1
     if nbad:
         print("%s -> %s: %d of %d relations FAILED" % (name, os.path.basename(out), nbad, nrel))
     else:

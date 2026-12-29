@@ -144,8 +144,8 @@ c
         M2_SC_SC_ggq_CC_gqgq = 1d0
       endif
 c
-      call ct_log('KC_SC_CC               ',M2_C_SC_ggq_CC_gqgq)
-      call ct_log('KS_C_SC_CC             ',M2_SC_SC_ggq_CC_gqgq)
+      call ct_log('KC_SC_CC               ',M2_C_SC_ggq_CC_gqgq,k)
+      call ct_log('KS_C_SC_CC             ',M2_SC_SC_ggq_CC_gqgq,k)
 c
 c     plot
 c     plot sign: a three-factor K12 term, which enters the counterterm with a plus sign

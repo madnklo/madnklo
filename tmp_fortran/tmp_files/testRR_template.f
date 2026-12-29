@@ -42,9 +42,10 @@ c
 c     consistencyRR_<sector>.log (all the events so far)
       if(consistency_check)then
          call flush(iunit)
-         cmd='python3 ../../../bin/consistencyRR.py '
+         cmd='python3 ../../../../bin/consistencyRR.py '
          cmd=trim(cmd)//' testRR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log'
          call execute_command_line(trim(cmd),exitstat=iexit)
+         if(iexit.gt.1)write(*,*)'consistencyRR.py did not run, exit status',iexit
       endif
 c
       return

@@ -148,7 +148,7 @@ c     include correct multiplicity and flavour factors
 c
       if(test_sector_function) M2_SC_ggq_CC_gqgq = wsc_cc_nnlo
 c
-      call ct_log('KSC_CC                 ',M2_SC_ggq_CC_gqgq)
+      call ct_log('KSC_CC                 ',M2_SC_ggq_CC_gqgq,i)
 c
 c     plot
       wgtpl=+M2_SC_ggq_CC_gqgq*wgt*wgt_chan

@@ -127,6 +127,10 @@ c     phase space and invariants
 c
 c     tiny technical phase-space cut to avoid fluctuations
       if(dotechcut(snnlo,nexternal,tiny1)) goto 999
+c     same cut on the mapped (n+1)-body kinematics: there K1 and K12 are
+c     singular while RR is regular, and below y ~ 1d-10 their
+c     cancellation is spoiled by rounding (rare huge weights)
+      if(dotechcut(snlo,nexternal-1,tiny1)) goto 999
 c
 c     possible cuts. If RR is cut, the counterterm still needs
 c     sigma_ijkl of this point (sector functions) and the quantities

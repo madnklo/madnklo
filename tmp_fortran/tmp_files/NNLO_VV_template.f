@@ -43,7 +43,7 @@ C     sqrt(s)= center of mass energy
       INTEGER RETURNCODE, UNITS, TENS, HUNDREDS
       INTEGER NSQUAREDSO_LOOP
       REAL*8 , ALLOCATABLE :: PREC_FOUND(:)
-      REAL*8 BLO, pref, mu2
+      REAL*8 BLO, pref, mu2, lmu
       integer ntested,ntest
       parameter(ntest=20)
 c     number of pole tests done (test_poles_VV.log), also read by the
@@ -162,6 +162,24 @@ c     Log factors multiplied times the higher-order poles already included for t
       VVNNLO(-1) = CF**2*(2d0*dlog(mu2/SLO(3,4))**3+9d0*dlog(mu2/SLO(3,4))**2+(25d0-7d0*pi**2/3d0)*dlog(mu2/SLO(3,4))+189d0/8d0-3d0*pi**2-6d0*zeta3)+CF*CA*(-(67d0/18d0-pi**2/6d0)*dlog(mu2/SLO(3,4))-961d0/216d0-11d0*pi**2/24d0+13d0/2d0*zeta3)+CF*nf*(5d0/9d0*dlog(mu2/SLO(3,4))+65d0/108d0+pi**2/12d0)
       VVNNLO(-2) = VVNNLO(-2) + VVNNLO(-4)*2d0*dlog(mu2/SLO(3,4))**2+VVNNLO(-3)*2d0*dlog(mu2/SLO(3,4))
       VVNNLO(-3) = VVNNLO(-3)+VVNNLO(-4)*2d0*dlog(mu2/SLO(3,4))
+c
+c     Finite part, from the two-loop quark form factor. Valid only
+c     for a massless q qbar pair (3,4) from a colourless source.
+c
+c     CONVENTION: the products of poles with the positive powers of
+c     epsilon of the one-loop virtual V, that is
+c       V(-2)*V(2) + V(-1)*V(1) ,
+c     are kept = 0 here, as in IRV (which only has V(-2:0)).
+c     They cancel exactly in the sum VV + IRV, since the poles that
+c     multiply V are opposite in the two: they have to be dropped
+c     in both VV and IRV, never in only one of them.
+c     The complete two-loop finite part (e.g. from an external
+c     provider) contains them: subtract them before using it here.
+c     See the footnote in Sec. 7.2 of 2212.11190.
+      lmu = dlog(mu2/SLO(3,4))
+      VVNNLO(0) = CF**2*(lmu**4/2d0+3d0*lmu**3+(25d0/2d0-7d0*pi**2/6d0)*lmu**2+(93d0/4d0-5d0*pi**2/2d0-12d0*zeta3)*lmu+511d0/16d0-83d0*pi**2/12d0-15d0*zeta3+67d0*pi**4/120d0)
+      VVNNLO(0) = VVNNLO(0) + CF*CA*(-11d0/18d0*lmu**3+(pi**2/6d0-233d0/36d0)*lmu**2+(11d0*pi**2/9d0-2545d0/108d0+13d0*zeta3)*lmu-51157d0/1296d0+1061d0*pi**2/216d0-2d0*pi**4/45d0+313d0*zeta3/18d0)
+      VVNNLO(0) = VVNNLO(0) + CF*nf*(lmu**3/9d0+19d0/18d0*lmu**2+(209d0/54d0-2d0*pi**2/9d0)*lmu+4085d0/648d0-91d0*pi**2/108d0+zeta3/9d0)
 
 
 c     Call Born
@@ -174,6 +192,7 @@ c     AMP2 of this Born call
       VVNNLO(-3) = VVNNLO(-3)*BLO*pref
       VVNNLO(-2) = VVNNLO(-2)*BLO*pref
       VVNNLO(-1) = VVNNLO(-1)*BLO*pref
+      VVNNLO( 0) = VVNNLO( 0)*BLO*pref
 
       DO I=-4,0
          IF(ABS(VVNNLO(I)).GE.HUGE(1D0).OR.ISNAN(VVNNLO(I)))THEN

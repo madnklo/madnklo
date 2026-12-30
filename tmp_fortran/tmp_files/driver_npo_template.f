@@ -35,6 +35,9 @@ c     test-only mode (command-line argument --test_only)
       integer nitRth0,nclRth0,nclR0,nclRth1,nclR1
       integer iseed
       common /to_seed/iseed
+      integer sector_seed
+      external sector_seed
+      integer, dimension(3) :: secs=(/%(isec)d,%(jsec)d,-1/)
       COMMON/iterations/NITR
 c
 c     vegas declarations
@@ -92,7 +95,10 @@ c
 c     read inputs
       region=0d0
       order=1
-      idum = -max(abs(iseed),1)
+c     random seed: iseed of the run_card combined with the process, the
+c     sector and the contribution (vegas.f), so that all sectors are
+c     statistically independent
+      idum = -sector_seed(iseed,nexternal,leg_pdgs,3,secs)
       s_had = (EBEAM(1)+EBEAM(2))**2
       NITRTH = NITERS_R_GRID
       NCLRTH = max(1,int(NPOINTS_R_GRID/dble(lensectors)))

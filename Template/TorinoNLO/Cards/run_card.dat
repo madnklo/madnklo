@@ -57,9 +57,11 @@
  %(npoints_rr)s      = npoints_RR      ! total calls for the RR cross section
  %(niters_rr)s       = niters_RR       ! iterations for each RR sector
 #***********************************************************************
-# Random number seed. All the executables of a run use the same seed;  *
-# 0 and 1 give the same random numbers. Use different seeds for        *
-# statistically independent runs.                                      *
+# Random number seed. In the real contributions (R, RV, RR) each        *
+# process and sector uses a different seed, obtained from this one; B, *
+# V and VV use it directly (0 and 1 are the same there). The same seed *
+# always gives the same results. Use different seeds for statistically *
+# independent runs.                                                    *
 #***********************************************************************
  %(iseed)s    = iseed       ! random number seed
 #***********************************************************************

@@ -6,6 +6,7 @@
       INCLUDE 'run.inc'
       INCLUDE 'cuts.inc'
       include 'colored_partons.inc'
+      include 'leg_PDGs.inc'
       INCLUDE 'ngraphs_%(UBgraphs)s.inc'
       integer mxdim
       parameter(mxdim=30)
@@ -26,6 +27,9 @@
       integer nitRVth0,nclRVth0,nclRV0,nclRVth1,nclRV1
       integer iseed
       common /to_seed/iseed
+      integer sector_seed
+      external sector_seed
+      integer, dimension(3) :: secs=(/%(isec)d,%(jsec)d,-2/)
       COMMON/iterations/NITRV
 c
 c     vegas declarations
@@ -77,7 +81,10 @@ c
 c     read inputs
       region=0d0
       order=1
-      idum = -max(abs(iseed),1)
+c     random seed: iseed of the run_card combined with the process, the
+c     sector and the contribution (vegas.f), so that all sectors are
+c     statistically independent
+      idum = -sector_seed(iseed,nexternal,leg_pdgs,3,secs)
       s_had = (EBEAM(1)+EBEAM(2))**2
       NITRVTH = NITERS_RV_GRID
       NCLRVTH = max(1,int(NPOINTS_RV_GRID/dble(lensectors)))

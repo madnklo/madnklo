@@ -27,7 +27,8 @@
       integer nitRRth0,nclRRth0,nclRR0,nclRRth1,nclRR1
       integer iseed
       common /to_seed/iseed
-      integer*8 ihash
+      integer sector_seed
+      external sector_seed
       double precision CSpow(2)
       common/cCSpow/CSpow
       integer, dimension(4) :: secs=(/%(isec)d,%(jsec)d,%(c3p)d,%(d3p)d/)
@@ -83,15 +84,9 @@ c     read inputs
       region=0d0
       order=1
 c     random seed: iseed of the run_card combined with the process and
-c     the sector, so that all sectors are statistically independent
-      ihash=abs(iseed)
-      do i=1,nexternal
-         ihash=mod(ihash*1000003_8+leg_pdgs(i)+100,2147483562_8)
-      enddo
-      do i=1,4
-         ihash=mod(ihash*1000003_8+secs(i)+100,2147483562_8)
-      enddo
-      idum = -max(int(ihash),1)
+c     the sector (vegas.f), so that all sectors are statistically
+c     independent
+      idum = -sector_seed(iseed,nexternal,leg_pdgs,4,secs)
 c     RR only: sample y = x**2 in phase_space_CS and phase_space_K1
 c     (default y = x). RR - K behaves as 1/sqrt(y) for y -> 0, so that
 c     its variance is log divergent with y = x. CSpow is set here, and

@@ -510,6 +510,29 @@ c     ran2_set_state), initialised in block data ran2_init
 C  (C) Copr. 1986-92 Numerical Recipes Software #>,1')5c).
 
 
+      INTEGER FUNCTION sector_seed(iseed,npart,pdgs,nsec,secs)
+c     seed of ran2 for a sector: iseed of the run_card combined with the
+c     process (flavours pdgs of its npart particles) and with the labels
+c     secs(1:nsec) of the sector, so that all the sectors of all the
+c     processes are statistically independent. The same iseed always
+c     gives the same numbers. In R and RV the last label is the
+c     contribution (-1: R, -2: RV), which have the same processes and
+c     sectors
+      IMPLICIT NONE
+      INTEGER iseed,npart,nsec,pdgs(npart),secs(nsec),i
+      INTEGER*8 ihash
+      ihash=abs(iseed)
+      DO i=1,npart
+        ihash=mod(ihash*1000003_8+pdgs(i)+100,2147483562_8)
+      ENDDO
+      DO i=1,nsec
+        ihash=mod(ihash*1000003_8+secs(i)+100,2147483562_8)
+      ENDDO
+      sector_seed=max(int(ihash),1)
+      RETURN
+      END
+
+
       SUBROUTINE write_warmup(tag,nch,ndim,ncl,nit,ncalls,cpu,s,ndo,xi)
 c     NNLO drivers, --warmup: writes warmup_<tag>.dat, with the format of
 c     the NLO drivers (driver_n.f, driver_npo): default calls ncl and

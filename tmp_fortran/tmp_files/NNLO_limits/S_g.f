@@ -102,7 +102,6 @@ c        possible cuts
          if(ierr.eq.1)goto 999
 c
          ab = real_labels(a,i,c)
-         bb = real_labels(b,i,c)
 c
 c        call Wbar
          call get_sig2(xsb,alpha_mod_bar,nexternal-1)
@@ -149,6 +148,8 @@ c        possible cuts
          if(docut(xpb,nexternal-1,real_leg_pdgs,1))cycle
          call invariants_from_p(xpb,nexternal-1,xsb,ierr)
          if(ierr.eq.1)goto 999
+c
+         bb = real_labels(b,i,c)
 c
 c        call Wbar
          call get_sig2(xsb,alpha_mod_bar,nexternal-1)

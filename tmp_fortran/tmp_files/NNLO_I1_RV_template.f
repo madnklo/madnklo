@@ -3,6 +3,7 @@ c     MSbar integrated counterterm
 c     FINITE_PART = I1NNLO(0)
 c     SINGLE_POLE = I1NNLO(-1)
 c     DOUBLE_POLE = I1NNLO(-2)
+      use sectors2_module
       implicit none
       INCLUDE 'nexternal.inc'
       INCLUDE 'damping_factors.inc'
@@ -18,6 +19,9 @@ c     DOUBLE_POLE = I1NNLO(-2)
       double precision sNLO(nexternal,nexternal),sLO(nexternal-1,nexternal-1)
       double precision I1NNLO(-2:0),I1NNLOS(-2:0),I1NNLOHC(-2:0),I1S(-2:0),pref
       double precision RNLO,CCRNLO,JK1hc(-2:0)
+      double precision hcgluon,wboth,sigboth
+      integer is,ia,ib
+      INCLUDE 'all_sector_list.inc'
       double precision Lcd,Lkr,sigma_c,sigma_gamma
       double precision A20a,A21a,A20b,A20,A21
       DOUBLE PRECISION ALPHAS,ANS(0:NSQSO_BORN)
@@ -43,8 +47,11 @@ c     renormalisation scale for the kinematics of this integrated counterterm
       I1NNLO = 0d0
       I1NNLOs = 0d0
       I1NNLOhc = 0d0
+      hcgluon = 0d0
 c
 c     Hard-collinear contribution
+c     hcgluon: its kinematics-dependent finite part due to gluon
+c     emission (q -> qg and g -> gg, without g -> qqbar), see below
       do k=1,nexternal
         if(.not.isnloqcdparton(k))cycle
         if(pmass(k).ne.0d0)cycle
@@ -55,10 +62,12 @@ c     Hard-collinear contribution
             I1NNLOhc(-2) = 0d0
             I1NNLOhc(-1) = I1NNLOhc(-1) + gamma_hc_q
             I1NNLOhc( 0) = I1NNLOhc( 0) - gamma_hc_q*Lkr + phi_hc_q
+            hcgluon = hcgluon - gamma_hc_q*Lkr
           elseif(leg_pdgs_%(NLO_process)s(k).eq.21) then
             I1NNLOhc(-2) = 0d0
             I1NNLOhc(-1) = I1NNLOhc(-1) + gamma_hc_g
             I1NNLOhc( 0) = I1NNLOhc( 0) - gamma_hc_g*Lkr + phi_hc_g
+            hcgluon = hcgluon + CA/6d0*Lkr
           endif
         elseif(k.ne.isec.and.k.ne.jsec)then
           if(size(leg_pdgs_%(NLO_process)s).le.6)then
@@ -67,12 +76,49 @@ c     Hard-collinear contribution
             I1NNLOhc(-2) = 0d0
             I1NNLOhc(-1) = I1NNLOhc(-1) + JK1hc(-1)
             I1NNLOhc( 0) = I1NNLOhc( 0) + JK1hc( 0)
+            hcgluon = hcgluon + JK1hc(0) - phi_hc_q
           else
             write(*,*) "ee --> >2j is not implemented"
             goto 999
           endif
         endif
       enddo
+c
+c     The finite part above depends on the sector, through the recoiler
+c     (all_iref_list) and the map (3-parton or mutual recoil), hence the
+c     sector functions of I1 and of the local K1 must be the same. In
+c     the double real, the mapped sectors of the gluon emissions (gg q qx)
+c     contain both orderings, (g,q) and (q,g), and
+c        Wbar = (sig_gq+sig_qg)/sum(sig_gq+sig_qg),
+c     while the real virtual, which multiplies I1, has
+c        W_NLO = sig_gq/sum(sig_gq).
+c     The g -> qqbar part (four quarks) only has (g,q) and needs W_NLO.
+c     W_NLO and Wbar coincide in all the limits of the real virtual:
+c     KRV and I12 are not affected. The poles and the constants do not
+c     depend on the sector: only hcgluon needs Wbar.
+c
+c     TODO: temporary solution. The orderings above are assumed here, for
+c     e+e- -> 2 jets, while they are decided by the filtering of the
+c     double-real sectors (sectors_for_RR.py). They should be read from
+c     the double-real sector lists, which the generator writes before the
+c     real virtual, for each type of first splitting. To be reconsidered
+c     if the filtering changes, and for 3 or more jets.
+      call get_sig2(sNLO,nexternal)
+      call get_W_NLO(isec,jsec)
+      wboth=0d0
+      sigboth=0d0
+      do is=1,lensectors
+         ia=all_sector_list(1,is)
+         ib=all_sector_list(2,is)
+         sigboth=sigboth+sig2(ia,ib)
+         if(ia.eq.isec.and.ib.eq.jsec)wboth=wboth+sig2(ia,ib)
+         if(any(all_sector_list(1,:).eq.ib.and.all_sector_list(2,:).eq.ia))cycle
+         sigboth=sigboth+sig2(ib,ia)
+         if(ia.eq.isec.and.ib.eq.jsec)wboth=wboth+sig2(ib,ia)
+      enddo
+      if(W_NLO.le.0d0.or.sigboth.le.0d0)goto 999
+      wboth=wboth/sigboth
+      I1NNLOhc(0) = I1NNLOhc(0) + (wboth/W_NLO-1d0)*hcgluon
 c
       call %(NLO_proc_str)sME_ACCESSOR_HOOK(P,HEL,ALPHAS,ANS)
       RNLO = ANS(0)

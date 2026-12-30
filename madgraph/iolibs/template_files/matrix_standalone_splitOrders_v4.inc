@@ -27,6 +27,42 @@ CF2PY INTENT(OUT) :: ANS
       INTEGER %(proc_prefix)sDEN
       COMMON/%(proc_prefix)sIDEN/%(proc_prefix)sDEN
 
+C
+C CACHE
+C
+C     The counterterms ask for the same matrix element many times at the
+C     same phase-space point. The last NCACHE_MAX results are stored
+C     (squared matrix element, colour correlators, AMP2) and returned if
+C     the momenta and the strong coupling are exactly the same. The
+C     cache is not used with spin correlations or for a given helicity.
+C     It is emptied (N_CACHE=0) when the correlators to consider change.
+C
+      INTEGER NCACHE_MAX
+      PARAMETER (NCACHE_MAX=24)
+      INTEGER N_CACHE
+      COMMON/%(proc_prefix)sME_CACHE/N_CACHE
+      DATA N_CACHE/0/
+      INTEGER I_CACHE,IC,ID
+      REAL*8 P_CACHE(0:3,NEXTERNAL,NCACHE_MAX),G_CACHE(NCACHE_MAX)
+      REAL*8 ANS_CACHE(0:NSQAMPSO,NCACHE_MAX)
+      DOUBLE PRECISION AMP2(%(ngraphs)d)
+      COMMON/TO_AMP2/AMP2
+      DOUBLE PRECISION AMP2_CACHE(%(ngraphs)d,NCACHE_MAX)
+      DATA I_CACHE/0/
+      SAVE I_CACHE,P_CACHE,G_CACHE,ANS_CACHE,AMP2_CACHE
+## if (color_correlation) {
+      INTEGER NCOLORCORRELATORS
+      PARAMETER (NCOLORCORRELATORS=%(n_color_correlators)d)
+      INTEGER COLOR_CORRELATORS_TO_CONSIDER(0:NCOLORCORRELATORS)
+      REAL*8 COLOR_CORRELATED_EVALS(NCOLORCORRELATORS,0:NSQAMPSO)
+      COMMON/%(proc_prefix)sCOLOR_CORRELATIONS/COLOR_CORRELATORS_TO_CONSIDER, COLOR_CORRELATED_EVALS
+      REAL*8 CC_CACHE(NCOLORCORRELATORS,0:NSQAMPSO,NCACHE_MAX)
+      SAVE CC_CACHE
+## }
+## if (spin_correlation) {
+      include '%(proc_prefix)sspin_correlations.inc'
+## }
+
 %(flav_factor_line)s
 
 C ----------
@@ -41,7 +77,43 @@ C ----------
         ENDIF
       ENDIF
 
-	  CALL %(proc_prefix)sSMATRIXHEL_SPLITORDERS(P,HEL,ANS)
+      IF (HEL.NE.-1) THEN
+        CALL %(proc_prefix)sSMATRIXHEL_SPLITORDERS(P,HEL,ANS)
+        RETURN
+      ENDIF
+## if (spin_correlation) {
+      IF (N_SPIN_CORR_RUNS.GT.0) THEN
+        CALL %(proc_prefix)sSMATRIXHEL_SPLITORDERS(P,HEL,ANS)
+        RETURN
+      ENDIF
+## }
+
+C     look for the point in the cache, from the most recent one
+      DO IC=1,N_CACHE
+        ID=I_CACHE+1-IC
+        IF (ID.LT.1) ID=ID+NCACHE_MAX
+        IF (P_CACHE(1,NEXTERNAL,ID).NE.P(1,NEXTERNAL)) CYCLE
+        IF (G_CACHE(ID).NE.G) CYCLE
+        IF (ANY(P_CACHE(:,:,ID).NE.P)) CYCLE
+        ANS=ANS_CACHE(:,ID)
+        AMP2=AMP2_CACHE(:,ID)
+## if (color_correlation) {
+        COLOR_CORRELATED_EVALS=CC_CACHE(:,:,ID)
+## }
+        RETURN
+      ENDDO
+
+      CALL %(proc_prefix)sSMATRIXHEL_SPLITORDERS(P,HEL,ANS)
+
+      I_CACHE=MOD(I_CACHE,NCACHE_MAX)+1
+      N_CACHE=MIN(N_CACHE+1,NCACHE_MAX)
+      P_CACHE(:,:,I_CACHE)=P
+      G_CACHE(I_CACHE)=G
+      ANS_CACHE(:,I_CACHE)=ANS
+      AMP2_CACHE(:,I_CACHE)=AMP2
+## if (color_correlation) {
+      CC_CACHE(:,:,I_CACHE)=COLOR_CORRELATED_EVALS
+## }
 
 	  END
       
@@ -687,7 +759,11 @@ C     ROUTINE FOR F2PY to read the benchmark point.
       CHARACTER*512 PATH
 CF2PY INTENT(IN) :: PATH
 C     USE SETPARA2 and not SETPARA so that ident_card.dat can be automatically found
+      INTEGER N_CACHE
+      COMMON/%(proc_prefix)sME_CACHE/N_CACHE
       call setpara2(PATH)  !first call to setup the paramaters    
+C     the stored results have the previous parameters
+      N_CACHE=0
       return 
       end
 
@@ -864,6 +940,9 @@ C       Index 0 is the number of correlators to consider and the next indices ar
         REAL*8 COLOR_CORRELATED_EVALS(NCOLORCORRELATORS)                
         COMMON/%(proc_prefix)sCOLOR_CORRELATIONS/COLOR_CORRELATORS_TO_CONSIDER, COLOR_CORRELATED_EVALS
         
+        INTEGER N_CACHE
+        COMMON/%(proc_prefix)sME_CACHE/N_CACHE
+
 C ----------
 C BEGIN CODE
 C ----------
@@ -873,6 +952,8 @@ C ----------
 	     STOP
 	   ENDIF
 		
+C      the stored results have the previous list of correlators
+	   N_CACHE=0
 	   COLOR_CORRELATORS_TO_CONSIDER(0) = COLOR_CORRELATORS_TO_CONSIDER(0) +1
 	   COLOR_CORRELATORS_TO_CONSIDER(COLOR_CORRELATORS_TO_CONSIDER(0)) = COLOR_CORRELATOR_TO_INDEX(FIRST_CONNECTION, SECOND_CONNECTION)
 
@@ -910,7 +991,12 @@ C       Index 0 is the number of correlators to consider and the next indices ar
         REAL*8 COLOR_CORRELATED_EVALS(NCOLORCORRELATORS, 0:NSQAMPSO)                
         COMMON/%(proc_prefix)sCOLOR_CORRELATIONS/COLOR_CORRELATORS_TO_CONSIDER, COLOR_CORRELATED_EVALS
         
+        INTEGER N_CACHE
+        COMMON/%(proc_prefix)sME_CACHE/N_CACHE
+
         NCC_TO_CONSIDER = 0
+C       the stored results have the previous list of correlators
+        N_CACHE = 0
         
 C       First reset the array
 	 	COLOR_CORRELATORS_TO_CONSIDER(0) = 0

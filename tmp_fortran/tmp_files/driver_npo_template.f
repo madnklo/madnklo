@@ -206,8 +206,8 @@ c     grid, s = (error of the iteration)*sqrt(calls), is measured. With
 c     more than one channel, the nclRth calls of an iteration are
 c     shared equally at the first one, then in proportion to s of the
 c     previous one, at least max(1000,nclRth/(10 nch)) each (with
-c     fewer calls per iteration, the combination of the iterations by
-c     vegas is biased for integrands with large fluctuations).
+c     fewer calls per iteration, s is not reliable for integrands with
+c     large fluctuations).
 c     Main runs: the calls are shared among the channels in proportion
 c     to s averaged over the last two warm-up iterations, at least
 c     max(1000,calls/(10 nch)) each; each main run continues on the

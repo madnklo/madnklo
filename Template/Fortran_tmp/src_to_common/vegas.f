@@ -59,12 +59,13 @@ c     number of points (wfac, tfac: 1 when npc = npg)
       common/cdoplot/doplot
       integer ich
       common/comich/ich
-c     How the iterations are combined. plain_average = .false. (default):
-c     weights 1/sigma**2, as in the original vegas. plain_average =
-c     .true. (set by the RR drivers): equal weights. When rare points
-c     have large weights, the iterations that contain them have large
-c     errors and count less, so that the first average is biased; the
-c     second one is not, and its error is sqrt(sum sigma**2)/it
+c     How the iterations are combined, for all the contributions.
+c     plain_average = .true. (default, see vegas_init): equal weights,
+c     error sqrt(sum sigma**2)/it. plain_average = .false.: weights
+c     1/sigma**2, as in the original vegas. When rare points have large
+c     weights (subtracted real emission), the iterations that contain
+c     them have large errors and count less, so that the average with
+c     1/sigma**2 is biased; the one with equal weights is not
       logical plain_average
       common/cplain_average/plain_average
       double precision pl_sum,pl_var
@@ -512,7 +513,7 @@ C  (C) Copr. 1986-92 Numerical Recipes Software #>,1')5c).
       BLOCK DATA vegas_init
       LOGICAL plain_average
       COMMON/cplain_average/plain_average
-      DATA plain_average/.false./
+      DATA plain_average/.true./
       END
 
 

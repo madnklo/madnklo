@@ -30,8 +30,6 @@
       integer*8 ihash
       double precision CSpow(2)
       common/cCSpow/CSpow
-      logical plain_average
-      common/cplain_average/plain_average
       integer, dimension(4) :: secs=(/%(isec)d,%(jsec)d,%(c3p)d,%(d3p)d/)
       COMMON/iterations/NITRR
 c
@@ -91,11 +89,6 @@ c     (default y = x). RR - K behaves as 1/sqrt(y) for y -> 0, so that
 c     its variance is log divergent with y = x. CSpow is set here, and
 c     not in CSmapping.f, in order not to alter the RV and NLO sampling
       CSpow(2)=2d0
-c     RR only: plain average of the vegas iterations (default: weights
-c     1/sigma**2). RR - K has rare points with large weights, and the
-c     weighted average is biased (by 3 per cent of the NNLO correction in
-c     e+ e- > j j). See vegas.f
-      plain_average=.true.
       s_had = (EBEAM(1)+EBEAM(2))**2
       NITRRTH = NITERS_RR_GRID
       NCLRRTH = max(1,int(NPOINTS_RR_GRID/dble(lensectors)))

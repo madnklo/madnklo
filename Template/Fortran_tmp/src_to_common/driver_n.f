@@ -150,9 +150,8 @@ c     equally at the first one, then in proportion to s of the
 c     previous one (optimal for the total error), at least
 c     max(1000,npoints_B_grid/(10 nchan)) each, so that every channel
 c     stays measured (at least 1000 calls per channel and iteration:
-c     with fewer, the combination of the iterations by vegas, weighted
-c     by 1/sigma^2, is biased for integrands with large fluctuations,
-c     e.g. by 20% for the virtual of e+e- > 3 jets).
+c     with fewer, s is not reliable for integrands with large
+c     fluctuations).
 c     Main runs: the npoints_B calls are shared in proportion to s
 c     averaged over the last two warm-up iterations, at least
 c     max(1000,npoints_B/(10 nchan)) each; each main run continues on

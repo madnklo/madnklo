@@ -670,8 +670,8 @@ c
 
       subroutine sv_vegas_end_iter(dv2g,w)
 c     called by vegas at the end of each iteration. Iterations are
-c     combined with the weights w = 1/sigma^2 of the central value
-c     (as vegas does for the central value), so that the variance of
+c     combined with the same weights w as the central value (vegas.f:
+c     w = 1, or 1/sigma^2 if .not.plain_average), so that the variance of
 c     the combination is sum(w^2 sigma_k^2)/(sum w)^2.
       use scale_var_module
       implicit none

@@ -83,8 +83,8 @@ c     from the second warm-up iteration on, see below and
 c     NLO_V_template.f): vtrick = .true. switches it on by default; the
 c     environment variable MADNKLO_VTRICK = 0 (1) switches it off (on)
 c     at run time. At least vt_nlmin loops per channel and main
-c     iteration (reliable errors of the iterations, combined with
-c     weights 1/sigma^2), vt_nlminw per warm-up iteration
+c     iteration (reliable errors of the iterations), vt_nlminw per
+c     warm-up iteration
       logical vtrick
       parameter (vtrick=.true.)
       integer vt_nlmin,vt_nlminw
@@ -297,9 +297,8 @@ c     equally at the first one, then in proportion to s of the
 c     previous one (optimal for the total error), at least
 c     max(1000,npoints_V_grid/(10 nchan)) each, so that every channel
 c     stays measured (at least 1000 calls per channel and iteration:
-c     with fewer, the combination of the iterations by vegas, weighted
-c     by 1/sigma^2, is biased for integrands with large fluctuations,
-c     e.g. by 20% for the virtual of e+e- > 3 jets).
+c     with fewer, s is not reliable for integrands with large
+c     fluctuations).
 c     Main runs: the calls (npoints_V) are shared in proportion to s
 c     averaged over the last two warm-up iterations, at least
 c     max(1000,npoints_V/(10 nchan)) each; each main run continues on

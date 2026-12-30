@@ -15,7 +15,7 @@ c     2-jet version (4p sectors only)
       include 'nsqso_born.inc'
       include 'input.inc'
       include 'run.inc'
-      integer i,j,k,r,m,ierr,nit,itmp,jtmp,ktmp
+      integer i,j,k,m,ierr,nit,itmp,jtmp,ktmp
       integer ib,jb,kb,mb,jbb,mbb
       double precision M2tmp,M2incC,M2_C_SC_ggq,M2_SC_SC_ggq,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
@@ -23,9 +23,9 @@ c     2-jet version (4p sectors only)
       double precision ccBLO_ijr_kmj
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
       double precision xpbb(0:3,nexternal-2)
-      double precision sij,sik,sjk,sjr,skr,sir,sbim,sbjk,sbjm,sbik,sbkm
+      double precision sij,sik,sjk,sjr,sir,sbim,sbjk,sbjm,sbik,sbkm
       double precision zi,zj,Pijr,Ebk_jm,Ej_kr,Ei_jr,Cj
-      double precision pref,extra
+      double precision pref,extra,dot
       double precision alphas,ans(0:NSQSO_BORN)
       double precision alpha_qcd
       logical isNLOmappedQCDparton(nexternal-1)
@@ -73,8 +73,6 @@ c     check sector topology: this kernel is specialised to 2 jets in a 4p sector
         stop 1
       endif
 c
-      r = iref
-c
 c     check flavour match
       flavourmatch_ijjk = leg_PDGs(i).eq.leg_PDGs(j).and.abs(leg_PDGs(k)).le.5.and.leg_PDGs(i).ne.leg_PDGs(k)
       flavourmatch_ijkj = leg_PDGs(i).eq.leg_PDGs(k).and.abs(leg_PDGs(j)).le.5.and.leg_PDGs(i).ne.leg_PDGs(j)
@@ -95,13 +93,6 @@ c     invariant quantities
       sij = xs(i,j)
       sik = xs(i,k)
       sjk = xs(j,k)
-      sjr = xs(j,r)
-      skr = xs(k,r)
-      sir = xs(i,r)
-      zi = sir/(sir+sjr)
-      zj = 1d0 - zi
-      Pijr = CF*(2d0*zj/zi+zi)
-      Ei_jr = sjr/sij/sir
 c
 c     fill mapped labels [ijr,kmj]
       call fill_real_mapped_labels(i,j,leg_pdgs,real_leg_pdgs)
@@ -142,6 +133,21 @@ c     renormalisation scale for the remapped kinematics xpbb
          pref=-(8d0*pi*alphas)**2
          call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(xpbb,hel,alphas,ANS)
          ccBLO_ijr_kmj = %(proc_prefix_Born)s_GET_CCBLO(jbb,mbb)
+c
+c     z with respect to the parent of (k,m), as in K1 (HC_gq_2j) and in
+c     HC_CC_gqgq_2j, HC_SC_ggq_CC_gqgq_2j: with another reference vector
+c     the integral over (i,j) is the same, but the K12 kernels do not
+c     cancel locally for s_km -> 0 (behaviour 1/s_km, not integrable)
+         sir = 2d0*dot(xp(:,i),xpbb(:,mbb))
+         sjr = 2d0*dot(xp(:,j),xpbb(:,mbb))
+         if(sir.le.0d0.or.sjr.le.0d0)then
+            write(77,*)'Inaccuracy 1 in M2_HC_SC_ggq',sir,sjr
+            goto 999
+         endif
+         zi = sir/(sir+sjr)
+         zj = 1d0 - zi
+         Pijr = CF*(2d0*zj/zi+zi)
+         Ei_jr = sjr/sij/sir
 c
 c     invariant quantities
          sbjm = xsb(jb,mb)

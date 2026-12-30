@@ -510,6 +510,66 @@ c     ran2_set_state), initialised in block data ran2_init
 C  (C) Copr. 1986-92 Numerical Recipes Software #>,1')5c).
 
 
+      SUBROUTINE write_warmup(tag,nch,ndim,ncl,nit,ncalls,cpu,s,ndo,xi)
+c     NNLO drivers, --warmup: writes warmup_<tag>.dat, with the format of
+c     the NLO drivers (driver_n.f, driver_npo): default calls ncl and
+c     iterations nit of the main run, number of warm-up calls and CPU
+c     time per call; for each channel, standard deviation per point s
+c     and grid; state of the random numbers
+      IMPLICIT NONE
+      INTEGER mxdim,ndmx
+      PARAMETER (mxdim=30,ndmx=50)
+      CHARACTER*(*) tag
+      INTEGER nch,ndim,ncl,nit,ndo(*),i,j,k,st(35)
+      DOUBLE PRECISION ncalls,cpu,s(*),xi(ndmx,mxdim,*)
+      CALL ran2_get_state(st)
+      OPEN(UNIT=91,FILE='warmup_'//tag//'.dat',STATUS='replace')
+      WRITE(91,*)'MADNKLO_WARMUP 1'
+      WRITE(91,*)nch,ndim,ndmx,ncl,nit,ncalls,cpu
+      DO i=1,nch
+        WRITE(91,'(es26.17e3,i6)')s(i),ndo(i)
+        WRITE(91,'(4es26.17e3)')((xi(j,k,i),j=1,ndmx),k=1,ndim)
+      ENDDO
+      WRITE(91,'(5i14)')st
+      CLOSE(91)
+      WRITE(*,*)'Warm-up written to warmup_'//tag//'.dat'
+      RETURN
+      END
+
+
+      SUBROUTINE read_warmup(tag,nch,ndim,ncl,s,ndo,xi)
+c     NNLO drivers, --main: reads warmup_<tag>.dat (see write_warmup),
+c     restores the state of the random numbers, and replaces the calls
+c     per iteration ncl with those of main_calls_<tag>.dat, if this file
+c     exists (written by run_all.py)
+      IMPLICIT NONE
+      INTEGER mxdim,ndmx
+      PARAMETER (mxdim=30,ndmx=50)
+      CHARACTER*(*) tag
+      INTEGER nch,ndim,ncl,ndo(*),i,j,k,st(35),n1,n2,n3
+      DOUBLE PRECISION s(*),xi(ndmx,mxdim,*)
+      OPEN(UNIT=91,FILE='warmup_'//tag//'.dat',STATUS='old')
+      READ(91,*)
+      READ(91,*)n1,n2,n3
+      IF(n1.NE.nch.OR.n2.NE.ndim.OR.n3.NE.ndmx)THEN
+        WRITE(*,*)'warmup_'//tag//'.dat does not match this executable'
+        STOP 1
+      ENDIF
+      DO i=1,nch
+        READ(91,*)s(i),ndo(i)
+        READ(91,*)((xi(j,k,i),j=1,ndmx),k=1,ndim)
+      ENDDO
+      READ(91,*)st
+      CLOSE(91)
+      CALL ran2_set_state(st)
+      OPEN(UNIT=91,FILE='main_calls_'//tag//'.dat',STATUS='old',ERR=11)
+      READ(91,*)ncl
+      CLOSE(91)
+   11 CONTINUE
+      RETURN
+      END
+
+
       BLOCK DATA vegas_init
       LOGICAL plain_average
       COMMON/cplain_average/plain_average

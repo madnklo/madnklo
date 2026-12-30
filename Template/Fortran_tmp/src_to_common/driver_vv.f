@@ -54,6 +54,11 @@ c
       character*20 weights_info(1)
 c     test-only mode (command-line argument --test_only)
       logical test_only
+c     warm-up and main phases (--warmup, --main)
+      logical do_warm,do_main
+      character*6 fpos
+      character*7 fst
+      double precision ncalls_w,cpu_call,t_w0,t_w1
       character*40 arg
       integer iarg
       double precision xtest(mxdim),wtest,ftest,ran2
@@ -130,15 +135,36 @@ c     integration
          stop
       endif
 c
+c     phases: with --warmup, only the warm-up of the grids, whose state
+c     is written to warmup_VV.dat (write_warmup in vegas.f); with
+c     --main, only the main runs, from that state and with the calls per
+c     iteration of main_calls_VV.dat, written by run_all.py, which
+c     shares the calls among all the processes of the contribution
+c     (optimal for the total error at fixed CPU time). Without
+c     arguments, both, with the default calls: the result is the same as
+c     --warmup followed by --main with these calls
+      do_warm=.true.
+      do_main=.true.
+      do iarg=1,command_argument_count()
+         call get_command_argument(iarg,arg)
+         if(trim(arg).eq.'--warmup')do_main=.false.
+         if(trim(arg).eq.'--main')do_warm=.false.
+      enddo
+      fpos='rewind'
+      if(.not.do_warm)fpos='append'
+      fst='replace'
+      if(.not.do_warm)fst='unknown'
+c
 c     initialise histograms and open output files
       nwgt=1
       weights_info(1)='central value'
       call analysis_begin(nwgt,weights_info)
-      open(unit=iu1,file='integration_VV.log')
-      open(unit=iu2,file='test_poles_VV.log')
-      open(unit=iu7,file='failures_VV.log',status='replace',action='write')
-      open(unit=iu8 ,file='VV_chan.log')
-      open(unit=iu ,file='results_VV.log')
+      open(unit=iu1,file='integration_VV.log',position=fpos)
+      open(unit=iu2,file='test_poles_VV.log',position=fpos)
+      open(unit=iu7,file='failures_VV.log',status=fst,
+     &     position=fpos,action='write')
+      open(unit=iu8 ,file='VV_chan.log',position=fpos)
+      if(do_main)open(unit=iu ,file='results_VV.log')
       line='=================================================='
 c
 c     channels: the phase-space configurations (configs.f), each
@@ -158,6 +184,9 @@ c     averaged over the last two warm-up iterations, at least
 c     max(1000,npoints_VV/(10 nchan)) each; each main run continues on
 c     the grid of its warm-up.
       nchan=n_born_channels()
+      if(do_warm)then
+      ncalls_w=0d0
+      call cpu_time(t_w0)
       nflw=max(1000,nclVVth/(10*nchan))
       do ich=1,nchan
          nclw_ch(ich)=max(1000,nclVVth/nchan)
@@ -193,6 +222,7 @@ c     the grid of its warm-up.
                enddo
             enddo
             ndo_ch(ich)=ndo
+            ncalls_w=ncalls_w+rcalls
             s_prev(ich)=s_ch(ich)
             s_ch(ich)=err_vv*dsqrt(rcalls)
             if(.not.(s_ch(ich).ge.0d0.and.s_ch(ich).lt.huge(1d0)))
@@ -215,6 +245,24 @@ c        calls of the next warm-up iteration
          s_mn(ich)=s_ch(ich)
          if(nitVVth.ge.2)s_mn(ich)=0.5d0*(s_ch(ich)+s_prev(ich))
       enddo
+      call cpu_time(t_w1)
+      cpu_call=(t_w1-t_w0)/max(ncalls_w,1d0)
+      if(.not.do_main)then
+         call write_warmup('VV',nchan,ndim,nclVV,nitVV,ncalls_w,
+     &        cpu_call,s_mn,ndo_ch,xi_ch)
+         close(iu1)
+         close(iu2)
+         if(nfail.gt.0)write(iu7,*)
+     &        'Total ierr failures in the warm-up: ',nfail
+         close(iu7)
+         close(iu8)
+         stop
+      endif
+      else
+         call read_warmup('VV',nchan,ndim,nclVV,s_mn,ndo_ch,xi_ch)
+c        the pole test has been done in the warm-up phase
+         ntested_vv=ntest_vv
+      endif
 c     calls per iteration of the main runs
       sum_s=0d0
       do ich=1,nchan

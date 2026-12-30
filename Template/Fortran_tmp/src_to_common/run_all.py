@@ -708,15 +708,19 @@ def timed_call(fn, item):
 # N ~ S/sqrt(c), S = sum of s over the channels of the executable (the
 # weights that minimise the total error at fixed CPU time), keeping the
 # total number of calls of the default ones (npoints_<X> per executable,
-# divided among the sectors for R), at least min(1000 nch, default) each,
+# divided among the sectors for R, RV, RR), at least min(1000 nch, default) each,
 # and written to main_calls_<tag>.dat (for V,
 # the loop and, with n_VC_folds > 1, the I + J + C executables 'virtual
 # --counterterms' are shared separately); then
 # './<exe> --main' runs the main integration from the saved grids and state
 # of the random numbers. With the default calls, warm-up + main give exactly
 # the results of a single run of the executable.
-TWO_PHASE = ("B", "V", "R")
+# In the NNLO contributions the minimum number of calls is a tenth of the
+# default one, if larger than the above: the weights of RR - K have rare
+# large values, and a short warm-up can underestimate s.
+TWO_PHASE = ("B", "V", "R", "VV", "RV", "RR")
 CALL_FLOOR = 1000
+NNLO_FLOOR = 0.1
 
 
 def warmup_file(p, exe):
@@ -767,9 +771,10 @@ def run_main(task):
     return executable_outputs(p, exe, start)
 
 
-def allocate_calls(infos):
+def allocate_calls(infos, min_fraction=0.0):
     """Main calls per iteration of the executables (infos: {task: warm-up
-    info}), see above. Returns {task: calls}."""
+    info}), see above; at least min_fraction times the default ones.
+    Returns {task: calls}."""
     tasks = list(infos)
     cpu_min = min([i["cpu"] for i in infos.values() if i["cpu"] > 0] or [1.0])
     data = {}
@@ -777,7 +782,7 @@ def allocate_calls(infos):
         i = infos[t]
         c = i["cpu"] if i["cpu"] > 0 else cpu_min
         S = sum(x for x in i["s"] if x > 0 and math.isfinite(x))
-        floor = min(CALL_FLOOR * i["nch"], i["ncl"])
+        floor = min(max(CALL_FLOOR * i["nch"], int(min_fraction * i["ncl"])), i["ncl"])
         data[t] = {"c": c, "nit": i["nit"], "S": S, "floor": floor, "def": i["ncl"]}
     # the total number of main calls (sum of the defaults) is kept
     budget = sum(d["nit"] * d["def"] for d in data.values())
@@ -912,7 +917,7 @@ def schedule(labels, n, compile_jobs, run_fn, run_verb, exe_filter=None, label_d
         for task, info in st["warmups"].items():
             pools.setdefault("VC" if task[1] == VC_TASK else label, {})[task] = info
         for pool, infos in sorted(pools.items()):
-            calls = allocate_calls(infos)
+            calls = allocate_calls(infos, NNLO_FLOOR if label in ("VV", "RV", "RR") else 0.0)
             write_allocation(pool, infos, calls)
         for task in st["tasks"]:
             if task in st["warmups"]:
@@ -1561,10 +1566,9 @@ if __name__ == "__main__":
         "--equal-calls",
         action="store_true",
         help="Run each executable once, with the calls of the run_card (npoints_*, "
-             "divided equally among the sectors for R), instead of sharing the main "
-             "calls among the executables of the contribution (P1_* directories, "
-             "and sectors for R) from their warm-ups; the NNLO contributions (VV, RV, "
-             "RR) always run once, with the calls of the run_card",
+             "divided equally among the sectors for R, RV and RR), instead of sharing "
+             "the main calls among the executables of the contribution (P1_* "
+             "directories, and sectors for R, RV and RR) from their warm-ups",
     )
     parser.add_argument(
         "--no-collect",

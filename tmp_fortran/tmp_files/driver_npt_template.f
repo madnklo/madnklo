@@ -53,6 +53,14 @@ c      double precision sum_err_rr_a,err_rr_a(N_MAX_CG)
       character*20 weights_info(1)
 c     test-only mode (command-line argument --test_only)
       logical test_only
+c     warm-up and main phases (--warmup, --main)
+      logical do_warm,do_main
+      character*6 fpos
+      character*7 fst
+      integer itw,ncalls1,ndo_w(1)
+      double precision s_it,s_main(1),ncalls_w,cpu_call,t_w0,t_w1
+      double precision rcalls
+      common/abchia/rcalls
       character*40 arg
       integer iarg
       double precision xtest(mxdim),wtest,ftest,ran2
@@ -143,51 +151,95 @@ c     run, without integration
          stop
       endif
 c
+c     phases: with --warmup, only the warm-up of the grid, whose state is
+c     written to warmup_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.dat (write_warmup in
+c     vegas.f); with --main, only the main run, from that state and with
+c     the calls per iteration of main_calls_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.dat,
+c     written by run_all.py, which shares the calls among all the sectors
+c     of the contribution (optimal for the total error at fixed CPU
+c     time). Without arguments, both, with the default calls: the result
+c     is the same as --warmup followed by --main with these calls
+      do_warm=.true.
+      do_main=.true.
+      do iarg=1,command_argument_count()
+         call get_command_argument(iarg,arg)
+         if(trim(arg).eq.'--warmup')do_main=.false.
+         if(trim(arg).eq.'--main')do_warm=.false.
+      enddo
+      fpos='rewind'
+      if(.not.do_warm)fpos='append'
+      fst='replace'
+      if(.not.do_warm)fst='unknown'
+c
 c     initialise histograms and open output files
 c      call histo_init
       nwgt=1
       weights_info(1)='central value'
       call analysis_begin(nwgt,weights_info)
-      open(unit=iu1,file='integration_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log')
-      open(unit=iu7,file='failures_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log',status='replace',action='write')
-      open(unit=iu8,file='testRR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log')
-      open(unit=iu9,file='chan_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log')
-      open(unit=iu,file='results_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log')
+      open(unit=iu1,file='integration_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log',position=fpos)
+      open(unit=iu7,file='failures_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log',status=fst,position=fpos,action='write')
+      open(unit=iu8,file='testRR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log',position=fpos)
+      open(unit=iu9,file='chan_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log',position=fpos)
+      if(do_main)open(unit=iu,file='results_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log')
       line='=================================================='
-      write(iu9,*)' Double-real contribution '
+      if(do_warm)write(iu9,*)' Double-real contribution '
 c      write(iu,*)
-c
-c     quickly get integration error per channel so to modulate
-c     number of points thrown per channel in the main loop
-c      nclRRth0=max(10000,int(nclRRth/5d0))
-c      nitRRth0=max(5,int(nitRRth/2d0))
-c      sum_err_rr_a=0d0
-c      do i=1,N_MAX_CG
-c         ich=i
-c         init=0
-c         doplot=.false.
-c         call vegas(region,ndim,int_double_real_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d,init,nclRRth0,nitRRth0,nprn,res_rr,err_rr,chi2a,acc,xi,it,ndo,si,swgt,schi)
-c         err_rr_a(ich) = err_rr
-c         sum_err_rr_a = sum_err_rr_a + err_rr_a(ich)
-c      enddo
 c
 c     single channel: multichannelling was removed (commit d6a8be228);
 c     the integrand is not multiplied by channel weights (wgt_chan=1),
 c     so a sum over channels i=1,N_MAX_CG would multiply the result
 c     by the number of channels. Restore both together if needed.
          ich=1
+         if(do_warm)then
+c        warm-up, one iteration at a time on the same grid. s = (error of
+c        the iteration)*sqrt(calls) is the standard deviation per point;
+c        s_main is its average over the second half of the iterations.
+c        CPU time per call: from the second iteration on, since the first
+c        one contains the limit tests
          write(*,*)'Double-real %(isec)d%(jsec)d%(c3p)d%(d3p)d warmup for channel',ich
          write(iu1,*)
          write(iu1,*)'============================='
          write(iu1,*)' DOUBLE-REAL_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d WARMUP, CHANNEL',ich
          write(iu1,*)'============================='
-         init=0
          doplot=.false.
-c         nclRRth1=max(1000,int(nclRRth*err_rr_a(ich)/sum_err_rr_a))
-c         call vegas(region,ndim,int_double_real_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d,init,nclRRth1,nitRRth,nprn,res_rr,err_rr,chi2a,acc,xi,it,ndo,si,swgt,schi)
          failure_stage='warmup'
-         call vegas(region,ndim,int_double_real_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d,init,nclRRth,nitRRth,nprn,res_rr,err_rr,chi2a,acc,xi,it,ndo,si,swgt,schi)
-         write(iu9,*)'RR%(isec)d%(jsec)d%(c3p)d%(d3p)d warmup:channel, itns, calls = ',ich,nitRRth,nclRRth
+         ncalls_w=0d0
+         ncalls1=0
+         s_main(1)=0d0
+         call cpu_time(t_w0)
+         do itw=1,max(nitRRth,1)
+            init=1
+            if(itw.eq.1)init=0
+            call vegas(region,ndim,int_double_real_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d,init,nclRRth,1,nprn,res_rr,err_rr,chi2a,acc,xi,it,ndo,si,swgt,schi)
+            s_it=err_rr*dsqrt(rcalls)
+            if(.not.(s_it.ge.0d0.and.s_it.lt.huge(1d0)))s_it=0d0
+            if(itw.gt.max(nitRRth,1)/2)s_main(1)=s_main(1)+s_it/dble(max(nitRRth,1)-max(nitRRth,1)/2)
+            ncalls_w=ncalls_w+rcalls
+            if(itw.eq.1)then
+               ncalls1=nint(rcalls)
+               if(nitRRth.gt.1)call cpu_time(t_w0)
+            endif
+            write(iu9,*)'RR%(isec)d%(jsec)d%(c3p)d%(d3p)d warmup: channel, itn, calls, sd/point = ',ich,itw,nclRRth,s_it
+         enddo
+         call cpu_time(t_w1)
+         if(nitRRth.le.1)ncalls1=0
+         cpu_call=(t_w1-t_w0)/max(ncalls_w-ncalls1,1d0)
+         ndo_w(1)=ndo
+         if(.not.do_main)then
+            call write_warmup('RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d',1,ndim,nclRR,nitRR,ncalls_w,cpu_call,s_main,ndo_w,xi)
+            close(iu1)
+            if(nfail.gt.0)write(iu7,*)'Total ierr failures in the warm-up: ',nfail
+            close(iu7)
+            close(iu8)
+            close(iu9)
+            stop
+         endif
+         else
+            call read_warmup('RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d',1,ndim,nclRR,s_main,ndo_w,xi)
+            ndo=ndo_w(1)
+c           the limit tests have been done in the warm-up phase
+            ntested_rr=ntest_rr
+         endif
 c
          write(*,*)'Double-real %(isec)d%(jsec)d%(c3p)d%(d3p)d for channel',ich
          write(iu1,*)
@@ -196,8 +248,6 @@ c
          write(iu1,*)'============================='
          init=1
          doplot=.true.
-c         nclRR1=max(1000,int(nclRR*err_rr_a(ich)/sum_err_rr_a))
-c         call vegas(region,ndim,int_double_real_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d,init,nclRR1,nitRR,nprn,res_rr,err_rr,chi2a,acc,xi,it,ndo,si,swgt,schi)
          failure_stage='main'
          call vegas(region,ndim,int_double_real_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d,init,nclRR,nitRR,nprn,res_rr,err_rr,chi2a,acc,xi,it,ndo,si,swgt,schi)
          rescale_plot_RR=dble(nitRR)/min(dble(nitRR),dble(it))

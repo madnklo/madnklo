@@ -5,6 +5,7 @@ import math
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -717,10 +718,16 @@ def timed_call(fn, item):
 # the results of a single run of the executable.
 # In the NNLO contributions the minimum number of calls is a tenth of the
 # default one, if larger than the above: the weights of RR - K have rare
-# large values, and a short warm-up can underestimate s.
+# large values, and a short warm-up can underestimate s. For the same reason
+# s is there the median over the warm-up iterations after the first one, and
+# not their average: a single large weight in one iteration would otherwise
+# give an executable many more calls than it needs.
+# The main runs of a contribution start in order of expected CPU time, the
+# longest first, so that no long one is left alone at the end.
 TWO_PHASE = ("B", "V", "R", "VV", "RV", "RR")
 CALL_FLOOR = 1000
 NNLO_FLOOR = 0.1
+NNLO_LABELS = ("VV", "RV", "RR")
 
 
 def warmup_file(p, exe):
@@ -752,6 +759,26 @@ def read_warmup(path):
     return {"nch": nch, "ncl": ncl, "nit": nit, "ncalls": ncalls, "cpu": cpu, "s": s}
 
 
+def median_spread(p, exe, nch):
+    """Standard deviation per point of each of the nch channels, median over
+    the warm-up iterations after the first one (if there are more), from the
+    'sd/point' lines of the log of the channels. None if some are missing."""
+    tag = output_tag(exe, p)
+    path = os.path.join(exe_dir(p, exe), "VV_chan.log" if tag == "VV" else f"chan_{tag}.log")
+    values = [[] for _ in range(nch)]
+    try:
+        with open(path) as f:
+            for line in f:
+                if "warmup: channel, itn, calls, sd/point =" in line:
+                    ich, _, _, s = line.split("=")[1].split()
+                    values[int(ich) - 1].append(float(s.replace("D", "E")))
+    except (OSError, ValueError, IndexError):
+        return None
+    if not all(values):
+        return None
+    return [statistics.median(v[1:] or v) for v in values]
+
+
 def run_warmup(task):
     p, exe = task
     d = exe_dir(p, exe)
@@ -760,7 +787,15 @@ def run_warmup(task):
     path = warmup_file(p, exe)
     if not (os.path.isfile(path) and os.path.getmtime(path) >= start):
         raise RuntimeError(f"{exe} in {d} did not write {os.path.basename(path)}")
-    return read_warmup(path)
+    info = read_warmup(path)
+    if output_tag(exe, p).split("_")[0] in NNLO_LABELS:
+        s = median_spread(p, exe, info["nch"])
+        if s is None:
+            print(f"    {exe} in {short(p)}: no warm-up iterations in its log, "
+                  f"average error used to share the calls", flush=True)
+        elif sum(s) > 0:
+            info["s"] = s
+    return info
 
 
 def run_main(task):
@@ -913,15 +948,15 @@ def schedule(labels, n, compile_jobs, run_fn, run_verb, exe_filter=None, label_d
         """All the warm-ups of label are over: share the main calls and queue
         the main runs."""
         st = state[label]
-        pools = {}
+        pools, cost = {}, {}
         for task, info in st["warmups"].items():
             pools.setdefault("VC" if task[1] == VC_TASK else label, {})[task] = info
         for pool, infos in sorted(pools.items()):
-            calls = allocate_calls(infos, NNLO_FLOOR if label in ("VV", "RV", "RR") else 0.0)
+            calls = allocate_calls(infos, NNLO_FLOOR if label in NNLO_LABELS else 0.0)
             write_allocation(pool, infos, calls)
-        for task in st["tasks"]:
-            if task in st["warmups"]:
-                heapq.heappush(ready, (RUN_ORDER.index(label), next(seq), label, ("main", task)))
+            cost.update({t: infos[t]["cpu"] * infos[t]["nit"] * calls[t] for t in calls})
+        for task in sorted(cost, key=lambda t: (-cost[t], t)):
+            heapq.heappush(ready, (RUN_ORDER.index(label), next(seq), label, ("main", task)))
 
     with ProcessPoolExecutor(max_workers=slots) as executor:
         while compile_queue or ready or running:

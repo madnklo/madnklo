@@ -59,6 +59,15 @@ c     number of points (wfac, tfac: 1 when npc = npg)
       common/cdoplot/doplot
       integer ich
       common/comich/ich
+c     How the iterations are combined. plain_average = .false. (default):
+c     weights 1/sigma**2, as in the original vegas. plain_average =
+c     .true. (set by the RR drivers): equal weights. When rare points
+c     have large weights, the iterations that contain them have large
+c     errors and count less, so that the first average is biased; the
+c     second one is not, and its error is sqrt(sum sigma**2)/it
+      logical plain_average
+      common/cplain_average/plain_average
+      double precision pl_sum,pl_var
 
       DATA mds/1/           ! mds =  1 importance sampling only
                             ! mds = -1 importance + stratified sampling
@@ -84,6 +93,8 @@ C**
         si=0.d0
         swgt=0.d0
         schi=0.d0
+        pl_sum=0.d0
+        pl_var=0.d0
 c     renormalisation-scale variations (ren_scale.f): reset results
         call sv_vegas_reset()
 C**
@@ -350,6 +361,8 @@ c     accumulated sd before this iteration (0 at the first one), for HwU
         else
            sd_prev=0d0
         endif
+        pl_sum=pl_sum+ti       ! for the plain average
+        pl_var=pl_var+tsi
         sigma_sq_inv=1.d0/tsi  ! 1/sigma(itmx)**2
         si=si+sigma_sq_inv*ti  ! Accumulates  ti(itmx)/sigma(itmx)**2
         schi=schi+sigma_sq_inv*ti**2    
@@ -357,10 +370,19 @@ c     accumulated sd before this iteration (0 at the first one), for HwU
         swgt=swgt+sigma_sq_inv ! Accumulates  1/sigma(itmx)**2
 c     renormalisation-scale variations: combine the iterations with
 c     the weights of the central value
-        call sv_vegas_end_iter(dv2g,sigma_sq_inv)
+        if(plain_average)then
+           call sv_vegas_end_iter(dv2g,1.d0)
+        else
+           call sv_vegas_end_iter(dv2g,sigma_sq_inv)
+        endif
         tgral=si/swgt
         chi2a=max((schi-si*tgral)/(it-.99d0),0.d0)
         sd=sqrt(1.d0/swgt)     ! sd= 1/sqrt(sum of 1/sigma(itmx)**2)
+        if(plain_average)then
+           tgral=pl_sum/it
+           sd=sqrt(pl_var)/it
+           chi2a=max((schi-2.d0*tgral*si+tgral**2*swgt)/(it-.99d0),0.d0)
+        endif
         tsi=sqrt(tsi)          ! sd for this iteration
         IF(nprn.GE.0)THEN
 C**  aggiunta di ncall_eff e sua inizializzazione dopo ogni iterazione
@@ -420,6 +442,12 @@ c     last one, so the channel histograms must be stored now.
         if(doplot) then
            HwU_values(1) = tsi
            HwU_values(2) = sd_prev
+c          equal weights: 1/values(1) = 1, 1/values(2) = it-1
+           if(plain_average)then
+              HwU_values(1) = 1d0
+              HwU_values(2) = 0d0
+              if(it.gt.1) HwU_values(2) = 1d0/dble(it-1)
+           endif
            itlast=itmx
            IF(it.GE.2.AND.acc*abs(tgral).ge.sd) itlast=it
            call HwU_accum_iter(doplot,nint(rcalls),HwU_values,it,itlast)
@@ -479,6 +507,13 @@ c     ran2_set_state), initialised in block data ran2_init
       RETURN
       END
 C  (C) Copr. 1986-92 Numerical Recipes Software #>,1')5c).
+
+
+      BLOCK DATA vegas_init
+      LOGICAL plain_average
+      COMMON/cplain_average/plain_average
+      DATA plain_average/.false./
+      END
 
 
       BLOCK DATA ran2_init

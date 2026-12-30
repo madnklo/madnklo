@@ -425,6 +425,9 @@ c weights are non-zero.
       double precision,allocatable :: vtot(:)
       integer ich
       common/comich/ich
+c     plain average of the iterations, see vegas.f
+      logical plain_average
+      common/cplain_average/plain_average
       if (.not. allocated(vtot)) allocate(vtot(nwgts))
       if (error_estimation.eq.2) then
 c     Use the weighted average bin-by-bin. This is not really justified
@@ -495,8 +498,9 @@ c     At the first iteration of a channel, start the accumulation anew.
             enddo
          endif
          do i=1,nbin(label)
-c     Skip bin if no entries
-            if (histi(label,i).eq.0) cycle
+c     Skip bin if no entries (not with the plain average: the iterations
+c     without entries count as zero, otherwise rare bins are biased)
+            if (histi(label,i).eq.0 .and. .not.plain_average) cycle
             bw=histxm(label,i)-histxl(label,i)
             do j=1,nwgts
                vtot(j)=histy(j,label,i)/bw
@@ -519,7 +523,8 @@ c     still biased) estimator of the standard deviation.
             else
                etot=abs(vtot(1))*10d0 ! multiply by 10 to make it large
             endif
-            if (histy_err(label,i).eq.0d0 .or. values(2).le.0d0) then
+            if ((histy_err(label,i).eq.0d0 .and. .not.plain_average)
+     &           .or. values(2).le.0d0) then
                do j=1,nwgts
                   histy_acc(j,label,i)=vtot(j)
                enddo

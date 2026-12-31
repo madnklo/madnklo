@@ -32,6 +32,12 @@ c       R, local CTs     : r_k^(b+1), each at the scale of its own
 c                          (mapped) kinematics
 c       V+I              : r_k^(b+1) * [ (V+I)(muR)
 c                          + b beta0/2 alphas/(2 pi) B log(k^2) ]
+c       VV+I2+IRV        : with L = log(k^2), a = alphas/(2 pi),
+c                          r_k^(b+2) * [ (VV+I2+IRV)(muR)
+c                          + (b+1) beta0/2 a (V+I) L - DIRV L
+c                          + a^2 B ( b (b+1)/2 (beta0/2)^2 L^2
+c                                    + b beta1/4 L ) ], where DIRV
+c                          cancels with RV (see NNLO_IRV_template.f)
 c     with r_k = alpha_s(k*muR)/alpha_s(muR) and b = born_qcd_power
 c     (qcd_power.inc, written at generation time).
 c     The integrands add their pieces with sv_add (vegas integral) and
@@ -549,6 +555,57 @@ c
          do ii=1,sv_nv
             sv_pt((ii-1)*sv_n+k)=sv_pt((ii-1)*sv_n+k)
      &           +r*(vf(ii)+dvf(ii)*2d0*log(sv_fac(k)))
+         enddo
+      enddo
+c
+      return
+      end
+
+
+      subroutine sv_add_log2(v,dv,ddv,npow)
+c     As sv_add, for a contribution of second order: the explicit muR
+c     dependence of v at fixed alpha_s is v + dv*L + ddv*L^2, with
+c     L = log(k^2) (no muF variations)
+      use scale_var_module
+      implicit none
+      include 'coupl.inc'
+      include 'math.inc'
+      double precision v,dv,ddv,r,lk
+      integer npow,k,ii
+c
+      if(sv_n.eq.0)return
+      call sv_check_power(npow)
+      sv_pt(0)=sv_pt(0)+v
+      do k=1,sv_n
+         r=(sv_as(k)/alphas_current)**npow
+         lk=2d0*log(sv_fac(k))
+         do ii=1,sv_nv
+            sv_pt((ii-1)*sv_n+k)=sv_pt((ii-1)*sv_n+k)
+     &           +r*(v+dv*lk+ddv*lk**2)
+         enddo
+      enddo
+c
+      return
+      end
+
+
+      subroutine sv_wgts_log2(w,dw,ddw,npow,wgts)
+c     As sv_wgts, for a contribution of second order (sv_add_log2)
+      use scale_var_module
+      implicit none
+      include 'coupl.inc'
+      include 'math.inc'
+      double precision w,dw,ddw,wgts(*),r,lk
+      integer npow,ii,jj
+c
+      wgts(1)=w
+      if(sv_n.eq.0)return
+      call sv_check_power(npow)
+      do jj=1,sv_n
+         r=(sv_as(jj)/alphas_current)**npow
+         lk=2d0*log(sv_fac(jj))
+         do ii=1,sv_nf
+            wgts(1+(ii-1)*sv_n+jj)=r*(w+dw*lk+ddw*lk**2)
          enddo
       enddo
 c

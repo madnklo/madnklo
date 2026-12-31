@@ -11,17 +11,20 @@ C     n-body NNLO integrand for vegas
       INCLUDE 'nsqso_born.inc'
       INCLUDE 'nsquaredSO.inc'
       INCLUDE 'leg_PDGs.inc'
+      INCLUDE 'qcd_power.inc'
       INTEGER NDIM,IERR,IEVT,NTHRES,I
       SAVE IEVT,NTHRES
       INTEGER NITVV
       COMMON/NITERATIONSV/NITVV
       DOUBLE PRECISION INT_VV,VVNNLO(-4:0)
       DOUBLE PRECISION I2NNLO(-4:0),IRVNNLO(-4:0)
+C     NLO virtual and its integrated counterterm (scale variations)
+      DOUBLE PRECISION VNLO(-2:0),INLO(-2:0),BLOI,DIRV,A2PI,DVSV,DDVSV,FSV
       DOUBLE PRECISION SLO(NEXTERNAL,NEXTERNAL)
 C     TODO: understand x(mxdim) definition by Vegas
       INTEGER, PARAMETER :: MXDIM = 30
       DOUBLE PRECISION X(MXDIM)
-      DOUBLE PRECISION WGT,WGTS(1),WGTPL
+      DOUBLE PRECISION WGT,WGTS(SV_MAXWGT),WGTPL
       LOGICAL DOPLOT, DOCUT
       COMMON/CDOPLOT/DOPLOT
       DOUBLE PRECISION P(0:3,NEXTERNAL)
@@ -209,7 +212,16 @@ C     call counterterm
          write(77,*)'ierr failure: VV',ierr,ich,failure_stage
          goto 999
       endif
-      CALL INT_COUNTER_IRV_NNLO(P,SLO,IRVNNLO,IERR)
+      CALL INT_COUNTER_IRV_NNLO(P,SLO,IRVNNLO,VNLO,DIRV,IERR)
+      if(ierr.ne.0)then
+         nfail=nfail+1
+         write(77,*)'ierr failure: VV',ierr,ich,failure_stage
+         goto 999
+      endif
+C     
+C     integrated counterterm of the NLO virtual (NLO_I_*.f, linked from
+C     the NLO_V directory), for the scale variations below
+      CALL INT_COUNTER_NLO(P,SLO,INLO,BLOI,IERR)
       if(ierr.ne.0)then
          nfail=nfail+1
          write(77,*)'ierr failure: VV',ierr,ich,failure_stage
@@ -236,10 +248,26 @@ C     apply flavour multiplicity factor
 C     Multi channeling
       INT_VV = INT_VV * CHWGT
       INT_DOUBLE_VIRTUAL = INT_VV
+C
+C     renormalisation-scale variations, with b = born_qcd_power,
+C     a = alphas/(2 pi), L = log(k^2):
+C     (VV+I2+IRV)(k muR) = r_k^(b+2) [ (VV+I2+IRV)(muR)
+C       + (b+1) beta0/2 a (V+I) L - DIRV L
+C       + a^2 B ( b (b+1)/2 (beta0/2)^2 L^2 + b beta1/4 L ) ]
+C     (V and I contain one power of a). As for V+I, the infrared
+C     logarithms cancel, since the poles of VV, I2 and IRV do; the logs
+C     left are those of the renormalisation, and DIRV, a term that
+C     cancels with RV (see NNLO_IRV_*.f).
+      A2PI = ALPHAS/(2D0*PI)
+      FSV = XJAC*FL_FACTOR*CHWGT
+      DVSV = (BORN_QCD_POWER+1)*BETA0/2D0*A2PI*(VNLO(0)+INLO(0))*FSV
+      DVSV = DVSV + (BORN_QCD_POWER*BETA1/4D0*A2PI**2*BLO-DIRV)*FSV
+      DDVSV = BORN_QCD_POWER*(BORN_QCD_POWER+1)/2D0*(BETA0/2D0)**2*A2PI**2*BLO*FSV
+      CALL SV_ADD_LOG2(INT_DOUBLE_VIRTUAL,DVSV,DDVSV,BORN_QCD_POWER+2)
 C     
 C     plot
       WGTPL=INT_VV*WGT
-      WGTS=WGTPL
+      CALL SV_WGTS_LOG2(WGTPL,DVSV*WGT,DDVSV*WGT,BORN_QCD_POWER+2,WGTS)
       IF(DOPLOT)CALL ANALYSIS_FILL(P,SLO,NEXTERNAL,LEG_PDGS,WGTS)
 C     
 C     print out current run progress

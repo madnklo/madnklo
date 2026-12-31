@@ -12,10 +12,21 @@ C     General core also accepts explicit higher-multiplicity input.
 C     Included one-loop hook calls %(V_proc_prefix)sSLOOPMATRIX_THRES
 C     (MadLoop of the NLO_V directory of the same process):
 C       IRV_NLO_ACCESSOR_HOOK(P,HEL,ALPHAS,VNLO,VCNLO,IERR)
+C     The wrapper also returns VNLO, V in the MSbar normalisation of the
+C     NLO code (NLO_I): V+I = VNLO(0)+INLO(0), and DIRV, for the scale
+C     variations. DIRV is the coefficient of 1/eps of the integrated
+C     Delta terms of K_RV (IDs 6,7 and 11-24 below): they contain a_s**2
+C     but only one power of (mu**2)**eps, exp(-eps L), instead of two,
+C     so that at fixed a_s
+C       d IRV(0)/d log(mu**2) = 2 IRV(-1) + beta0/2 a_s I(0)
+C                               - I(-1) V(0) - DIRV .
+C     Their higher poles cancel for two Born legs, where DIRV does not
+C     depend on mu: CF**2*(8 zeta3-6-pi**2/3)*B for q qbar. The Delta
+C     terms in K_RV give the opposite contribution in RV.
 C     VNLO(-2:0), VCNLO(-2:0,NEXTERNAL,NEXTERNAL) include a_s.
 C     Error 1 invalid data; 2 unsupported process; 3 invalid mapping.
 C     Last line (6.12) includes B, as implied by (6.7).
-      SUBROUTINE INT_COUNTER_IRV_NNLO(P,SLO,IRVNNLO,IERR)
+      SUBROUTINE INT_COUNTER_IRV_NNLO(P,SLO,IRVNNLO,VNLO,DIRV,IERR)
       IMPLICIT NONE
       INCLUDE 'nexternal.inc'
       INCLUDE 'nsqso_born.inc'
@@ -28,18 +39,21 @@ C     Last line (6.12) includes B, as implied by (6.7).
       INTEGER IERR
       DOUBLE PRECISION P(0:3,NEXTERNAL),SLO(NEXTERNAL,NEXTERNAL)
       DOUBLE PRECISION IRVNNLO(-4:0),VNLO(-2:0)
-      DOUBLE PRECISION VCNLO(-2:0,NEXTERNAL,NEXTERNAL),ALPHAS
+      DOUBLE PRECISION VCNLO(-2:0,NEXTERNAL,NEXTERNAL),ALPHAS,DIRV
       IRVNNLO=0D0
+      DIRV=0D0
       CALL SET_MUR_FROM_MOMENTA(P,NEXTERNAL,LEG_PDGS_%(proc_prefix)s)
       ALPHAS=ALPHAS_CURRENT
       VNLO=HUGE(1D0)
       VCNLO=HUGE(1D0)
       CALL IRV_NLO_ACCESSOR_HOOK(P,-1,ALPHAS,VNLO,VCNLO,IERR)
       IF (IERR.NE.0) RETURN
-      CALL INT_COUNTER_IRV_NNLO_WITH_V(P,SLO,VNLO,VCNLO, IRVNNLO,IERR)
+      CALL INT_COUNTER_IRV_NNLO_WITH_V(P,SLO,VNLO,VCNLO, IRVNNLO,DIRV,IERR)
+C     back to the normalisation of MadLoop
+      VNLO(0) = VNLO(0) + VNLO(-2)*pi**2/12d0
       END
 
-      SUBROUTINE INT_COUNTER_IRV_NNLO_WITH_V(P,SLO,VNLO,VCNLO, IRVNNLO,IERR)
+      SUBROUTINE INT_COUNTER_IRV_NNLO_WITH_V(P,SLO,VNLO,VCNLO, IRVNNLO,DIRV,IERR)
       IMPLICIT NONE
       INCLUDE 'nexternal.inc'
       INCLUDE 'nsqso_born.inc'
@@ -58,7 +72,7 @@ C     Last line (6.12) includes B, as implied by (6.7).
       DOUBLE PRECISION SS(NEXTERNAL,NEXTERNAL)
       DOUBLE PRECISION BC(NEXTERNAL,NEXTERNAL)
       DOUBLE PRECISION B4(NEXTERNAL,NEXTERNAL,NEXTERNAL,NEXTERNAL)
-      DOUBLE PRECISION COEFF(-4:0),MU2
+      DOUBLE PRECISION COEFF(-4:0),MU2,DCOEFF(-4:0),DIRV
       DOUBLE PRECISION GET_CCBLO,GET_QUADRUPLE_BLO
       EXTERNAL ALPHA_QCD,GET_CCBLO,GET_QUADRUPLE_BLO
       DOUBLE PRECISION VNLO(-2:0),VCNLO(-2:0,NEXTERNAL,NEXTERNAL)
@@ -186,7 +200,7 @@ C     The loop provider includes its a_s; CORE, like I2, has none.
             VC(:,I,J)=VCNLO(:,I,J)/AA
          ENDDO
       ENDDO
-      CALL IRVNNLO_CORE(NEXTERNAL,N,LEGS,FLAV,REFS,SS,MU2, BORN,BC,B4,B3,V,VC,COEFF,IERR)
+      CALL IRVNNLO_CORE(NEXTERNAL,N,LEGS,FLAV,REFS,SS,MU2, BORN,BC,B4,B3,V,VC,COEFF,DCOEFF,IERR)
       IF (IERR.NE.0) RETURN
       DO IP=-4,0
          IF (.NOT.(ABS(PREF*COEFF(IP)).LT.HUGE(1D0))) THEN
@@ -196,9 +210,10 @@ C     The loop provider includes its a_s; CORE, like I2, has none.
          ENDIF
          IRVNNLO(IP)=PREF*COEFF(IP)
       ENDDO
+      DIRV=PREF*DCOEFF(-1)
       END
 
-      subroutine IRVNNLO_CORE(nd,n,legs,flav,refs,s,mu2, born,bc,b4,b3,v,vc,res,ierr)
+      subroutine IRVNNLO_CORE(nd,n,legs,flav,refs,s,mu2, born,bc,b4,b3,v,vc,res,dres,ierr)
       implicit none
       include 'coupl.inc'
       include 'math.inc'
@@ -207,6 +222,8 @@ C     The loop provider includes its a_s; CORE, like I2, has none.
       double precision s(nd,nd),mu2,born
       double precision bc(nd,nd),b4(nd,nd,nd,nd),b3(nd,nd,nd)
       double precision v(-2:0),vc(-2:0,nd,nd),res(-4:0)
+c     dres: part of res from the Delta terms (see DIRV above)
+      double precision dres(-4:0)
       double precision logs(nd,nd),cas(nd),gh(nd),ph(nd)
       double precision t(-4:2,24),hc(-4:2),ht(-4:2)
       double precision da(-4:2),db(-4:2),xa(-4:2),xb(-4:2)
@@ -216,6 +233,7 @@ C     The loop provider includes its a_s; CORE, like I2, has none.
       external IRVNNLO_VALID,IRVNNLO_LI3NEGLOG
       ierr=0
       res=0d0
+      dres=0d0
       if (n.lt.2.or.n.gt.nd) then
          ierr=2
          return
@@ -295,8 +313,10 @@ c     -JsRV*Bcd: the defining minus in (6.13) reverses the sign.
             w(-4:0)=t(-3:1,1)
             call IRVNNLO_ADD(res,w,l,aa**2*beta*bc(legs(c),legs(d))/2d0)
             call IRVNNLO_ADD(res,t(:,6),l, aa**2*2d0*cas(d)*bc(legs(c),legs(d)))
+            call IRVNNLO_ADD(dres,t(:,6),l, aa**2*2d0*cas(d)*bc(legs(c),legs(d)))
             w=t(:,7)-t(:,6)
             call IRVNNLO_ADD(res,w,l,-aa**2*b4(legs(c),legs(d), legs(c),legs(d)))
+            call IRVNNLO_ADD(dres,w,l,-aa**2*b4(legs(c),legs(d), legs(c),legs(d)))
 c     Tripole is already finite AFTER the complete ordered colour sum.
             do e=1,n
                if (e.eq.c.or.e.eq.d) cycle
@@ -337,13 +357,17 @@ c     XB(qg)+XB(gq) = 2CF * universal bracket, Eq. (E.20).
          call IRVNNLO_ADD(res,w,l,-aa**2*beta*born/2d0)
          w=da+xa
          call IRVNNLO_ADD(res,w,l,-aa**2*cas(j)*born)
+         call IRVNNLO_ADD(dres,w,l,-aa**2*cas(j)*born)
          w=db-xa
          call IRVNNLO_ADD(res,w,l,aa**2*bc(legs(j),legs(r)))
+         call IRVNNLO_ADD(dres,w,l,aa**2*bc(legs(j),legs(r)))
          w=db+xb
          do c=1,n
             if (c.eq.j.or.c.eq.r) cycle
             call IRVNNLO_ADD(res,w,logs(j,c),aa**2*bc(legs(j),legs(c)))
             call IRVNNLO_ADD(res,dc,l,aa**2*bc(legs(c),legs(r)))
+            call IRVNNLO_ADD(dres,w,logs(j,c),aa**2*bc(legs(j),legs(c)))
+            call IRVNNLO_ADD(dres,dc,l,aa**2*bc(legs(c),legs(r)))
          enddo
 c     Recoiler difference in last line of (6.12), times B (6.7).
 c     For two legs there is a unique NLO map. Its compensating

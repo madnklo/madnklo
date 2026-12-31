@@ -3,7 +3,7 @@ c
       real * 8 pi,twopi,fourpi
       real * 8 zeta2,zeta3,eulergamma
       real * 8 dim,GeVtopb
-      real * 8 CF,CA,TR,beta0
+      real * 8 CF,CA,TR,beta0,beta1
       real * 8 gamma_g,gamma_q,phi_g,phi_q
       real * 8 gamma_hc_g,gamma_hc_q,phi_hc_g,phi_hc_q
       real * 8 rho_gq,rho_qg,rhob_gq,rhob_qg
@@ -41,6 +41,7 @@ c     mathematical constants
       parameter (CF=4d0/3d0, CA=3d0, TR=1d0/2d0, Nc=3)
 c
       parameter (beta0=(11d0*CA-4d0*TR*Nf)/3d0)
+      parameter (beta1=(34d0*CA**2-20d0*CA*TR*Nf-12d0*CF*TR*Nf)/3d0)
       parameter (gamma_g=beta0/2d0)
       parameter (gamma_q=CF*3d0/2d0)
       parameter (gamma_hc_g=gamma_g-2d0*CA)

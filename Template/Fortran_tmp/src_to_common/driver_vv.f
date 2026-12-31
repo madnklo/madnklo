@@ -51,7 +51,7 @@ c
       double precision rcalls
       common/abchia/rcalls
       integer nwgt
-      character*20 weights_info(1)
+      character*80 weights_info(100)
 c     test-only mode (command-line argument --test_only)
       logical test_only
 c     warm-up and main phases (--warmup, --main)
@@ -156,8 +156,10 @@ c     --warmup followed by --main with these calls
       if(.not.do_warm)fst='unknown'
 c
 c     initialise histograms and open output files
-      nwgt=1
-      weights_info(1)='central value'
+c     (one weight per scale choice: renormalisation-scale variations by
+c     reweighting, see ren_scale.f)
+      call sv_init()
+      call sv_weights_info(nwgt,weights_info,100)
       call analysis_begin(nwgt,weights_info)
       open(unit=iu1,file='integration_VV.log',position=fpos)
       open(unit=iu2,file='test_poles_VV.log',position=fpos)
@@ -297,6 +299,7 @@ c     main runs, on the grids of the warm-ups
          failure_stage='main'
          call vegas(region,ndim,int_double_virtual,init,ncl_ch(ich),
      &        nitVV,nprn,res_vv,err_vv,chi2a,acc,xi,it,ndo,si,swgt,schi)
+         call sv_add_channel()
          write(iu8,*)'VV: channel, itns, calls = ',ich,nitVV,ncl_ch(ich)
          rescale_plot_VV=dble(nitVV)/min(dble(nitVV),dble(it))
          sum_vv = sum_vv + res_vv
@@ -311,6 +314,7 @@ c     finalise histograms and output files
       call analysis_end(1d0,'plot_VV.dat')
       sum_err_vv = dsqrt(sum_err_vv)
       write(iu,*)' sigma VV [pb]  = ',sum_vv,' +-',sum_err_vv
+      call sv_write_results(iu,'VV',sum_vv,sum_err_vv)
       close(iu)
       close(iu1)
       close(iu2)

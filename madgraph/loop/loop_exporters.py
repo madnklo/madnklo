@@ -1039,6 +1039,12 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
             os.symlink( "%s/%sspin_correlations.inc" % (dirpathBorn, Vpref),"%s/%sspin_correlations.inc" % (os.getcwd(), Vpref) )
             os.symlink( "%s/nsquaredSO.inc" % dirpathBorn, "%s/V_nsquaredSO.inc" % os.getcwd())
             os.symlink( "%s/ngraphs.inc" % dirpathBorn, "%s/V_ngraphs.inc" % os.getcwd())
+            # integrated counterterm I of the NLO virtual (scale variations)
+            if (self.dir_path).split('/')[-1][0:11] == 'NNLO_VV_x_B':
+                name_I = 'NLO_I_%s.f' % process.shell_string(schannel=True, forbid=True,
+                                          main=False, pdg_order=False, print_id=False)
+                for name in (name_I, 'virtual_recoilers.inc'):
+                    os.symlink(pjoin(dirpathBorn, name), pjoin(os.getcwd(), name))
             src_dir = "%s/MadLoop5_resources/" % dirpathBorn
             tgt_dir = "%s/MadLoop5_resources/" % os.getcwd()
             for name in os.listdir(src_dir):
@@ -1071,13 +1077,13 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
         linkfiles = ['colored_partons.inc', 'include']
         for file in linkfiles:
             os.symlink(dirpathBorn + '/%s' % file, os.getcwd() + '/%s' % file)
-        # QCD power of the Born (renormalisation-scale variations of V+I)
-        if (self.dir_path).split('/')[-1][0:9] == 'NLO_V_x_B' and \
+        # QCD power of the Born (renormalisation-scale variations of V+I, VV)
+        if (self.dir_path).split('/')[-1].startswith(('NLO_V_x_B', 'NNLO_VV_x_B')) and \
                                 os.path.exists(pjoin(dirpathBorn, 'qcd_power.inc')):
             os.symlink(dirpathBorn + '/qcd_power.inc', os.getcwd() + '/qcd_power.inc')
         # initial-state flavours and mirror processes of the Born (PDFs with
         # hadron beams, pdf_lumi.f): the same processes as the Born directory
-        if (self.dir_path).split('/')[-1][0:9] == 'NLO_V_x_B' and \
+        if (self.dir_path).split('/')[-1].startswith(('NLO_V_x_B', 'NNLO_VV_x_B')) and \
                                 os.path.exists(pjoin(dirpathBorn, 'initial_states.inc')):
             os.symlink(dirpathBorn + '/initial_states.inc', os.getcwd() + '/initial_states.inc')
 
@@ -1311,7 +1317,7 @@ virtual: $(FILES)
         replace_dict = {}
         proc_prefix = matrix_element.get('processes')[0].shell_string(
                                         schannel=True, forbid=True, main=False, pdg_order=False, print_id = False)
-        proc_str = """PROC_FILES= NNLO_I2_%s.o NNLO_IRV_%s.o NNLO_VV_%s.o""" % (proc_prefix, proc_prefix, proc_prefix)
+        proc_str = """PROC_FILES= NNLO_I2_%s.o NNLO_IRV_%s.o NNLO_VV_%s.o NLO_I_%s.o""" % ((proc_prefix,)*4)
         obj_str = """%.o"""
         fort_str = """%.f"""
         replace_dict['proc_file_str'] = proc_str

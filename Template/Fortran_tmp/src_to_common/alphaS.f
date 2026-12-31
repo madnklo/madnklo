@@ -24,11 +24,18 @@ c     are massive and decoupled (loop_sm: massive b, nfrun = 4).
 c     Matching at the pole masses: continuous with nloop < 3, with the
 c     two-loop constant a(nf-1) = a(nf)*(1-7/24*(a(nf)/pi)**2) with
 c     nloop = 3.
+c
+c     Below QMIN = 1 GeV alpha_QCD is frozen at its value at QMIN (the
+c     running reaches the Landau pole at a few hundred MeV). With a
+c     dynamical scale such values are reached only by kinematics that
+c     are then rejected by the cuts (e.g. a cut mapped Born, HT -> 0) or
+c     by the tests of the limits, which have no cuts.
 C-----------------------------------------------------------------------------
 
       IMPLICIT NONE
 c
-      DOUBLE PRECISION Q,T,AMZ0,AMB,AMC,ALPHA_QCD
+      DOUBLE PRECISION Q,Q1,QMIN,T,AMZ0,AMB,AMC,ALPHA_QCD
+      PARAMETER(QMIN=1D0)
       DOUBLE PRECISION ASMZ,AS_OUT
       INTEGER NLOOP,NLOOP0,NF3,NF4,NF5
       PARAMETER(NF5=5,NF4=4,NF3=3)
@@ -84,16 +91,17 @@ c--- establish value of coupling at b- and c-mass and save
       ENDIF
 
 c--- evaluate strong coupling at scale q
-      IF (Q  .LT. BMASS .OR. NFRUN .LT. NF5) THEN
-           IF (Q  .LT. CMASS .OR. NFRUN .LT. NF4) THEN
-             T=2D0*LOG(Q/CMASS)
+      Q1=MAX(Q,QMIN)
+      IF (Q1 .LT. BMASS .OR. NFRUN .LT. NF5) THEN
+           IF (Q1 .LT. CMASS .OR. NFRUN .LT. NF4) THEN
+             T=2D0*LOG(Q1/CMASS)
              CALL NEWTON1(T,AMC,AS_OUT,NLOOP,NF3)
            ELSE
-             T=2D0*LOG(Q/BMASS)
+             T=2D0*LOG(Q1/BMASS)
              CALL NEWTON1(T,AMB,AS_OUT,NLOOP,NF4)
            ENDIF
       ELSE
-      T=2D0*LOG(Q/ZMASS)
+      T=2D0*LOG(Q1/ZMASS)
       CALL NEWTON1(T,asmz,AS_OUT,NLOOP,NF5)
       ENDIF
       ALPHA_QCD=AS_OUT

@@ -111,6 +111,10 @@ c     vegas accumulators: supercell, iteration, vegas call
 c     sums over channels of the main vegas runs (value, error^2)
       double precision sv_sum(0:sv_maxp),sv_sum2(0:sv_maxp)
       integer sv_nmis_tot
+c     whether set_mur updates also the quadruple-precision couplings of
+c     MadLoop (see tree_couplings_only)
+      logical mp_couplings
+      data mp_couplings/.true./
       data sv_n/0/,sv_nv/1/,sv_muf_ok/.false./
       data sv_rf/sv_max*1d0/
       save
@@ -278,9 +282,21 @@ c        keep the legacy run.inc variable in sync
          scale=mu
 c        model: sets MU_R, G, AS and recomputes the couplings
          call update_as_param2(mu,alphas_current)
-         call mp_update_as_param()
+         if(mp_couplings)call mp_update_as_param()
       endif
 c
+      return
+      end
+
+
+      subroutine tree_couplings_only()
+c     Call it in the executables without loop matrix elements (RR): the
+c     quadruple-precision couplings are only used by MadLoop, and with a
+c     dynamical scale, set for each mapping, they would take most of the
+c     CPU time
+      use scale_var_module
+      implicit none
+      mp_couplings=.false.
       return
       end
 

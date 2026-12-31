@@ -170,6 +170,8 @@ c     initialise histograms and open output files
 c      call histo_init
 c     (one weight per scale choice: renormalisation-scale variations by
 c     reweighting, see ren_scale.f)
+c     no loops here: no quadruple-precision couplings
+      call tree_couplings_only()
       call sv_init()
       call sv_weights_info(nwgt,weights_info,100)
       call analysis_begin(nwgt,weights_info)

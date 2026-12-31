@@ -72,7 +72,9 @@ c
 c     call initialisation function
       if(firsttime)then
          call initialise_sector()
-         call set_mur_from_momenta(p,nexternal,leg_pdgs)
+c        there are no momenta yet (p is not set): this call initialises
+c        the matrix element, with the fixed reference scale
+         call set_mur(muR_over_ref*muR_ref_fixed)
          call %(NNLO_RV_proc_str)sme_accessor_hook(p,hel,alphas_current,ans)
          firsttime=.false.
       endif

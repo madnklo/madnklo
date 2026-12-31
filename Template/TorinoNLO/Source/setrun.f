@@ -28,6 +28,13 @@ c
       include '../SubProcesses/reweight0.inc'
 
       double precision D
+c     running of alpha_s without PDFs (alphaS.f): flavours of the
+c     coupling and quark masses at the thresholds
+      integer nfrun,nfmodel,nparcard
+      common/alphas_flavours/nfrun
+      double precision cmass,bmass
+      common/qmass/cmass,bmass
+      character*20 parcard(5000),valcard(5000)
       common/to_dj/D
 c
 c     local
@@ -178,8 +185,9 @@ c$$$      ickkw=0
       ktscheme=1
 
 c !!! Default behavior changed (MH, Aug. 07) !!!
-c If no pdf, read the param_card and use the value from there and
-c order of alfas running = 2
+c If no pdf, read the param_card and use the value from there, which
+c is alpha_s(MZ) with 5 flavours. Number of loops and of flavours of the
+c running from the run_card (alphas_nloop, alphas_nf)
 
       if(lpp(1).ne.0.or.lpp(2).ne.0) then
          write(*,*) 'A PDF is used, so alpha_s(MZ)'/
@@ -192,13 +200,37 @@ c order of alfas running = 2
       else
           call setpara('param_card.dat')
           asmz=G**2/(16d0*atan(1d0))
-          nloop=2
+          if(alphas_nloop.lt.1.or.alphas_nloop.gt.3)then
+             write(*,*)'setrun: alphas_nloop must be 1, 2 or 3, got',
+     $            alphas_nloop
+             stop
+          endif
+          if(alphas_nf.ne.0.and.alphas_nf.ne.5)then
+             write(*,*)'setrun: alphas_nf must be 0 or 5, got',alphas_nf
+             stop
+          endif
+          nloop=alphas_nloop
+          nfmodel=max(3,min(5,int(Nf)))
+          nfrun=5
+          if(alphas_nf.eq.0)nfrun=nfmodel
+c         4 flavours: matched at the b mass of the model
+          if(nfrun.eq.4)then
+             call LHA_loadcard('param_card.dat',nparcard,parcard,
+     $            valcard)
+             call LHA_get_real(nparcard,parcard,valcard,
+     $            'mdl_MB',bmass,4.7d0)
+          endif
           pdlabel='none'
           write(*,*)
      &         'No PDF is used, alpha_s(MZ) from param_card is used'
           write(*,*) 'Value of alpha_s from param_card: ',asmz
-          write(*,*) 'The default order of alpha_s running is fixed to '
-     &         ,nloop
+          write(*,*) 'Running of alpha_s: loops, flavours = ',
+     &         nloop,nfrun
+          if(nfrun.lt.5)write(*,*)
+     &         '  (matched to the 5-flavour value at the b mass)'
+          if(nfrun.ne.nfmodel)write(*,*)'  WARNING: the matrix ',
+     &         'elements have ',nfmodel,' flavours (alphas_nf in',
+     &         ' run_card.dat)'
       endif
 c !!! end of modification !!!
 

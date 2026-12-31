@@ -3573,6 +3573,10 @@ class RunCardNLO(RunCard):
         # half-width of the histogram bin-smearing kernel (HwU.f), in
         # units of the bin width: 0 = no smearing, at most 0.5
         self.add_param('hwu_smear', 0.2)
+        # MadNkLO: running of alpha_s without PDFs (alphaS.f), number of loops
+        # and of flavours (0 = those of the model). aMC@NLO: 2 and 5
+        self.add_param('alphas_nloop', 3)
+        self.add_param('alphas_nf', 0)
         # MadNkLO: channel decomposition of the real-emission integrand
         # (one integration per momentum mapping of the counterterm pieces)
         self.add_param('channel_decomposition', False)

@@ -118,6 +118,13 @@ c
       double precision hwu_smear
       common /to_hwu_smear/hwu_smear
 c
+c     Running of alpha_s without PDFs (run_card alphas_nloop: number of
+c     loops; alphas_nf: 0 = flavours of the model, 5 = always 5), see
+c     setrun.f and alphaS.f
+c
+      integer alphas_nloop,alphas_nf
+      common /to_alphas_running/alphas_nloop,alphas_nf
+c
 c     NLO real (R) integration: channel decomposition (run_card
 c     channel_decomposition, channel_delta)
 c

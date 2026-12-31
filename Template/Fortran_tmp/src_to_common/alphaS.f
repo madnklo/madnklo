@@ -12,6 +12,18 @@ c
 c     function is evaluated to determine running.
 c     the values of the cmass and the bmass should be set
 c     in common block qmass.
+c
+c     Number of flavours (nfrun, common alphas_flavours, set by setrun.f
+c     from the run_card parameter alphas_nf): asmz is always the value
+c     with 5 flavours at MZ. With nfrun = 5, 5 flavours run above bmass,
+c     4 between cmass and bmass, 3 below. With nfrun = 4 (3), the
+c     coupling with 4 (3) flavours is returned also above bmass (cmass),
+c     matched to the one with 5 flavours at bmass (and cmass): it is the
+c     one that goes with matrix elements in which the heavier quarks
+c     are massive and decoupled (loop_sm: massive b, nfrun = 4).
+c     Matching at the pole masses: continuous with nloop < 3, with the
+c     two-loop constant a(nf-1) = a(nf)*(1-7/24*(a(nf)/pi)**2) with
+c     nloop = 3.
 C-----------------------------------------------------------------------------
 
       IMPLICIT NONE
@@ -27,6 +39,12 @@ C
 C
       DOUBLE PRECISION ZMASS
       DATA ZMASS/91.188D0/
+C
+      INTEGER NFRUN
+      COMMON/ALPHAS_FLAVOURS/NFRUN
+      DATA NFRUN/5/
+      DOUBLE PRECISION PI,CDEC
+      PARAMETER(PI=3.141592653589793D0,CDEC=7D0/24D0)
 C
       SAVE AMZ0,NLOOP0,AMB,AMC
       DATA AMZ0,NLOOP0/0D0,0/
@@ -59,13 +77,15 @@ c--- establish value of coupling at b- and c-mass and save
          NLOOP0=NLOOP
          T=2D0*LOG(BMASS/ZMASS)
          CALL NEWTON1(T,asmz,AMB,NLOOP,NF5)
+         IF(NLOOP.EQ.3)AMB=AMB*(1D0-CDEC*(AMB/PI)**2)
          T=2D0*LOG(CMASS/BMASS)
          CALL NEWTON1(T,AMB,AMC,NLOOP,NF4)
+         IF(NLOOP.EQ.3)AMC=AMC*(1D0-CDEC*(AMC/PI)**2)
       ENDIF
 
 c--- evaluate strong coupling at scale q
-      IF (Q  .LT. BMASS) THEN
-           IF (Q  .LT. CMASS) THEN
+      IF (Q  .LT. BMASS .OR. NFRUN .LT. NF5) THEN
+           IF (Q  .LT. CMASS .OR. NFRUN .LT. NF4) THEN
              T=2D0*LOG(Q/CMASS)
              CALL NEWTON1(T,AMC,AS_OUT,NLOOP,NF3)
            ELSE

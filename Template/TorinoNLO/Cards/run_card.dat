@@ -107,10 +107,24 @@
 # set lhaid, with the path to lhapdf-config in                         *
 # input/madnklo_config.txt of the MadNkLO directory. alpha_s and its   *
 # running then come from the PDF set.                                  *
-# With lpp = 0, alpha_s(MZ) is the aS entry of the param_card.         *
+# The set must have the flavours of the model: 4 with loop_sm (massive *
+# b), 5 with loop_sm-no_b_mass.                                        *
 #***********************************************************************
  %(pdlabel)s = pdlabel ! PDF set
  %(lhaid)s  = lhaid   ! LHAPDF number of the PDF set (member 0)
+#***********************************************************************
+# alpha_s without PDFs (lpp = 0): the aS entry of the param_card is    *
+# alpha_s(MZ) with 5 flavours. Running: number of loops (1, 2, 3) and  *
+# flavours. alphas_nf = 0: the flavours of the matrix elements, i.e. 5 *
+# with loop_sm-no_b_mass, 4 with loop_sm (massive b, decoupled); the   *
+# 4-flavour alpha_s is obtained by matching at the b mass, so that     *
+# alpha_s(MZ) is smaller than aS (0.1126 for aS = 0.118).              *
+# alphas_nf = 5: 5 flavours above the b mass, whatever the model.      *
+# To compare with MG5_aMC without PDFs use its convention, for NLO and *
+# LO: alphas_nloop = 2, alphas_nf = 5.                                 *
+#***********************************************************************
+ %(alphas_nloop)s = alphas_nloop ! loops of the alpha_s running
+ %(alphas_nf)s = alphas_nf ! flavours: 0 = those of the model, or 5
 #***********************************************************************
 # Renormalisation and factorisation scales                             *
 # - fixed_ren_scale = True: muR = muR_over_ref * muR_ref_fixed         *

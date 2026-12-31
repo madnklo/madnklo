@@ -1223,12 +1223,19 @@ def summarize_poles_nnlo(log):
 # Ckr, Cijr, Cikr. In the NNLO tests (testRR, testRV, testI1_I12) R and K
 # grow in the spurious limits too (up to ~1/lambda), so there they are checked
 # as the integrable limits: growth exponent at most MAX_INTEGRABLE_POWER.
-SPURIOUS_LIMITS = ("Cir", "Cjr", "Ckr", "Cijr", "Cikr")
+# Same for the barred limits of the 4-particle sectors, single and double.
+DOUBLE_SPURIOUS_LIMITS = ("CikbarCkjbar", "CikbarCljbar", "CjkbarCkjbar", "CjkbarCljbar")
+SPURIOUS_LIMITS = ("Cir", "Cjr", "Ckr", "Cijr", "Cikr",
+                   "Cikbar", "Cjkbar", "Ckjbar", "Cljbar") + DOUBLE_SPURIOUS_LIMITS
 NNLO_LIMIT_LOGS = ("testRR_", "testRV_", "testI1_I12_")
 INTEGRABLE_LIMITS = ("Sj",)
 # growth exponent p (|X| ~ lambda**-p) above which an integrable limit is
 # flagged: 1 is expected, 2 is the non-integrable soft singularity
 MAX_INTEGRABLE_POWER = 1.5
+# Double spurious limits: measure ~ lambda dlambda, integrable below 1/lambda**2.
+# At smaller lambda K is dominated by double precision rounding.
+MAX_DOUBLE_SPURIOUS_POWER = 2.0
+DOUBLE_SPURIOUS_LAMBDA_MIN = 1e-5
 # The NNLO tests use the same limit names (testRV, testI1_I12: Si, Cij
 # singular, Cir, Cjr spurious).
 
@@ -1286,7 +1293,9 @@ def check_limit(lim, events, tol, nnlo=False):
     lambda ~ 1e-2 to the smallest lambda (finite: ~1). Integrable limits: the
     largest growth exponent p of |R| or |K| (|X| ~ lambda**-p) over the same
     range. nnlo: the spurious limits are checked as the integrable ones (NNLO
-    test logs, see SPURIOUS_LIMITS)."""
+    test logs, see SPURIOUS_LIMITS); the double ones down to
+    DOUBLE_SPURIOUS_LAMBDA_MIN, with exponent below MAX_DOUBLE_SPURIOUS_POWER."""
+    double = nnlo and lim.startswith(DOUBLE_SPURIOUS_LIMITS)
     spurious = lim.startswith(SPURIOUS_LIMITS)
     integrable = lim.startswith(INTEGRABLE_LIMITS) or (nnlo and spurious)
     worst = 0.0
@@ -1295,6 +1304,9 @@ def check_limit(lim, events, tol, nnlo=False):
         if integrable:
             ref = min(rows, key=lambda row: abs(math.log10(abs(row[0]) or 1e-300) + 2))
             last = rows[-1]
+            if double:
+                last = min(rows, key=lambda row: abs(math.log10(abs(row[0]) or 1e-300)
+                                                     - math.log10(DOUBLE_SPURIOUS_LAMBDA_MIN)))
             if not (ref[0] and last[0]) or abs(ref[0]) <= abs(last[0]):
                 continue
             decades = math.log10(abs(ref[0]) / abs(last[0]))
@@ -1312,6 +1324,8 @@ def check_limit(lim, events, tol, nnlo=False):
             best = min(rels) if rels else float("inf")
             worst = max(worst, best)
             n_ok += best <= tol
+    if double:
+        return worst, worst < MAX_DOUBLE_SPURIOUS_POWER, n_ok
     if integrable:
         return worst, worst <= MAX_INTEGRABLE_POWER, n_ok
     if spurious:
@@ -1326,7 +1340,10 @@ def test_header(title, tol_poles, tol_limits):
             f"limits {tol_limits:g} (best |R-K|/|K| along the approach, worst event, "
             f"the largest over the Laurent coefficients when the log has them; "
             f"spurious limits {', '.join(SPURIOUS_LIMITS)}: R and K must stay finite "
-            f"(NLO) or grow at most as lambda^-{MAX_INTEGRABLE_POWER:g} (NNLO); "
+            f"(NLO) or grow at most as lambda^-{MAX_INTEGRABLE_POWER:g} (NNLO), the double "
+            f"ones {', '.join(DOUBLE_SPURIOUS_LIMITS)} slower than "
+            f"lambda^-{MAX_DOUBLE_SPURIOUS_POWER:g} down to lambda = "
+            f"{DOUBLE_SPURIOUS_LAMBDA_MIN:g}; "
             f"integrable limit Sj: R and K must grow at most as "
             f"lambda^-{MAX_INTEGRABLE_POWER:g}, 1 expected)", ""]
 

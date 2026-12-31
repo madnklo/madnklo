@@ -138,6 +138,11 @@ c         RR->R [iml]
           sbml = xsb(mb,lb)
           sbjm = xsb(jb,mb)
           sbjl = xsb(jb,lb)
+c         safety check
+          if(sbjm.le.0d0.or.sbjl.le.0d0)then
+             write(77,*)'Inaccuracy 2 in M2_S_SS_gg',sbjm,sbjl
+             goto 999
+          endif
           Ebj_ml = sbml/sbjm/sbjl
 c         call wsbar
           call get_sig2(xsb,1d0,nexternal-1)
@@ -203,6 +208,11 @@ c       RR->R [imb]
         sbbm = xsb(bb,mb)
         sbjm = xsb(jb,mb)
         sbjb = xsb(jb,bb)
+c       safety check
+        if(sbjm.le.0d0.or.sbjb.le.0d0)then
+           write(77,*)'Inaccuracy 2 in M2_S_SS_gg',sbjm,sbjb
+           goto 999
+        endif
         Ebj_bm = sbbm/sbjm/sbjb
 c       call wsbar
         call get_sig2(xsb,1d0,nexternal-1)
@@ -270,6 +280,11 @@ c           RR->R [imj]
             sbml = xsb(mb,lb)
             sbjm = xsb(jb,mb)
             sbjl = xsb(jb,lb)
+c           safety check
+            if(sbjm.le.0d0.or.sbjl.le.0d0)then
+               write(77,*)'Inaccuracy 2 in M2_S_SS_gg',sbjm,sbjl
+               goto 999
+            endif
             Ebj_ml = sbml/sbjm/sbjl
 c
 c           call wsbar

@@ -732,8 +732,8 @@ c
       integer mapped_labels(npart)
       double precision Q(0:3),jh(0:3),kh(0:3),lh(0:3),pA(0:3)
       double precision jb(0:3),kb(0:3),kt(0:3)
-      double precision s,v,Ymax,y,z,phi,lam1,sqlam1,a,b,kt2
-      double precision ska,sja
+      double precision s,v,Ymax,y,z,phi,sqlam1,a,b,kt2
+      double precision w,r,u,gap,d,xi,fk,fl,half_log
       double precision dot
       double precision CSpow(2)
       common/cCSpow/CSpow
@@ -775,29 +775,46 @@ c     Born momenta
          goto 999
       endif
       v=2d0*dot(kh,lh)/s
-      if(v.lt.0d0.or.v.ge.1d0)then
+c     For nearly parallel null vectors the angular distance retains
+c     the pair mass when the ordinary dot product loses precision.
+      if(kh(0).gt.0d0.and.lh(0).gt.0d0.and.
+     &   v*s.lt.0.25d0*kh(0)*lh(0))then
+         v=(kh(0)*lh(0)/s)*sum((kh(1:3)/kh(0)-lh(1:3)/lh(0))**2)
+      endif
+      w=1d0-v
+      if(v.gt.0.5d0)w=2d0*dot(jh,Q)/s
+      if(v.lt.0d0.or.w.le.0d0)then
          write(77,*)'Wrong v in phase_space_K1',v
          goto 999
       endif
-      Ymax=(1d0-sqrt(v))**2
+      r=sqrt(v)
+      Ymax=(w/(1d0+r))**2
 c
 c     radiative variables
       z=xx(1)**CSpow(1)
       xjac=xjac*CSpow(1)*xx(1)**(CSpow(1)-1d0)
-      y=Ymax*xx(2)**CSpow(2)
+      if(xx(2).le.0d0.or.xx(2).ge.1d0)goto 999
+      u=xx(2)**CSpow(2)
+      gap=1d0-u
+c     A non-unit power can round u to one at an interior point.
+      if(CSpow(2).ne.1d0.and.u.gt.0.5d0)then
+         half_log=0.5d0*CSpow(2)*log(xx(2))
+         gap=-2d0*exp(half_log)*sinh(half_log)
+      endif
+      y=Ymax*u
       xjac=xjac*Ymax*CSpow(2)*xx(2)**(CSpow(2)-1d0)
       phi=2d0*pi*xx(3)
-      if(y.le.0d0.or.y.ge.Ymax.or.z.le.0d0.or.z.ge.1d0)goto 999
+      if(y.le.0d0.or.gap.le.0d0.or.z.le.0d0.or.z.ge.1d0)goto 999
 c
 c     a, b of Eq. (45) with y' -> v (b = y/a: no cancellation for y -> 0)
-      lam1=(1d0-y-v)**2-4d0*y*v
-      if(lam1.le.0d0)goto 999
-      sqlam1=sqrt(lam1)
-      a=(1d0+y-v+sqlam1)/2d0
+c     lambda=(Ymax-y)*(4*sqrt(v)+Ymax-y). Keep the sampled gap.
+      d=Ymax*gap
+      sqlam1=sqrt(d)*sqrt(4d0*r+d)
+      a=(w+y+sqlam1)/2d0
       b=y/a
 c
 c     jbar, kbar and kt
-      jb(:)=jh(:)/(1d0-v)
+      jb(:)=jh(:)/w
       kb(:)=Q(:)-jb(:)
       kt2=z*(1d0-z)*y*s
       call get_transverse_vector(jb,kb,pA,kt2,phi,kt,ierr)
@@ -809,15 +826,16 @@ c
 c     construct p from pbar (Eq. (46) and the inverse boost)
       p(:,iU)=z*a*jb(:)+(1d0-z)*b*kb(:)+kt(:)
       p(:,iS)=(1d0-z)*a*jb(:)+z*b*kb(:)-kt(:)
-      ska=2d0*dot(kh,kb)
-      sja=2d0*dot(kh,jb)
-      p(:,iK)=kh(:)+b/(1d0-b)*ska/s*jb(:)-b*sja/s*kb(:)
-      ska=2d0*dot(lh,kb)
-      sja=2d0*dot(lh,jb)
-      p(:,iL)=lh(:)+b/(1d0-b)*ska/s*jb(:)-b*sja/s*kb(:)
+c     xi=1-b. The null Born legs obey s_{k,kbar}=v*s_{l,jbar},
+c     and conversely; this avoids a small dot divided by a small xi.
+      xi=r+(d+sqlam1)/2d0
+      fk=2d0*dot(kh,jb)/s
+      fl=2d0*dot(lh,jb)/s
+      p(:,iK)=kh(:)+b*(v/xi)*fl*jb(:)-b*fk*kb(:)
+      p(:,iL)=lh(:)+b*(v/xi)*fk*jb(:)-b*fl*kb(:)
 c
 c     construct xjac
-      xjac=xjac*s*sqlam1/(1d0-v)/(16d0*pi**2)
+      xjac=xjac*s*sqlam1/w/(16d0*pi**2)
 c
       do j=1,npart
          if(j.eq.iU.or.j.eq.iS.or.j.eq.iK.or.j.eq.iL)cycle

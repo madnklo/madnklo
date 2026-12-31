@@ -8,13 +8,14 @@ c     where  i, j is a g-g pair while k is a q (or qb)
       include 'coupl.inc'
       include 'math.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'mapped_labels_common.inc'
       include 'leg_PDGs.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,k,a,b,r,ierr,nit,parent_leg
       integer ib,jb,kb,rb,ab,bb,itmp,jtmp,ktmp
-      double precision pref,M2tmp,M2_S_SS_gg_CC_ggq,M2_S_SS_gg_CC_ggq_SC_ggq,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra,xjCS1,xjCS2
+      double precision pref,M2tmp,M2_S_SS_gg_CC_ggq,M2_S_SS_gg_CC_ggq_SC_ggq,wgt,wgtpl,wgt_chan,xj,xjb,extra,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xsbb(nexternal-2,nexternal-2)
       double precision BLO_ira_jkr,BLO_irb_jkr,BLO_iba_jkr,BLO_ira_bra,BLO_irb_arb
@@ -32,9 +33,6 @@ c     kinematics and weight of each mapping, for the histograms
       integer, parameter :: hel = - 1
       logical flavourmatch_ijjk,flavourmatch_ijkj
       double precision alphas,alpha_qcd
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut,cut
@@ -338,17 +336,17 @@ c
       call ct_log('KS_SS_CC               ',M2_S_SS_gg_CC_ggq)
       call ct_log('KS_SS_CC_SC            ',M2_S_SS_gg_CC_ggq_SC_ggq)
 c
-c     plot
+c     scale variations and histograms
 c     plot each term at the kinematics of its own mapping
 c     plot sign: a three-factor K12 term, which enters the counterterm with a plus sign
       fpl = ws12_nlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
-      if(doplot)then
-        do npl=1,5
-          if(wpl(npl).eq.0d0)cycle
-          wgts(1) = -wpl(npl)*fpl*wgt*wgt_chan
-          call analysis_fill(xpbb_pl(:,:,npl),xsbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl),wgts)
-        enddo
-      endif
+      do npl=1,5
+         if(wpl(npl).eq.0d0)cycle
+c        (scale of this mapping)
+         call set_mur_from_momenta(xpbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl))
+         wgtpl = -wpl(npl)*fpl*wgt_chan
+         call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb_pl(:,:,npl),xsbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl))
+      enddo
 c
 c     sanity check
       if(abs(M2_S_SS_gg_HCC_ggq).ge.huge(1d0).or.isnan(M2_S_SS_gg_HCC_ggq))then

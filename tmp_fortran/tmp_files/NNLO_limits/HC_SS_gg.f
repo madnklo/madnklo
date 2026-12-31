@@ -12,12 +12,13 @@ c     where  i, j are a g-g pair
       include 'mapped_labels_common.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,k,r
       integer l,m,ierr,nit,map1,map2
       integer jb,lb,mb,jbb,lbb,mbb
-      double precision pref,M2_C_SS_gg,M2_SC_SS_gg,M2incC,M2incSC,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS2,extra,damp
+      double precision pref,M2_C_SS_gg,M2_SC_SS_gg,M2incC,M2incSC,wgt,wgtpl,wgt_chan,xj,xjB,xjCS2,extra,damp
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1),xsbb(nexternal-2,nexternal-2)
       double precision BLO,ccBLO
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),xpbb(0:3,nexternal-2)
@@ -26,9 +27,6 @@ c     where  i, j are a g-g pair
       double precision Ei_jr,Ebj_ml,Pij,Qij
       double precision dot
       logical flavourmatch
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -182,13 +180,11 @@ c
 c       plot this term: a two-factor K12 term, which enters the counterterm
 c       with a minus sign
           wgtpl = +(M2incC - M2incSC)
-          wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+          wgtpl = wgtpl*extra*damp*xj*wgt_chan
           wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
           wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-          wgts=wgtpl
-c         if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs
 c         ,wgtpl)
-          if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+          call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
         enddo
       enddo
 c

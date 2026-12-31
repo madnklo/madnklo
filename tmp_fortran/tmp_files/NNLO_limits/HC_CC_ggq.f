@@ -8,13 +8,14 @@ c     i, j are a g-g pair while k is a q (or qb) with any flavour
       include 'coupl.inc'
       include 'math.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'mapped_labels_common.inc'
       include 'leg_PDGs.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,k,r,ierr,nit
       integer jb,kb,rb
-      double precision pref,M2_C_CC_ggq,M2_SC_CC_ggq,M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra
+      double precision pref,M2_C_CC_ggq,M2_SC_CC_ggq,M2tmp,wgt,wgtpl,wgt_chan,xj,xjb,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xsbb(nexternal-2,nexternal-2)
       double precision BLO,KKBLO
@@ -30,9 +31,6 @@ c     i, j are a g-g pair while k is a q (or qb) with any flavour
       double precision alphas,alpha_qcd
       integer, parameter :: hel = - 1
       logical flavourmatch_ijjk,flavourmatch_ijkj
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -180,12 +178,10 @@ c
       call ct_log('KC_CC                  ',M2_C_CC_ggq)
       call ct_log('KS_C_CC                ',M2_SC_CC_ggq)
 c
-c     plot
+c     scale variations and histograms
 c     plot sign: a two-factor K12 term, which enters the counterterm with a minus sign
-      wgtpl=+M2_HC_CC_ggq*wgt*wgt_chan
-      wgts=wgtpl
-c      if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-      if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+      wgtpl=+M2_HC_CC_ggq*wgt_chan
+      call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
 c
 c     sanity check
       if(abs(M2_HC_CC_ggq).ge.huge(1d0).or.isnan(M2_HC_CC_ggq))then

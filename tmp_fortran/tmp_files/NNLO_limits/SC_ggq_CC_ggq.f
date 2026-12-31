@@ -9,12 +9,13 @@ c     while k is a q (or qb)
       include 'math.inc'
       include 'mapped_labels_common.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'leg_PDGs.inc'
       include 'input.inc'
       include 'run.inc'
       integer itmp,jtmp,ktmp,i,j,k,r,a,b,ierr,nit,parent_leg
       integer ib,jb,kb,rb
-      double precision pref,M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra,xjCS1,xjCS2
+      double precision pref,M2tmp,wgt,wgtpl,wgt_chan,xj,xjb,extra,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xsbb(nexternal-2,nexternal-2)
       double precision BLO_krj_irj,BLO_jrk_irk
@@ -31,9 +32,6 @@ c     kinematics and weight of each mapping, for the histograms
       integer, parameter :: hel = - 1
       logical flavourmatch_ijjk, flavourmatch_ijkj
       double precision alphas,alpha_qcd
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut,cut
@@ -185,16 +183,16 @@ c
 c
       call ct_log('KSC_CC                 ',M2_SC_ggq_CC_ggq)
 c
-c     plot
+c     scale variations and histograms
 c     plot each term at the kinematics of its own mapping
       fpl = wsc_cc_nnlo*extra*%(proc_prefix_rr)s_fl_factor*xj*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
-      if(doplot)then
-        do npl=1,2
-          if(wpl(npl).eq.0d0)cycle
-          wgts(1) = +wpl(npl)*fpl*wgt*wgt_chan
-          call analysis_fill(xpbb_pl(:,:,npl),xsbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl),wgts)
-        enddo
-      endif
+      do npl=1,2
+         if(wpl(npl).eq.0d0)cycle
+c        (scale of this mapping)
+         call set_mur_from_momenta(xpbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl))
+         wgtpl = +wpl(npl)*fpl*wgt_chan
+         call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb_pl(:,:,npl),xsbb_pl(:,:,npl),nexternal-2,pdg_pl(:,npl))
+      enddo
 c
 c     sanity check
       if(abs(M2_SC_ggq_CC_ggq).ge.huge(1d0).or.isnan(M2_SC_ggq_CC_ggq))then

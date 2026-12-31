@@ -5,6 +5,7 @@ c     (n+2)-body NNLO integrand for vegas
       include 'coupl.inc'
       include 'math.inc'
       include 'nexternal.inc'
+      include 'qcd_power.inc'
       include 'input.inc'
       include 'run.inc'
       include 'cuts.inc'
@@ -30,7 +31,7 @@ c      double precision W_NNLO
 c     TODO: understand x(mxdim) definition by Vegas
       integer, parameter :: mxdim = 30
       double precision x(mxdim)
-      double precision wgt,wgts(1),wgtpl,wgt_chan
+      double precision wgt,wgtpl,wgt_chan
       logical dotechcut
       double precision CSpow(2)
       common/cCSpow/CSpow
@@ -153,6 +154,8 @@ c     (starting from points that are not already close to a limit)
       if(ntested.lt.ntest.and.min(x(2)**CSpow(2),x(5)**CSpow(2)).gt.1d-2)then
          ntested=ntested+1
          call test_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d(iunit,x)
+c        (the tests call the counterterms: drop their contributions)
+         call sv_point_reset()
       endif
 c
 c     renormalisation scale for the (n+2)-body kinematics
@@ -176,11 +179,11 @@ c
 c     full double real in sector Wijkl
       int_double_real_no_cnt=RNNLO*W_NNLO*xjac
 c
-c     plot double real
-      wgtpl=int_double_real_no_cnt*wgt*wgt_chan
-c      if(doplot)call histo_fill(p,sNNLO,nexternal,leg_pdgs,wgtpl)
-      wgts=wgtpl
-      if(doplot) call analysis_fill(p,sNNLO,nexternal,leg_pdgs,wgts)
+c     scale variations (RR and each term of the counterterm, at the
+c     scale of its own kinematics, are proportional to alpha_s^(b+2) and
+c     contain no logs of muR) and histograms of the double real
+      wgtpl=int_double_real_no_cnt*wgt_chan
+      call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,p,sNNLO,nexternal,leg_pdgs)
  555  continue
 c
 c     counterterm

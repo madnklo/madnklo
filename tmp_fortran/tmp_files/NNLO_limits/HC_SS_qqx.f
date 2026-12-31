@@ -11,13 +11,14 @@ c     C(i,j) S(i,j) kernel times WC_SS: i, j are a q-qb pair
       include 'mapped_labels_common.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,k,r
       integer ia,ib,ik,ir,l,m,ierr,nit,map1,map2
       integer jb,lb,mb
       integer jbb,lbb,mbb
-      double precision pref,M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS2
+      double precision pref,M2tmp,wgt,wgtpl,wgt_chan,xj,xjB,xjCS2
       double precision xs(nexternal,nexternal)
       double precision xsb(nexternal-1,nexternal-1)
       double precision xsbb(nexternal-2,nexternal-2)
@@ -30,9 +31,6 @@ c     C(i,j) S(i,j) kernel times WC_SS: i, j are a q-qb pair
       logical flavourmatch
       logical isNLOmappedQCDparton(nexternal-1)
       logical isLOmappedQCDparton(nexternal-2)
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -194,13 +192,11 @@ c     Including correct multiplicity factor
             M2tmp=M2tmp*damp*xj
             M2_HC_SS_qqx=M2_HC_SS_qqx+pref*M2tmp*extra
 c
-c     plot
+c     scale variations and histograms
 c     plot sign: a two-factor K12 term, which enters the counterterm with a minus sign
-            wgtpl=+pref*M2tmp*extra*wgt*wgt_chan
+            wgtpl=+pref*M2tmp*extra*wgt_chan
             wgtpl=wgtpl*%(proc_prefix_rr)s_fl_factor
-            wgts=wgtpl
-c            if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-            if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+            call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
          enddo
       enddo
 c

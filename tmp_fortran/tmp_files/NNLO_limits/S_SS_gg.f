@@ -11,12 +11,13 @@ c     S(i) S(i,j) kernel times sector function
       include 'colored_partons.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,b,r,l,m,ierr,nit,k
       integer ib,jb,bb,lb,mb,kb,rb
       integer jbb,bbb,lbb,mbb
-      double precision pref,M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2,damp,extra
+      double precision pref,M2tmp,wgt,wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2,damp,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1),xsbb(nexternal-2,nexternal-2)
       double precision sjm,sij,sim,sml,sil,sbm,sib
       double precision sbml,sbjm,sbjl,sbbm,sbjb
@@ -25,9 +26,6 @@ c     S(i) S(i,j) kernel times sector function
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),xpbb(0:3,nexternal-2)
       double precision alphas,ans(0:NSQSO_BORN)
       double precision alpha_qcd
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -169,12 +167,10 @@ c
 c       plot this term: a two-factor K12 term, which enters the counterterm
 c       with a minus sign
           wgtpl = +M2tmp*ws_nlo
-          wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+          wgtpl = wgtpl*extra*damp*xj*wgt_chan
           wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
           wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-          wgts=wgtpl
-c     if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,born_leg_pdgs,wgtpl)
-          if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+          call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
         enddo
       enddo
 c
@@ -239,12 +235,10 @@ c
 c       plot this term: a two-factor K12 term, which enters the counterterm
 c       with a minus sign
         wgtpl = +M2tmp*ws_nlo
-        wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+        wgtpl = wgtpl*extra*damp*xj*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-        wgts=wgtpl
-c       if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,born_leg_pdgs,wgtpl)
-        if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+        call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
       enddo
 
 c
@@ -310,11 +304,10 @@ c     renormalisation scale for the remapped kinematics xpbb
             M2_S_SS_gg = M2_S_SS_gg + M2tmp
 c           plot mapping (a) (it was not plotted)
             wgtpl = +M2tmp*ws_nlo
-            wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+            wgtpl = wgtpl*extra*damp*xj*wgt_chan
             wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
             wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-            wgts=wgtpl
-            if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+            call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
 
 c           R->B mapping (b) : [imj,ljm]
             lbb = born_labels(lb,jb,lb)
@@ -335,12 +328,10 @@ c
 c       plot this term: a two-factor K12 term, which enters the counterterm
 c       with a minus sign
             wgtpl = +M2tmp*ws_nlo
-            wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+            wgtpl = wgtpl*extra*damp*xj*wgt_chan
             wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
             wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-            wgts=wgtpl
-c           if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-            if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+            call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
          enddo
       enddo
 

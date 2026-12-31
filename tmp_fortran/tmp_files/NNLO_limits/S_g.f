@@ -12,6 +12,7 @@ c     it returns 0 if i is not a gluon
       include 'mapped_labels_common.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,nit,ierr
@@ -20,12 +21,9 @@ c     it returns 0 if i is not a gluon
       double precision xpb(0:3,nexternal-1),xsb(nexternal-1,nexternal-1)
       double precision Ei_ca,Ei_cb,Ei_ab,ccRNLO
       double precision M2tmp,pref,damp,xjCS1
-      double precision wgts(1),wgtpl
+      double precision wgtpl
       double precision alphas,ans(0:NSQSO_BORN)
       double precision alpha_qcd
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -127,14 +125,12 @@ c        safety check
          M2tmp = pref*2d0*Ei_ca*ccRNLO*wbar_nlo*ws_nlo
          M2_S_g = M2_S_g + M2tmp
 c
-c     plot
+c     scale variations and histograms
          wgtpl = -M2tmp
-         wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+         wgtpl = wgtpl*extra*damp*xj*wgt_chan
          wgtpl = wgtpl*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
          wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-         wgts = wgtpl
-c     if(doplot)call histo_fill(xpb,xsb,nexternal-1,wgtpl)
-         if(doplot)call analysis_fill(xpb,xsb,nexternal-1,real_leg_pdgs,wgts)
+         call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,real_leg_pdgs)
       enddo
 c
 c     mapping 2: [icb]
@@ -175,14 +171,12 @@ c        safety check
          M2tmp = pref*2d0*Ei_cb*ccRNLO*wbar_nlo*ws_nlo
          M2_S_g = M2_S_g + M2tmp
 c
-c     plot
+c     scale variations and histograms
          wgtpl = -M2tmp
-         wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+         wgtpl = wgtpl*extra*damp*xj*wgt_chan
          wgtpl = wgtpl*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
          wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-         wgts = wgtpl
-c     if(doplot)call histo_fill(xpb,xsb,nexternal-1,wgtpl)
-         if(doplot)call analysis_fill(xpb,xsb,nexternal-1,real_leg_pdgs,wgts)
+         call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,real_leg_pdgs)
       enddo
 c
 c     mapping 3: [iba]
@@ -217,14 +211,12 @@ c     safety check
       M2tmp = pref*2d0*Ei_ab*ccRNLO*wbar_nlo*ws_nlo
       M2_S_g = M2_S_g + M2tmp
 c
-c     plot
+c     scale variations and histograms
       wgtpl = -M2tmp
-      wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+      wgtpl = wgtpl*extra*damp*xj*wgt_chan
       wgtpl = wgtpl*dble(%(proc_prefix_S_g)s_den)/dble(%(proc_prefix_rr)s_den)
       wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-      wgts = wgtpl
-c     if(doplot)call histo_fill(xpb,xsb,nexternal-1,wgtpl)
-      if(doplot)call analysis_fill(xpb,xsb,nexternal-1,real_leg_pdgs,wgts)
+      call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,real_leg_pdgs)
 c
  30   continue
 c     Include correct pre-factors (pref is in each term)

@@ -9,20 +9,18 @@ c     collinear limit C_(ia,ib) * Wcollinear  - S_(ia)C_(ia,ib) * Wsoftcollinear
       include 'damping_factors.inc'
       include 'mapped_labels_common.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'leg_PDGs.inc'
       include 'input.inc'
       include 'run.inc'
       integer ia,ib,ir,ierr,nit
-      double precision pref,M2_SC_gq,M2_C_gq,wgt,wgts(1),wgtpl,wgt_chan,xj,extra
+      double precision pref,M2_SC_gq,M2_C_gq,wgt,wgtpl,wgt_chan,xj,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
       double precision sab,sar,sbr,x,damp
       double precision rnlo,ans(0:nsqso_born)
       integer, parameter :: hel = - 1
       double precision alphas,alpha_qcd
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -118,11 +116,9 @@ c
       call ct_log('KC                     ',M2_C_gq)
       call ct_log('KS_C                   ',M2_SC_gq)
 c
-c     plot
-      wgtpl=-M2_HC_gq*wgt*wgt_chan
-      wgts=wgtpl
-c      if(doplot)call histo_fill(xpb,xsb,nexternal-1,real_leg_pdgs,wgtpl)
-      if(doplot)call analysis_fill(xpb,xsb,nexternal-1,real_leg_pdgs,wgts)
+c     scale variations and histograms
+      wgtpl=-M2_HC_gq*wgt_chan
+      call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,real_leg_pdgs)
 c
 c     sanity check
       if(abs(M2_HC_gq).ge.huge(1d0).or.isnan(M2_HC_gq))then

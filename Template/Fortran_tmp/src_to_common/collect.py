@@ -7,8 +7,7 @@
 writes Events/run_<MODE>_<N>/ (N = 1, 2, ...: the first free number), with
   results.txt   cross sections of the contributions of MODE and of their sums
                 (V + R, B + V + R, VV + RV + RR, B + V + R + VV + RV + RR),
-                with the renormalisation-scale variations (not available yet
-                at NNLO);
+                with the renormalisation-scale variations;
   tests.txt     summary of the test logs (poles of V+I, VV+I2+IRV, RV+I1,
                 KRV+I12; IR limits of the sectors of R, RV, RR), for the
                 contributions of MODE other than B;
@@ -311,7 +310,7 @@ def results_lines(labels, summaries, show_files) -> List[str]:
                     combine_variations(*(summaries[p] for p in parts)),
                     sum(summaries[p].matched_files for p in parts), value))
             elif len(without) < len(parts):
-                # the NNLO executables do not compute scale variations yet
+                # e.g. some contributions run with reweight_scale = False
                 lines.append(f"  scale variations: not available (none for "
                              f"{', '.join(without)})")
         else:
@@ -442,7 +441,7 @@ def make_plots(labels, plot_files):
             if not all(p in labels for p in parts):
                 continue
             if all(available.get(p) for p in parts):
-                # the NNLO contributions have no scale-variation weights yet
+                # e.g. some contributions run with other scale factors
                 central_only = len({hwu_weights(f"{p}.HwU") for p in parts}) > 1
                 run_histograms_sum([os.path.abspath(f"{p}.HwU") for p in parts], name, log,
                                    central_only)

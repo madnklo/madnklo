@@ -8,11 +8,12 @@ c     while j and k is a q qb pair
       include 'coupl.inc'
       include 'math.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'leg_PDGs.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,k,r,ierr,nit,parent_leg
-      double precision pref,M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra
+      double precision pref,M2tmp,wgt,wgtpl,wgt_chan,xj,xjb,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xsbb(nexternal-2,nexternal-2)
       double precision BLO
@@ -24,9 +25,6 @@ c     while j and k is a q qb pair
       integer, parameter :: hel = - 1
       logical flavourmatch
       double precision alphas,alpha_qcd
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -122,11 +120,9 @@ c
 c
       call ct_log('KCC                    ', M2_CC_gqqx)
 c
-c     plot
-      wgtpl=-M2_CC_gqqx*wgt*wgt_chan
-      wgts=wgtpl
-c      if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-      if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+c     scale variations and histograms
+      wgtpl=-M2_CC_gqqx*wgt_chan
+      call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
 c
 c     sanity check
       if(abs(M2_CC_gqqx).ge.huge(1d0).or.isnan(M2_CC_gqqx))then

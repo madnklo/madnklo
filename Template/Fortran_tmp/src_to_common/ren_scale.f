@@ -48,6 +48,8 @@ c                          renormalisation multiplies (RV, K_RV; T = 0
 c                          in I1 and I12). The poles cancel in the sum.
 c                          The Delta terms of K_RV have no (mu^2)^eps:
 c                          r_k^(b+2) X(0)
+c       RR, K1, K2, K12  : r_k^(b+2), for each term, at the scale of its
+c                          own (mapped) kinematics
 c     with r_k = alpha_s(k*muR)/alpha_s(muR) and b = born_qcd_power
 c     (qcd_power.inc, written at generation time).
 c     The integrands add their pieces with sv_add (vegas integral) and
@@ -98,6 +100,9 @@ c     the central value
       parameter (sv_maxp=sv_max*sv_max)
 c     current phase-space point
       double precision sv_pt(0:sv_maxp)
+c     sum of the absolute values of its terms (size of the rounding
+c     errors in the check of sv_vegas_point)
+      double precision sv_abs
 c     vegas accumulators: supercell, iteration, vegas call
       double precision sv_fb(0:sv_maxp),sv_f2b(0:sv_maxp)
       double precision sv_ti(0:sv_maxp),sv_tsi(0:sv_maxp)
@@ -516,6 +521,7 @@ c     reset the scale-variation contributions of the current point
       use scale_var_module
       implicit none
       sv_pt=0d0
+      sv_abs=0d0
       return
       end
 
@@ -560,6 +566,7 @@ c
       if(sv_n.eq.0)return
       call sv_check_power(npow)
       sv_pt(0)=sv_pt(0)+v
+      sv_abs=sv_abs+abs(v)
       do k=1,sv_n
          r=(sv_as(k)/alphas_current)**npow
          do ii=1,sv_nv
@@ -586,6 +593,7 @@ c
       if(sv_n.eq.0)return
       call sv_check_power(npow)
       sv_pt(0)=sv_pt(0)+v
+      sv_abs=sv_abs+abs(v)
       do k=1,sv_n
          r=(sv_as(k)/alphas_current)**npow
          lk=2d0*log(sv_fac(k))
@@ -634,6 +642,7 @@ c     normalisation of the vegas integrand
 c
       if(sv_n.eq.0)return
       sv_pt(0)=sv_pt(0)+wgts(1)
+      sv_abs=sv_abs+abs(wgts(1))
       do k=1,sv_n*sv_nv
          sv_pt(k)=sv_pt(k)+wgts(1+k)
       enddo
@@ -739,7 +748,10 @@ c     called by vegas when its results are reset (init <= 1)
 c     called by vegas after each point: f = wgt*integrand. A point with
 c     f = 0 (cut, or failed: the integrand returns 0) gives no
 c     contribution for any scale. Points whose central value rebuilt
-c     from sv_add differs from f are counted (sv_nmis) and reported.
+c     from sv_add differs from f are counted (sv_nmis) and reported: the
+c     tolerance is 1d-8, plus 1d-12 of the sum of the absolute values of
+c     the terms, since close to the singular limits f is what is left of
+c     large cancellations, with their rounding errors.
       use scale_var_module
       implicit none
       double precision f,wgt,fk
@@ -747,8 +759,8 @@ c     from sv_add differs from f are counted (sv_nmis) and reported.
 c
       if(sv_n.eq.0)return
       if(f.eq.0d0)return
-      if(abs(wgt*sv_pt(0)-f).gt.1d-8*max(abs(f),abs(wgt*sv_pt(0))))
-     &     sv_nmis=sv_nmis+1
+      if(abs(wgt*sv_pt(0)-f).gt.1d-8*max(abs(f),abs(wgt*sv_pt(0)))
+     &     +1d-12*abs(wgt)*sv_abs)sv_nmis=sv_nmis+1
       do k=0,sv_n*sv_nv
          fk=wgt*sv_pt(k)
          sv_fb(k)=sv_fb(k)+fk

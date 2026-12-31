@@ -9,12 +9,13 @@ c     j, l are quarks (or antiquarks); (i,j) and (k,l) are the two pairs.
       include 'coupl.inc'
       include 'math.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'leg_PDGs.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,k,l,ierr,nit
       integer jh,kh,lh,jb,kb
-      double precision pref,M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra
+      double precision pref,M2tmp,wgt,wgtpl,wgt_chan,xj,xjb,extra
       double precision p(0:3,nexternal),xs(nexternal,nexternal)
       double precision pb(0:3,nexternal-1)
       double precision pbb(0:3,nexternal-2),xsbb(nexternal-2,nexternal-2)
@@ -23,9 +24,6 @@ c     j, l are quarks (or antiquarks); (i,j) and (k,l) are the two pairs.
       integer, parameter :: hel = - 1
       logical flavourmatch
       double precision alphas,alpha_qcd
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -123,11 +121,9 @@ c
 c
       call ct_log('KSS_CC                 ',M2_SS_gg_CC_gqgq)
 c
-c     plot
-      wgtpl=-M2_SS_gg_CC_gqgq*wgt*wgt_chan
-      wgts=wgtpl
-c      if(doplot)call histo_fill(pbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-      if(doplot)call analysis_fill(pbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+c     scale variations and histograms
+      wgtpl=-M2_SS_gg_CC_gqgq*wgt_chan
+      call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,pbb,xsbb,nexternal-2,Born_leg_pdgs)
 c
 c     sanity check
       if(abs(M2_SS_gg_CC_gqgq).ge.huge(1d0).or.isnan(M2_SS_gg_CC_gqgq))then

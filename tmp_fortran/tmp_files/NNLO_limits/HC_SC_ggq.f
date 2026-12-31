@@ -12,11 +12,12 @@ c     i, j is a g-g pair, k is a q (or qb)
       include 'mapped_labels_common.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,k,r,m,ierr,nit,itmp,jtmp,ktmp
       integer ib,jb,kb,mb,jbb,mbb
-      double precision M2tmp,M2incC,M2_C_SC_ggq,M2_SC_SC_ggq,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
+      double precision M2tmp,M2incC,M2_C_SC_ggq,M2_SC_SC_ggq,wgt,wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xsbb(nexternal-2,nexternal-2)
       double precision ccBLO_ijr_kmj
@@ -30,9 +31,6 @@ c     i, j is a g-g pair, k is a q (or qb)
       logical isNLOmappedQCDparton(nexternal-1)
       logical isLOmappedQCDparton(nexternal-2)
       logical flavourmatch_ijkj,flavourmatch_ijjk
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -183,10 +181,8 @@ c     TODO: some contributions are 0 for ee->jj
 c
 c     plot both terms, C_SC - SC_SC: a two-factor K12 term, which enters
 c     the counterterm with a minus sign
-         wgtpl=+(M2incC-M2tmp)*wgt*wgt_chan
-         wgts=wgtpl
-c     if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-         if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+         wgtpl=+(M2incC-M2tmp)*wgt_chan
+         call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
       enddo
 c
       M2_HC_SC_ggq = M2_C_SC_ggq - M2_SC_SC_ggq

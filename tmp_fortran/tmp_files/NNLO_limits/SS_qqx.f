@@ -11,6 +11,7 @@ c     S(i,j) kernel times WSS
       include 'mapped_labels_common.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,l,m,a,ierr,nit
@@ -18,7 +19,7 @@ c     S(i,j) kernel times WSS
       integer jbb,lbb,mbb
       logical isNLOmappedQCDparton(nexternal-1)
       logical isLOmappedQCDparton(nexternal-2)
-      double precision pref,M2tmp,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
+      double precision pref,M2tmp,wgt,wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xsbb(nexternal-2,nexternal-2)
       double precision BLO,ccBLO,extra
@@ -27,9 +28,6 @@ c     S(i,j) kernel times WSS
       double precision sil,sim,slm,sij,sjl,sjm,ml2,mm2,y,z,x,damp
       double precision alphas,ans(0:NSQSO_BORN)
       double precision alpha_qcd
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -150,12 +148,10 @@ c
             M2tmp=M2tmp*damp*xj
             M2_SS_qqx=M2_SS_qqx+pref*M2tmp*wss_nnlo*extra
 c
-c     plot
-            wgtpl=-pref*M2tmp*wss_nnlo*extra*wgt*wgt_chan
+c     scale variations and histograms
+            wgtpl=-pref*M2tmp*wss_nnlo*extra*wgt_chan
             wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-            wgts=wgtpl
-c            if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgtpl)
-            if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+            call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
          enddo
       enddo
 c

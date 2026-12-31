@@ -3208,10 +3208,13 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
         """Write qcd_power.inc, defining born_qcd_power = b, the power of
         alpha_s of the underlying Born matrix element: the matrix element of
         this directory in LO_* directories, the real-emission matrix element
-        divided by one power of alpha_s in NLO_R_* directories (the NLO_V_*
-        directories link the file of the corresponding LO_* directory).
+        divided by one power of alpha_s in NLO_R_* directories and by two in
+        NNLO_RR_* directories (the NLO_V_*, NNLO_VV_* and NNLO_RV_*
+        directories link the file of the corresponding LO_* or NLO_R_*
+        directory).
         The scale variations are obtained by reweighting each contribution
-        with (alpha_s(k muR)/alpha_s(muR))^p, p = b (Born) or b+1 (NLO), which
+        with (alpha_s(k muR)/alpha_s(muR))^p, p = b (Born), b+1 (NLO) or b+2
+        (NNLO), which
         requires all diagrams to have the same QCD order. Otherwise b = -1
         is written, and the Fortran code stops if scale variations are
         requested. Nothing is written for other directories."""
@@ -3221,6 +3224,8 @@ class ProcessExporterFortranSA(ProcessExporterFortran):
             n_emissions = 0
         elif contrib_dir_name.startswith('NLO_R'):
             n_emissions = 1
+        elif contrib_dir_name.startswith('NNLO_RR'):
+            n_emissions = 2
         else:
             return False
 

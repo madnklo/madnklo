@@ -12,11 +12,12 @@ c     i, j is a g-g pair, k is a q (or qb)
       include 'mapped_labels_common.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'input.inc'
       include 'run.inc'
       integer i,j,k,r,rr,a,b,m,ierr,nit
       integer ib,ab,bb,rb,mb,bbb,mbb
-      double precision M2tmp,M2inc,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
+      double precision M2tmp,M2inc,wgt,wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1),xsbb(nexternal-2,nexternal-2)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),xpbb(0:3,nexternal-2)
       double precision sia,sib,sab,sim,sam,sbm,sbar,sbbr,sbab,zq
@@ -25,9 +26,6 @@ c     i, j is a g-g pair, k is a q (or qb)
       double precision alphas,ans(0:NSQSO_BORN),ccblo
       double precision alpha_qcd
       logical flavourmatch_ijjk,flavourmatch_ijkj
-c     set logical doplot
-      logical doplot
-      common/cdoplot/doplot
       double precision sCM
       common/cscm/sCM
       logical docut
@@ -173,13 +171,11 @@ c
 c       plot this term: a two-factor K12 term, which enters the counterterm
 c       with a minus sign
         wgtpl = +M2inc*ws_nlo
-        wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+        wgtpl = wgtpl*extra*damp*xj*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-        wgts=wgtpl
-c       if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,born_leg_pdgs,w
 c       gtpl)
-        if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,born_leg_pdgs,wgts)
+        call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,born_leg_pdgs)
       enddo
 c
 c     mapping 2: [imb,arb]
@@ -247,13 +243,11 @@ c
 c       plot this term: a two-factor K12 term, which enters the counterterm
 c       with a minus sign
         wgtpl = +M2inc*ws_nlo
-        wgtpl = wgtpl*extra*damp*xj*wgt*wgt_chan
+        wgtpl = wgtpl*extra*damp*xj*wgt_chan
         wgtpl = wgtpl*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)
         wgtpl = wgtpl*%(proc_prefix_rr)s_fl_factor
-        wgts=wgtpl
-c       if(doplot)call histo_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,w
 c       gtpl)
-        if(doplot)call analysis_fill(xpbb,xsbb,nexternal-2,Born_leg_pdgs,wgts)
+        call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpbb,xsbb,nexternal-2,Born_leg_pdgs)
       enddo
 c
       M2_S_SC_ggq = M2tmp*ws_nlo*xj*damp*extra*dble(%(proc_prefix_Born)s_den)/dble(%(proc_prefix_rr)s_den)

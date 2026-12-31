@@ -51,7 +51,7 @@ c
       double precision sum_rr,sum_err_rr
 c      double precision sum_err_rr_a,err_rr_a(N_MAX_CG)
       integer nwgt
-      character*20 weights_info(1)
+      character*80 weights_info(100)
 c     test-only mode (command-line argument --test_only)
       logical test_only
 c     warm-up and main phases (--warmup, --main)
@@ -168,8 +168,10 @@ c     is the same as --warmup followed by --main with these calls
 c
 c     initialise histograms and open output files
 c      call histo_init
-      nwgt=1
-      weights_info(1)='central value'
+c     (one weight per scale choice: renormalisation-scale variations by
+c     reweighting, see ren_scale.f)
+      call sv_init()
+      call sv_weights_info(nwgt,weights_info,100)
       call analysis_begin(nwgt,weights_info)
       open(unit=iu1,file='integration_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log',position=fpos)
       open(unit=iu7,file='failures_RR_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d.log',status=fst,position=fpos,action='write')
@@ -245,6 +247,7 @@ c
          doplot=.true.
          failure_stage='main'
          call vegas(region,ndim,int_double_real_%(isec)d_%(jsec)d_%(c3p)d_%(d3p)d,init,nclRR,nitRR,nprn,res_rr,err_rr,chi2a,acc,xi,it,ndo,si,swgt,schi)
+         call sv_add_channel()
          rescale_plot_RR=dble(nitRR)/min(dble(nitRR),dble(it))
          sum_rr = sum_rr + res_rr
          sum_err_rr = sum_err_rr + err_rr**2
@@ -261,6 +264,7 @@ c      write(iu,*)
 c      write(iu,*)' '//line
 c      write(iu,*)
       write(iu,*)' sigma RR%(isec)d%(jsec)d%(c3p)d%(d3p)d [pb]  = ', sum_rr,' +-',sum_err_rr
+      call sv_write_results(iu,'RR%(isec)d%(jsec)d%(c3p)d%(d3p)d',sum_rr,sum_err_rr)
 c      write(iu,*)
 c      write(iu,*)' '//line
 c      write(iu,*)

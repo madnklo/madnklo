@@ -20,6 +20,10 @@ c     DOUBLE_POLE = I1NNLO(-2)
       double precision I1NNLO(-2:0),I1NNLOS(-2:0),I1NNLOHC(-2:0),I1S(-2:0),pref
       double precision RNLO,CCRNLO,JK1hc(-2:0)
       double precision hcgluon,wboth,sigboth
+c     dI1: derivative with respect to log(muR^2) of the finite part that
+c     is not given by the poles (scale variations), see below
+      double precision hcglog,dI1
+      common/c_dI1/dI1
       integer is,ia,ib
       INCLUDE 'all_sector_list.inc'
       double precision Lcd,Lkr,sigma_c,sigma_gamma
@@ -48,6 +52,8 @@ c     renormalisation scale for the kinematics of this integrated counterterm
       I1NNLOs = 0d0
       I1NNLOhc = 0d0
       hcgluon = 0d0
+      hcglog = 0d0
+      dI1 = 0d0
 c
 c     Hard-collinear contribution
 c     hcgluon: its kinematics-dependent finite part due to gluon
@@ -63,11 +69,13 @@ c     emission (q -> qg and g -> gg, without g -> qqbar), see below
             I1NNLOhc(-1) = I1NNLOhc(-1) + gamma_hc_q
             I1NNLOhc( 0) = I1NNLOhc( 0) - gamma_hc_q*Lkr + phi_hc_q
             hcgluon = hcgluon - gamma_hc_q*Lkr
+            hcglog = hcglog + gamma_hc_q
           elseif(leg_pdgs_%(NLO_process)s(k).eq.21) then
             I1NNLOhc(-2) = 0d0
             I1NNLOhc(-1) = I1NNLOhc(-1) + gamma_hc_g
             I1NNLOhc( 0) = I1NNLOhc( 0) - gamma_hc_g*Lkr + phi_hc_g
             hcgluon = hcgluon + CA/6d0*Lkr
+            hcglog = hcglog - CA/6d0
           endif
         elseif(k.ne.isec.and.k.ne.jsec)then
           if(size(leg_pdgs_%(NLO_process)s).le.6)then
@@ -77,6 +85,7 @@ c     emission (q -> qg and g -> gg, without g -> qqbar), see below
             I1NNLOhc(-1) = I1NNLOhc(-1) + JK1hc(-1)
             I1NNLOhc( 0) = I1NNLOhc( 0) + JK1hc( 0)
             hcgluon = hcgluon + JK1hc(0) - phi_hc_q
+            hcglog = hcglog + gamma_hc_q
           else
             write(*,*) "ee --> >2j is not implemented"
             goto 999
@@ -128,6 +137,9 @@ c
         goto 999
       endif
       I1NNLOhc=I1NNLOhc*RNLO
+c     the logs of muR in the term with wboth have no pole: they cancel in
+c     the sum over the sectors only
+      dI1 = pref*(wboth/W_NLO-1d0)*hcglog*RNLO
 c
 c     Soft contribution
       do c=1,nexternal

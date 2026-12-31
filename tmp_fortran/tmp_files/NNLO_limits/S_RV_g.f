@@ -11,13 +11,14 @@ c     it returns 0 if i is not a gluon
       include 'colored_partons.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'V_nsquaredSO.inc'
       include 'input.inc'
       include 'run.inc'
       include 'rv_mapped_labels_common.inc'
       double precision ret(-2:0)
       integer i,l,m,q,lb,mb,qb,ierr,nit
-      double precision pref,M2tmp(-2:0),wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS
+      double precision pref,M2tmp(-2:0),wgt,wgt_chan,xj,xjB,xjCS,fpl,dv
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,ccBLO,triBLO,VNLO(-2:0),ccVNLO(-2:0),extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
@@ -183,12 +184,12 @@ c
             M2tmp(-2:0)=M2tmp(-2:0)*xj
             ret(-2:0)=ret(-2:0)+pref*M2tmp(-2:0)*WS_NLO*extra
 c
-c     plot
-            wgtpl=-pref*M2tmp(0)*WS_NLO*extra*wgt*wgt_chan
-            wgtpl = wgtpl*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
-c     if(doplot)call histo_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgtpl)
-            wgts=wgtpl
-            if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
+c     scale variations and histograms, at the kinematics of the mapping
+c     (iml): the coupling renormalisation multiplies ccBLO*EIK0
+            fpl=-pref*WS_NLO*extra*wgt_chan
+            fpl=fpl*dble(%(proc_prefix_S_RV_g)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor
+            dv=M2tmp(-1)+(born_qcd_power+1)*beta0/2d0*alphas/2d0/pi*CCBLO*EIK0*xj
+            call nnlo_fill(fpl*M2tmp(0),fpl*dv,fpl*M2tmp(-2)/2d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
 c
          enddo
       enddo
@@ -223,12 +224,13 @@ c     it returns 0 if i is not a gluon
       include 'colored_partons.inc'
       include 'leg_PDGs.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'input.inc'
       include 'run.inc'
       include 'rv_mapped_labels_common.inc'
       double precision res_delta(-2:0),delta_s(-2:0)
       integer i,l,lb,m,mb,t,tb,p,pb,q,qb,k,kb,rb,ierr,nit
-      double precision pref,wgt,wgts(1),wgtpl,wgt_chan,xj,xjB,xjCS,extra
+      double precision pref,wgt,wgtpl,wgt_chan,xj,xjB,xjCS,extra
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision sil,sim,slm,spm,sbpm,spq,sbpq,stm,sbtm,sik,sir,skr
@@ -331,10 +333,11 @@ c
             endif
             delta_s(-1) = delta_s(-1) - pref*eik_lm*ltm*quadblo
             delta_s(0)  = delta_s(0) + pref*eik_lm*ltm2*quadblo
-c           plot this term, at the kinematics of the mapping [ilm]
-            wgtpl = -pref*eik_lm*ltm2*quadblo*ws_nlo*xj*extra*%(proc_prefix_real)s_fl_factor*wgt*wgt_chan
-            wgts=wgtpl
-            if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
+c           scale variations (no logs of muR: these terms have no
+c           (mu^2)^eps) and histograms, at the kinematics of the mapping
+c           [ilm]
+            wgtpl = -pref*eik_lm*ltm2*quadblo*ws_nlo*xj*extra*%(proc_prefix_real)s_fl_factor*wgt_chan
+            call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
           enddo
 c
           do p=1,nexternal
@@ -360,10 +363,9 @@ c
               quadblo = 0d0
               delta_s(-1) = delta_s(-1) - pref*eik_lm*lpq*quadblo/2d0
               delta_s(0)  = delta_s(0) + pref*eik_lm*lpq2*quadblo/2d0
-c             plot this term, at the kinematics of the mapping [ilm]
-              wgtpl = -pref*eik_lm*lpq2*quadblo/2d0*ws_nlo*xj*extra*%(proc_prefix_real)s_fl_factor*wgt*wgt_chan
-              wgts=wgtpl
-              if(doplot.and.wgtpl.ne.0d0)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
+c             scale variations and histograms, as above
+              wgtpl = -pref*eik_lm*lpq2*quadblo/2d0*ws_nlo*xj*extra*%(proc_prefix_real)s_fl_factor*wgt_chan
+              if(wgtpl.ne.0d0)call nnlo_fill(wgtpl,0d0,0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
             enddo
           enddo
 c

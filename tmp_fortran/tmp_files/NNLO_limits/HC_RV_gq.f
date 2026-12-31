@@ -10,6 +10,7 @@ c     for sector (ia,ib)
       include 'coupl.inc'
       include 'math.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'V_nsquaredSO.inc'
       include 'leg_PDGs.inc'
       include 'input.inc'
@@ -18,7 +19,7 @@ c     for sector (ia,ib)
       double precision ret(-2:0)
       double precision M2_C_gq(-2:0),M2_C_gq_0,M2_SC_gq(-2:0)
       integer i,ia,ib,ir,ierr,nit,parent_leg
-      double precision pref,wgt,wgts(1),wgtpl,wgt_chan,xj,xjb,extra
+      double precision pref,wgt,wgt_chan,xj,xjb,extra,fpl,tree
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision BLO,VNLO(-2:0),EIK0,EIK1(-2:0)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
@@ -137,15 +138,17 @@ c
 c     compute collinear limit of sector function
       call get_wc_nlo(isec,jsec,iref)
       M2_C_gq =  M2_C_gq*wc_nlo
+c     tree-level counterterm, multiplied by the coupling renormalisation
+      tree = M2_C_gq_0*wc_nlo/sab
+      if(ia.eq.isec)tree = tree-2d0*CF*EIK0*BLO
       ret = M2_C_gq/sab-M2_SC_gq
 c     include prefactors
-      ret = ret *dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*pref*xj*extra
+      fpl = dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*pref*xj*extra
+      ret = ret*fpl
+      tree = tree*fpl*(born_qcd_power+1)*beta0/2d0*alphas/2d0/pi
 c
-c     plot
-      wgtpl=-ret(0)*wgt*wgt_chan
-      wgts=wgtpl
-c     if(doplot)call histo_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgtpl)
-      if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
+c     scale variations and histograms
+      call nnlo_fill(-ret(0)*wgt_chan,-(ret(-1)+tree)*wgt_chan,-ret(-2)/2d0*wgt_chan,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
 c
 c     sanity check
       if(abs(ret(0)).ge.huge(1d0).or.isnan(ret(0)))then
@@ -173,15 +176,18 @@ c     for sector (ia,ib)
       INCLUDE 'coupl.inc'
       include 'math.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
       include 'leg_PDGs.inc'
       INCLUDE 'input.inc'
       INCLUDE 'run.inc'
       include 'rv_mapped_labels_common.inc'
       double precision ret(-2:0)
       double precision delta_C(-2:0),delta_SC(-2:0)
+c     delta_C, delta_SC before the current mapping, and its contribution
+      double precision prev_C(-2:0),prev_SC(-2:0),inc(-2:0)
       integer i,j,r,rp,c,d,k,l,ierr,nit
       integer ib,jb,cb,db,rb
-      double precision pref,wgt,wgts,wgtpl,wgt_chan,xj,xjB,xjcs,extra
+      double precision pref,wgt,wgt_chan,fpl,xj,xjB,xjcs,extra
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
       double precision sij,sir,sjr,x,Pij_r,Pij_rp,Ei_jr,JhcJ(-2:0)
@@ -266,6 +272,15 @@ c     invariant quantities
          goto 999
       endif
 c
+c     collinear limit of the sector function (it multiplies delta_C)
+      call get_wc_nlo(i,j,r)
+c     normalisation of each term in the integrand, for the scale
+c     variations and the histograms, filled at the kinematics of its
+c     mapping. The Delta terms have no (mu^2)^eps, hence no logs of
+c     muR, except those with JhcJ
+      fpl = -dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)
+      fpl = fpl*%(proc_prefix_real)s_fl_factor*xj*extra*wgt_chan/(2d0*pi)
+c
       call fill_mapped_labels(i,j,leg_pdgs,underlying_leg_pdgs)
       ib = mapped_labels(i,i,j)
       jb = mapped_labels(j,i,j)
@@ -289,6 +304,8 @@ c       mapping [ijr]
         call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
         alphas=alphas_current
         pref=8d0*pi*alphas
+        prev_C  = delta_C
+        prev_SC = delta_SC
 
         do d=1,nexternal
           if(.not.isNLOQCDparton(d))cycle
@@ -332,6 +349,8 @@ c       mapping [ijr]
           !delta_C(-1) = delta_C(-1) + alphas*pref * Ei_jr * ans(0) * gamma_hc_l(c)
           !delta_C( 0) = delta_C( 0) + alphas*pref * Ei_jr * ans(0) * phi_hc_l(c)
         endif
+        inc = (delta_C-prev_C)*wc_nlo-(delta_SC-prev_SC)
+        call nnlo_fill(fpl*inc(0),0d0,0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
 
 c       mapping [jri]
  11     call phase_space_CS_inv(j,r,i,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
@@ -342,6 +361,8 @@ c       mapping [jri]
         call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
         alphas=alphas_current
         pref=8d0*pi*alphas
+        prev_C  = delta_C
+        prev_SC = delta_SC
 
         sbic  = xsb(ib,cb)
         sbir  = xsb(ib,rb)
@@ -358,6 +379,8 @@ c       mapping [jri]
           delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * ca/c_l(j)*ccblo * (lic-licr)
           delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * ca/c_l(j)*ccblo * (lic2-licr2)
         endif
+        inc = (delta_C-prev_C)*wc_nlo-(delta_SC-prev_SC)
+        call nnlo_fill(fpl*inc(0),0d0,0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
 
 c       mapping [irj]
  12     call phase_space_CS_inv(i,r,j,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
@@ -368,6 +391,8 @@ c       mapping [irj]
         call set_mur_from_momenta(xpb,nexternal-1,underlying_leg_pdgs)
         alphas=alphas_current
         pref=8d0*pi*alphas
+        prev_C  = delta_C
+        prev_SC = delta_SC
 
         sbjc  = xsb(jb,cb)
         sbjr  = xsb(jb,rb)
@@ -384,10 +409,10 @@ c       mapping [irj]
           delta_SC(-1) = delta_SC(-1) - alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljc-ljcr)
           delta_SC( 0) = delta_SC( 0) + alphas*pref * Ei_jr * (2d0*c_l(j)-ca)/c_l(j)*ccblo * (ljc2-ljcr2)
         endif
+        inc = (delta_C-prev_C)*wc_nlo-(delta_SC-prev_SC)
+        call nnlo_fill(fpl*inc(0),0d0,0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
       enddo
 
-c     compute collinear limit of sector function
-      call get_wc_nlo(i,j,r)
       delta_C = delta_C * wc_nlo
 
       do k=1,nexternal
@@ -423,7 +448,11 @@ c     mapping [ijr] - mapping [irj]
         alphas=alphas_current
         pref=8d0*pi*alphas
         call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
-        delta_SC = delta_SC + (2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
+        inc = (2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
+        delta_SC = delta_SC + inc
+        call invariants_from_p(xpb,nexternal-1,xsb,ierr)
+        if(ierr.eq.1) goto 999
+        call nnlo_fill(-fpl*inc(0),-fpl*inc(-1),0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
 
  21     call phase_space_CS_inv(i,r,j,xp,xpb,nexternal,leg_PDGs,xjCS,mapped_labels(:,i,j))
         if(xjCS.eq.0d0) goto 999
@@ -433,18 +462,17 @@ c     mapping [ijr] - mapping [irj]
         alphas=alphas_current
         pref=8d0*pi*alphas
         call %(proc_prefix_HC_RV_gq)s_me_accessor_hook(xpb,hel,alphas,ans)
-        delta_SC = delta_SC - (2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
+        inc = -(2d0*pi)*pref * Ei_jr * JhcJ * ans(0)
+        delta_SC = delta_SC + inc
+        call invariants_from_p(xpb,nexternal-1,xsb,ierr)
+        if(ierr.eq.1) goto 999
+        call nnlo_fill(-fpl*inc(0),-fpl*inc(-1),0d0,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
       endif
 
  22   ret = (delta_C-delta_SC) / (2d0*pi)
       ret = ret * dble(%(proc_prefix_HC_RV_gq)s_den)/dble(%(proc_prefix_real)s_den)
       ret = ret * %(proc_prefix_real)s_fl_factor*xj*extra
 
-c     plot: TODO: analysis wrt different mappings
-      wgtpl=-ret(0)*wgt*wgt_chan
-      wgts=wgtpl
-c     if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgtpl)
-      if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
 c
 c     sanity check
       if(abs(ret(0)).ge.huge(1d0).or.isnan(ret(0)))then

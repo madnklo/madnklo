@@ -11,6 +11,8 @@ c     for sector (ia,ib)
       include 'math.inc'
       include 'damping_factors.inc'
       include 'nsqso_born.inc'
+      include 'qcd_power.inc'
+      double precision tree
       include 'leg_PDGs.inc'
       INCLUDE 'input.inc'
       INCLUDE 'run.inc'
@@ -137,11 +139,12 @@ c     account for different damping factors according to recoiler position (ir)
 c     include prefactors
       ret = ret *dble(%(proc_prefix_HC_RV_gg)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref/sab*xj*extra
 c
-c     plot
-      wgtpl=-ret(0)*wgt*wgt_chan
-c      if(doplot)call histo_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgtpl)
-      wgts=wgtpl
-      if(doplot)call analysis_fill(xpb,xsb,nexternal-1,underlying_leg_pdgs,wgts)
+c     scale variations and histograms (tree: multiplied by the coupling
+c     renormalisation)
+      tree = M2_C_gg_0*wc_nlo-2d0*CA*EIK0*BLO
+      tree = tree*dble(%(proc_prefix_HC_RV_gg)s_den)/dble(%(proc_prefix_real)s_den)*%(proc_prefix_real)s_fl_factor*damp*pref/sab*xj*extra
+      tree = tree*(born_qcd_power+1)*beta0/2d0*alphas/2d0/pi
+      call nnlo_fill(-ret(0)*wgt_chan,-(ret(-1)+tree)*wgt_chan,-ret(-2)/2d0*wgt_chan,born_qcd_power+2,wgt,xpb,xsb,nexternal-1,underlying_leg_pdgs)
 c
 c     sanity check
       if(abs(ret(0)).ge.huge(1d0).or.isnan(ret(0)))then

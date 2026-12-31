@@ -11,6 +11,7 @@ c     (n+1)-body NNLO integrand for vegas
       INCLUDE 'leg_PDGs.inc'
       INCLUDE 'ngraphs_%(UBgraphs)s.inc'
       INCLUDE 'nsqso_born.inc'
+      INCLUDE 'qcd_power.inc'
       INCLUDE 'nsquaredSO.inc'
       INCLUDE 'rv_mapped_labels_common.inc'
       integer i,ierr
@@ -28,7 +29,8 @@ c     read by the driver (--test_only)
 c     TODO: understand x(mxdim) definition by Vegas
       integer, parameter :: mxdim = 30
       double precision x(mxdim)
-      double precision wgt,wgts(1),wgtpl,wgt_chan
+      double precision wgt,wgt_chan,fpl,dv,dI1
+      common/c_dI1/dI1
       logical dotechcut
       logical doplot
       common/cdoplot/doplot
@@ -84,6 +86,8 @@ c     phase-space tests (for double pole, single pole, finite part)
       if(ntested.lt.ntest)then
          ntested=ntested+1
          call test_RV_%(isec)d_%(jsec)d(ntested)
+c        (the tests call the counterterms: drop their contributions)
+         call sv_point_reset()
       endif
 c
 c     phase space and invariants
@@ -162,11 +166,14 @@ c     pole-free combination RV+I1
       int_rv_i1 = (RVNNLO(0)+I1NNLO(0))*w_nlo*xjac
       int_rv_i1 = int_rv_i1 * %(NNLO_RV_proc_str)sfl_factor
 c
-c     plot real virtual
-      wgtpl=int_rv_i1*wgt*wgt_chan
-c     if(doplot)call histo_fill(p,sNLO,nexternal,leg_pdgs,wgtpl)
-      wgts=wgtpl
-      if(doplot)call analysis_fill(p,sNLO,nexternal,leg_pdgs,wgts)
+c     scale variations and histograms of the real virtual: the logs of
+c     muR are given by the poles of RV and I1 and by the coupling
+c     renormalisation of RV, which multiplies the real matrix element
+c     (and by dI1, see I1)
+      call %(NNLO_RV_proc_str)sme_accessor_hook(p,hel,alphas,ans)
+      fpl = w_nlo*xjac*%(NNLO_RV_proc_str)sfl_factor*wgt_chan
+      dv = RVNNLO(-1)+I1NNLO(-1)+dI1+(born_qcd_power+1)*beta0/2d0*alphas/2d0/pi*ans(0)
+      call nnlo_fill(int_rv_i1*wgt_chan,fpl*dv,fpl*(RVNNLO(-2)+I1NNLO(-2))/2d0,born_qcd_power+2,wgt,p,sNLO,nexternal,leg_pdgs)
  555  continue
 c
 c     real-virtual counterterm
@@ -193,9 +200,9 @@ c        the point gives zero: drop the histogram fills already made for it
 
       I12NNLO = I12NNLO * xjac * %(NNLO_RV_proc_str)sfl_factor
 c
-c     histograms of I12: its terms, at the kinematics of their mappings,
-c     with the weight they have in the integrand
-      if(doplot)call i12_plot_fill_%(isec)d_%(jsec)d(-xjac*%(NNLO_RV_proc_str)sfl_factor*wgt*wgt_chan)
+c     scale variations and histograms of I12: its terms, at the kinematics
+c     of their mappings, with the weight they have in the integrand
+      call i12_fill_%(isec)d_%(jsec)d(-xjac*%(NNLO_RV_proc_str)sfl_factor*wgt_chan,wgt)
 
 c
 c     test coefficients of epsilon poles

@@ -1077,8 +1077,8 @@ class LoopProcessExporterFortranSA(LoopExporterFortran,
         linkfiles = ['colored_partons.inc', 'include']
         for file in linkfiles:
             os.symlink(dirpathBorn + '/%s' % file, os.getcwd() + '/%s' % file)
-        # QCD power of the Born (renormalisation-scale variations of V+I, VV)
-        if (self.dir_path).split('/')[-1].startswith(('NLO_V_x_B', 'NNLO_VV_x_B')) and \
+        # QCD power of the Born (renormalisation-scale variations of V+I, VV, RV)
+        if (self.dir_path).split('/')[-1].startswith(('NLO_V_x_B', 'NNLO_VV_x_B', 'NNLO_RV_x_R')) and \
                                 os.path.exists(pjoin(dirpathBorn, 'qcd_power.inc')):
             os.symlink(dirpathBorn + '/qcd_power.inc', os.getcwd() + '/qcd_power.inc')
         # initial-state flavours and mirror processes of the Born (PDFs with

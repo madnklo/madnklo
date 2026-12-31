@@ -38,6 +38,16 @@ c                          + (b+1) beta0/2 a (V+I) L - DIRV L
 c                          + a^2 B ( b (b+1)/2 (beta0/2)^2 L^2
 c                                    + b beta1/4 L ) ], where DIRV
 c                          cancels with RV (see NNLO_IRV_template.f)
+c       RV+I1, K_RV, I12 : r_k^(b+2) * [ X(0) + X(-1) L + X(-2) L^2/2
+c                          + (b+1) beta0/2 a T L ], for each term, at
+c                          the scale of its own (mapped) kinematics,
+c                          with X(-2:0) its Laurent coefficients (one
+c                          loop, i.e. one power of (mu^2)^eps) and T
+c                          the tree-level term that the coupling
+c                          renormalisation multiplies (RV, K_RV; T = 0
+c                          in I1 and I12). The poles cancel in the sum.
+c                          The Delta terms of K_RV have no (mu^2)^eps:
+c                          r_k^(b+2) X(0)
 c     with r_k = alpha_s(k*muR)/alpha_s(muR) and b = born_qcd_power
 c     (qcd_power.inc, written at generation time).
 c     The integrands add their pieces with sv_add (vegas integral) and
@@ -608,6 +618,54 @@ c
             wgts(1+(ii-1)*sv_n+jj)=r*(w+dw*lk+ddw*lk**2)
          enddo
       enddo
+c
+      return
+      end
+
+
+      subroutine sv_add_wgts(wgts)
+c     Add to the current phase-space point a contribution given by its
+c     weights at all the scales (layout of sv_wgts), in the
+c     normalisation of the vegas integrand
+      use scale_var_module
+      implicit none
+      double precision wgts(*)
+      integer k
+c
+      if(sv_n.eq.0)return
+      sv_pt(0)=sv_pt(0)+wgts(1)
+      do k=1,sv_n*sv_nv
+         sv_pt(k)=sv_pt(k)+wgts(1+k)
+      enddo
+c
+      return
+      end
+
+
+      subroutine nnlo_fill(w,dw,ddw,npow,wgt,p,s,npart,pdgs)
+c     One term w of an NNLO integrand (normalisation and sign of the
+c     vegas integrand), evaluated at the scale last set by set_mur:
+c     its scale variations (sv_wgts_log2: w + dw*L + ddw*L^2 times
+c     alpha_s^npow) are added to the current point, and the histograms
+c     are filled with weight wgt*w at the kinematics p, s (npart
+c     particles, flavours pdgs) of the term
+      implicit none
+      include 'coupl.inc'
+      include 'math.inc'
+      integer npow,npart,pdgs(npart),k
+      double precision w,dw,ddw,wgt,p(0:3,npart),s(npart,npart)
+      double precision wgts(sv_maxwgt)
+      logical doplot
+      common/cdoplot/doplot
+c
+      wgts=0d0
+      call sv_wgts_log2(w,dw,ddw,npow,wgts)
+      call sv_add_wgts(wgts)
+      if(.not.doplot)return
+      do k=1,sv_maxwgt
+         wgts(k)=wgts(k)*wgt
+      enddo
+      call analysis_fill(p,s,npart,pdgs,wgts)
 c
       return
       end

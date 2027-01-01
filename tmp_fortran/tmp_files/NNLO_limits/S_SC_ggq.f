@@ -20,7 +20,7 @@ c     i, j is a g-g pair, k is a q (or qb)
       double precision M2tmp,M2inc,wgt,wgtpl,wgt_chan,xj,xjB,xjCS1,xjCS2
       double precision xs(nexternal,nexternal),xsb(nexternal-1,nexternal-1),xsbb(nexternal-2,nexternal-2)
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1),xpbb(0:3,nexternal-2)
-      double precision sia,sib,sab,sim,sam,sbm,sbar,sbbr,sbab,zq
+      double precision sia,sib,sab,sim,sam,sbm,sbar,sbbr,sbab,zq,zg
       double precision Ei_am,Ei_bm,Pab_ima,Pab_imb,rho_ab,rho_ba
       double precision pref,extra,damp
       double precision alphas,ans(0:NSQSO_BORN),ccblo
@@ -139,14 +139,16 @@ c
         endif
         if(leg_PDGs(a).eq.21.and.abs(leg_PDGs(b)).le.6)then
           zq = sbbr/(sbar+sbbr)
+          zg = sbar/(sbar+sbbr)
         elseif(leg_PDGs(b).eq.21.and.abs(leg_PDGs(a)).le.6)then
           zq = sbar/(sbar+sbbr)
+          zg = sbbr/(sbar+sbbr)
         endif
         if(zq.le.0d0.or.zq.ge.1d0)then
           write(77,*)'Inaccuracy 3 in M2_S_SC_ggq',zq
           goto 999
         endif
-        Pab_ima = CF*(2d0*zq/(1d0-zq)+(1d0-zq))
+        Pab_ima = CF*(2d0*zq/zg+zg)
 c
         call phase_space_cs_inv(bb,rb,ab,xpb,xpbb,nexternal-1,real_leg_pdgs,xjcs2,Born_labels(:,bb,ab))
         if(xjcs1.eq.0d0.or.xjcs2.eq.0d0)goto 999
@@ -211,14 +213,16 @@ c
         endif
         if(leg_PDGs(a).eq.21.and.abs(leg_PDGs(b)).le.6)then
           zq = sbbr/(sbar+sbbr)
+          zg = sbar/(sbar+sbbr)
         elseif(leg_PDGs(b).eq.21.and.abs(leg_PDGs(a)).le.6)then
           zq = sbar/(sbar+sbbr)
+          zg = sbbr/(sbar+sbbr)
         endif
         if(zq.le.0d0.or.zq.ge.1d0)then
           write(77,*)'Inaccuracy 3 in M2_S_SC_ggq',zq
           goto 999
         endif
-        Pab_imb = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbab
+        Pab_imb = CF*(2d0*zq/zg+zg)/sbab
 c
         call phase_space_cs_inv(ab,rb,bb,xpb,xpbb,nexternal-1,real_leg_pdgs,xjcs2,Born_labels(:,ab,bb))
         if(xjcs1.eq.0d0.or.xjcs2.eq.0d0)goto 999

@@ -17,7 +17,7 @@ c     SC(i,k,l) C(i,j,k,l) kernel times WSC_CC
       double precision p(0:3,nexternal),xs(nexternal,nexternal)
       double precision pb(0:3,nexternal-1)
       double precision pbb(0:3,nexternal-2),xsbb(nexternal-2,nexternal-2)
-      double precision sij,sir,sjr,skl,skr,slr,xkl,xjcs1,xjcs2
+      double precision sij,sir,sjr,skl,skr,slr,xkl,ykl,xjcs1,xjcs2
       double precision blo(0:nsqso_born),Ei_jr,Pklr,dot,wsc_cc_nnlo
       integer, parameter :: hel = - 1
       logical flavourmatch
@@ -97,8 +97,10 @@ c     invariant quantities -> recoiler is kb for (ij), jb for (kl)
       slr  = 2d0*dot(p(:,l),pbb(:,jb))
       if(kq.eq.l)then
          xkl = slr/(skr+slr)
+         ykl = skr/(skr+slr)
       else
          xkl = skr/(skr+slr)
+         ykl = slr/(skr+slr)
       endif
 c
 c     safety check
@@ -112,7 +114,7 @@ c     soft-collinear double-collinear kernel, eq. (C.24) of 2212.11190
 c     Note: Q_kl is zero for gq
       call %(proc_prefix_Born)s_ME_ACCESSOR_HOOK(pbb,hel,alphas,blo)
       Ei_jr = sjr/sij/sir
-      Pklr  = cf*((1d0-xkl)+2d0*xkl/(1d0-xkl))
+      Pklr  = cf*(ykl+2d0*xkl/ykl)
       M2tmp = 2d0*CF*Ei_jr*Pklr/skl*blo(0)
 c
 c     include soft-collinear double-collinear sector function

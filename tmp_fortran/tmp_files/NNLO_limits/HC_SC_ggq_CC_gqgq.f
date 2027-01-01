@@ -106,7 +106,7 @@ c     safety check
 c
       zi = sir/(sir+sjr)
       zj = 1d0-zi
-      Pijr  = cf*((1d0-zj)+2d0*zj/(1d0-zj))
+      Pijr  = cf*(zi+2d0*zj/zi)
       Ei_jr = sjr/sij/sir
       Ek_lr = slr/skl/skr
 c

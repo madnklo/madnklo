@@ -21,7 +21,7 @@ c     where  i, j is a g-g pair while k is a q (or qb)
       double precision xsbb(nexternal-2,nexternal-2)
       double precision BLO_ira_jkr,BLO_irb_jkr,BLO_iba_jkr,BLO_ira_bra,BLO_irb_arb
       double precision sia,sab,sib,sir,sbr,sar,sij,sik,sjk,sjr,skr
-      double precision sbjk,sbjr,sbkr,zq
+      double precision sbjk,sbjr,sbkr,zq,zg
       double precision Ei_ar,Ei_br,Ei_jk,Ei_ab,rho_ab,rho_ba
       double precision Pjk_ira,Pjk_irb,Pjk_iba
       double precision xp(0:3,nexternal),xpb(0:3,nexternal-1)
@@ -141,14 +141,16 @@ c
       endif
       if(leg_PDGs(j).eq.21.and.abs(leg_PDGs(k)).le.6)then
         zq = sbkr/(sbjr+sbkr)
+        zg = sbjr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+        zg = sbkr/(sbjr+sbkr)
       endif
       if(zq.le.0d0.or.zq.ge.1d0)then
         write(77,*)'Inaccuracy 3 in M2_S_HCC_ggq',zq
         goto 999
       endif
-      Pjk_ira = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
+      Pjk_ira = CF*(2d0*zq/zg+zg)/sbjk
 c
       call get_sig2(xsb,alpha_mod_bar,nexternal-1)
       call get_wcbar_nlo(ab,bb,rb)
@@ -196,14 +198,16 @@ c
       endif
       if(leg_PDGs(j).eq.21.and.abs(leg_PDGs(k)).le.6)then
         zq = sbkr/(sbjr+sbkr)
+        zg = sbjr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+        zg = sbkr/(sbjr+sbkr)
       endif
       if(zq.le.0d0.or.zq.ge.1d0)then
         write(77,*)'Inaccuracy 3 in M2_S_HCC_ggq',zq
         goto 999
       endif
-      Pjk_irb = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
+      Pjk_irb = CF*(2d0*zq/zg+zg)/sbjk
 c
       call get_sig2(xsb,alpha_mod_bar,nexternal-1)
       call get_wcbar_nlo(ab,bb,rb)
@@ -247,14 +251,16 @@ c
       endif
       if(leg_PDGs(j).eq.21.and.abs(leg_PDGs(k)).le.6)then
         zq = sbkr/(sbjr+sbkr)
+        zg = sbjr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+        zg = sbkr/(sbjr+sbkr)
       endif
       if(zq.le.0d0.or.zq.ge.1d0)then
         write(77,*)'Inaccuracy 3 in M2_S_HCC_ggq',zq
         goto 999
       endif
-      Pjk_iba = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
+      Pjk_iba = CF*(2d0*zq/zg+zg)/sbjk
 c
       call get_sig2(xsb,alpha_mod_bar,nexternal-1)
       call get_wcbar_nlo(ab,bb,rb)
@@ -305,14 +311,16 @@ c
       endif
       if(leg_PDGs(j).eq.21.and.abs(leg_PDGs(k)).le.6)then
         zq = sbkr/(sbjr+sbkr)
+        zg = sbjr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+        zg = sbkr/(sbjr+sbkr)
       endif
       if(zq.le.0d0.or.zq.ge.1d0)then
         write(77,*)'Inaccuracy 3 in M2_S_HCC_ggq',zq
         goto 999
       endif
-      Pjk_ira = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
+      Pjk_ira = CF*(2d0*zq/zg+zg)/sbjk
 c
       call phase_space_CS_inv(bb,rb,ab,xpb,xpbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,bb,ab))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999
@@ -356,14 +364,16 @@ c
       endif
       if(leg_PDGs(j).eq.21.and.abs(leg_PDGs(k)).le.6)then
         zq = sbkr/(sbjr+sbkr)
+        zg = sbjr/(sbjr+sbkr)
       elseif(leg_PDGs(k).eq.21.and.abs(leg_PDGs(j)).le.6)then
         zq = sbjr/(sbjr+sbkr)
+        zg = sbkr/(sbjr+sbkr)
       endif
       if(zq.le.0d0.or.zq.ge.1d0)then
         write(77,*)'Inaccuracy 3 in M2_S_HCC_ggq',zq
         goto 999
       endif
-      Pjk_irb = CF*(2d0*zq/(1d0-zq)+(1d0-zq))/sbjk
+      Pjk_irb = CF*(2d0*zq/zg+zg)/sbjk
 c
       call phase_space_CS_inv(ab,rb,bb,xpb,xpbb,nexternal-1,real_leg_PDGs,xjCS2,born_labels(:,ab,bb))
       if(xjCS1.eq.0d0.or.xjCS2.eq.0d0)goto 999

@@ -20,7 +20,7 @@ c     g-qb) pair in either order ([gqgq], [gqqg])
       double precision p(0:3,nexternal),xs(nexternal,nexternal)
       double precision pb(0:3,nexternal-1)
       double precision pbb(0:3,nexternal-2),xsbb(nexternal-2,nexternal-2)
-      double precision sij,sir,sjr,xij,skl,skr,slr,xkl,xjcs1,xjcs2
+      double precision sij,sir,sjr,xij,yij,skl,skr,slr,xkl,ykl,xjcs1,xjcs2
       double precision blo(0:nsqso_born),Pijr,Pklr,dot
       integer, parameter :: hel = - 1
       logical flavourmatch
@@ -108,28 +108,32 @@ c     invariant quantities
 c     x = momentum fraction of the quark of the pair
       if(iq.eq.j)then
          xij = sjr/(sir+sjr)
+         yij = sir/(sir+sjr)
       else
          xij = sir/(sir+sjr)
+         yij = sjr/(sir+sjr)
       endif
       if(sij*(sir+sjr)*xij.le.0d0.or.xij.ge.1d0)then
         write(77,*)'Inaccuracy 1 in M2_CC_gqgq',sij,sir+sjr,xij
         goto 999
       endif
-      Pijr = cf*((1d0-xij)+2d0*xij/(1d0-xij))
+      Pijr = cf*(yij+2d0*xij/yij)
 c
       skl  = xs(k,l)
       skr  = 2d0*dot(p(:,k),pbb(:,jb))
       slr  = 2d0*dot(p(:,l),pbb(:,jb))
       if(kq.eq.l)then
          xkl = slr/(skr+slr)
+         ykl = skr/(skr+slr)
       else
          xkl = skr/(skr+slr)
+         ykl = slr/(skr+slr)
       endif
       if(skl*(skr+slr)*xkl.le.0d0.or.xkl.ge.1d0)then
         write(77,*)'Inaccuracy 1 in M2_CC_gqgq',skl,skr+slr,xkl
         goto 999
       endif
-      Pklr = cf*((1d0-xkl)+2d0*xkl/(1d0-xkl))
+      Pklr = cf*(ykl+2d0*xkl/ykl)
 c
 c     TODO: assume 2 jets
 c     double-collinear kernel, eq. (C.22) of 2212.11190

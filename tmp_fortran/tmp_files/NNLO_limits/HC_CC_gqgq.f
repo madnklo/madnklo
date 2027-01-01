@@ -18,7 +18,7 @@ c     C(i,j) C(i,j,k,l) kernel times WC_CC - S(i) C(i,j) C(i,j,k,l) kernel times
       double precision p(0:3,nexternal),xs(nexternal,nexternal)
       double precision pb(0:3,nexternal-1),xsb(nexternal-1,nexternal-1)
       double precision pbb(0:3,nexternal-2),xsbb(nexternal-2,nexternal-2)
-      double precision sij,sir,sjr,zi,zj,skl,skr,slr,zk,zl,xkl,xjcs1,xjcs2
+      double precision sij,sir,sjr,zi,zj,skl,skr,slr,zk,zl,xkl,ykl,xjcs1,xjcs2
       double precision blo(0:nsqso_born),Pijr,Pklr,Ei_jr,dot
       double precision wc_ij,wc_kl
       integer, parameter :: hel = - 1
@@ -112,14 +112,16 @@ c
       zi = sir/(sir+sjr)
       zj = 1d0-zi
       zk = skr/(skr+slr)
-      zl = 1d0-zk
+      zl = slr/(skr+slr)
       if(kq.eq.l)then
          xkl = zl
+         ykl = zk
       else
          xkl = zk
+         ykl = zl
       endif
-      Pijr = cf*((1d0-zj)+2d0*zj/(1d0-zj))
-      Pklr = cf*((1d0-xkl)+2d0*xkl/(1d0-xkl))
+      Pijr = cf*(zi+2d0*zj/zi)
+      Pklr = cf*(ykl+2d0*xkl/ykl)
       Ei_jr = sjr/sij/sir
 c
 c     TODO: assume 2 jets
